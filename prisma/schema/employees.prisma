@@ -57,6 +57,8 @@ model Employee {
   role             Role         @relation(fields: [roleId], references: [id])
   sessions         Session[]
   headOf           Department[] @relation("DepartmentHead")
+  filesOwned       StoredFile[] @relation("FileOwner")
+  filesUploaded    StoredFile[] @relation("FileUploader")
 
   // Profile (Phase 1): personal details and the lists the profile page edits.
   profile           EmployeeProfile?

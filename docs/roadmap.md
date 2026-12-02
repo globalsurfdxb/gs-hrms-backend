@@ -34,7 +34,8 @@ To do:
 - [ ] `core/workflow`: definitions, steps, approver resolvers, conditions, instances, decisions ([ADR-0004](adr/0004-workflow-engine.md))
 - [ ] `core/jobs`: pg-boss setup, worker process flag, job conventions
 - [ ] `core/notifications`: in-app notices (`toIds`/`toRoles`, read state), rules from DB, event listeners
-- [ ] `core/files`: Blob upload (Azurite locally), user-delegation SAS, scan-status gate
+- [x] `core/files`: private employee file API + Dropbox App Folder adapter (temporary)
+- [ ] `core/files`: Azure Blob/Azurite adapter, malware scan-status gate, user-delegation SAS
 - [ ] `core/mail`: SMTP (Mailpit) locally, Microsoft Graph in Azure, mail log
 - [ ] `core/pdf`: Gotenberg client, HTML template rendering
 - [x] `/admin/audit` read API with filters and CSV export

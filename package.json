@@ -9,7 +9,7 @@
   "scripts": {
     "build": "nest build",
     "dev": "nest start --watch",
-    "start": "nest start",
+    "start": "node dist/main",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
@@ -30,6 +30,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "files:dropbox:authorize": "tsx scripts/dropbox-authorize.ts",
     "openapi:export": "nest build && node dist/cli/export-openapi.js",
     "postinstall": "prisma generate",
     "prepare": "husky",

@@ -44,6 +44,10 @@ export const envSchema = z
 
     AZURE_STORAGE_CONNECTION_STRING: z.string().optional(),
     AZURE_STORAGE_ACCOUNT_URL: z.string().optional(),
+    FILE_STORAGE_PROVIDER: z.enum(['disabled', 'dropbox']).default('disabled'),
+    DROPBOX_APP_KEY: z.string().optional(),
+    DROPBOX_APP_SECRET: z.string().optional(),
+    DROPBOX_REFRESH_TOKEN: z.string().optional(),
     SMTP_URL: z.string().optional(),
     GOTENBERG_URL: z.string().optional(),
   })
@@ -55,6 +59,12 @@ export const envSchema = z
     ENTRA_CLIENT_SECRET: e.ENTRA_CLIENT_SECRET || undefined,
   }))
   .superRefine((e, ctx) => {
+    if (e.FILE_STORAGE_PROVIDER === 'dropbox') {
+      for (const key of ['DROPBOX_APP_KEY', 'DROPBOX_APP_SECRET', 'DROPBOX_REFRESH_TOKEN'] as const) {
+        if (!e[key])
+          ctx.addIssue({ code: 'custom', path: [key], message: 'is required when Dropbox storage is enabled' });
+      }
+    }
     if (e.NODE_ENV !== 'production') return;
     if (e.AUTH_DEV_LOGIN)
       ctx.addIssue({ code: 'custom', path: ['AUTH_DEV_LOGIN'], message: 'dev login must be off in production' });

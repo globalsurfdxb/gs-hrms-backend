@@ -79,3 +79,30 @@ model AuditLog {
   @@index([at])
   @@map("audit_logs")
 }
+
+enum FileStorageProvider {
+  DROPBOX
+  AZURE_BLOB
+
+  @@map("file_storage_provider")
+}
+
+/// File bytes live in a private storage provider; the database owns authorization and provider-independent metadata.
+model StoredFile {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  provider        FileStorageProvider
+  storageKey      String              @unique @map("storage_key")
+  ownerEmployeeId String              @map("owner_employee_id") @db.Uuid
+  uploadedById    String              @map("uploaded_by_id") @db.Uuid
+  originalName    String              @map("original_name")
+  contentType     String              @map("content_type")
+  sizeBytes       Int                 @map("size_bytes")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner      Employee @relation("FileOwner", fields: [ownerEmployeeId], references: [id], onDelete: Cascade)
+  uploadedBy Employee @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([ownerEmployeeId, createdAt])
+  @@index([uploadedById])
+  @@map("stored_files")
+}
