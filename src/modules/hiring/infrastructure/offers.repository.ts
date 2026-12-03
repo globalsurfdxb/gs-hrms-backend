@@ -77,6 +77,9 @@ const OFFER_DETAIL = {
   ...OFFER,
   lines: { select: { label: true, amount: true }, orderBy: { position: 'asc' } },
   letterHtml: true,
+  letterEdited: true,
+  letterSignatoryName: true,
+  letterSignatoryTitle: true,
   events: { select: { id: true, at: true, actorLabel: true, text: true }, orderBy: { at: 'asc' } },
 } as const satisfies Prisma.OfferSelect;
 
@@ -235,6 +238,11 @@ export class OffersRepository {
   /** A salary view (security.md §7: views of salary records are audited). */
   recordSalaryView(offerId: string, actor: AuditActor) {
     return this.audit.record({ ...AUDIT, actor, action: 'offer.salary_viewed', entityId: offerId });
+  }
+
+  /** The letter PDF was downloaded by HR (it carries the salary table — security.md §7). */
+  recordLetterDownload(offerId: string, actor: AuditActor) {
+    return this.audit.record({ ...AUDIT, actor, action: 'offer.letter_downloaded', entityId: offerId });
   }
 
   /** A list page that showed package totals: one row naming the offers shown (ids only, no amounts). */

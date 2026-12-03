@@ -55,6 +55,14 @@ jobs:
 
       - name: Migrate and seed test database
         run: npx prisma migrate deploy && npx prisma db seed
+
+      # Offer-letter PDFs (core/pdf). Same hardening as docker-compose.yml: no JavaScript, no network for Chromium.
+      - name: Start the PDF converter (Gotenberg)
+        run: |
+          docker run -d --name gotenberg -p 127.0.0.1:3002:3000 gotenberg/gotenberg:8 \
+            gotenberg --chromium-disable-javascript=true '--chromium-allow-list=^file:///tmp/.*'
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3002/health >/dev/null && break; sleep 2; done
+          echo "GOTENBERG_URL=http://127.0.0.1:3002" >> "$GITHUB_ENV"
       - run: npm run test:e2e
 
       - name: OpenAPI contract is up to date

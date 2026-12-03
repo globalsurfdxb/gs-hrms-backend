@@ -1,0 +1,31 @@
+meta {
+  name: Back to built-in letter
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/hiring/letter-templates?locationId=Kochi
+  body: none
+  auth: none
+}
+
+params:query {
+  locationId: Kochi
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Offers → Edit and full hiring access. Adds a RESET version so the slot uses the built-in letter again; the
+  history is kept. 409 letter_template.not_custom when it already does.
+}
+
+tests {
+  test("reset (200) — or 409 when already built-in", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.source).to.not.equal("COMPANY");
+  });
+}

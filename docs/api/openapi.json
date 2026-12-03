@@ -1402,7 +1402,7 @@
             }
           },
           "413": {
-            "description": "",
+            "description": "The upload or content is too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -1412,7 +1412,7 @@
             }
           },
           "503": {
-            "description": "Feature not configured yet",
+            "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1480,7 +1480,7 @@
             }
           },
           "503": {
-            "description": "Feature not configured yet",
+            "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1540,7 +1540,7 @@
             }
           },
           "503": {
-            "description": "Feature not configured yet",
+            "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -8531,7 +8531,7 @@
     },
     "/api/hiring/offers/{id}/letter": {
       "post": {
-        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. The server fills in the built-in letter of the offer’s country (UAE letter, or the India letter of employment with the CTC breakup) and keeps it on the offer; the client never sends letter HTML. Optionally issue it from another active company of the location. Only while DRAFT (409 offer.letter_locked — withdraw the link to change a sent letter). Uploaded templates come in step 6.",
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. Without `html`: the server fills in the template in use for the offer’s location and issuing company — the company’s own (where the location keeps letters per company), else the location’s, else the built-in UAE / India letter (BR-HIR-029) — with the location’s signatory, and keeps it on the offer with the template version and signatory used. Optionally issue it from another active company of the location. With `html`: HR’s own wording of the prepared letter, sanitised by the server and flagged `letterEdited` (BR-HIR-032); unfilled {{fields}} still block sending. Only while DRAFT (409 offer.letter_locked — withdraw the link to change a sent letter).",
         "operationId": "OffersController_prepareLetter",
         "parameters": [
           {
@@ -8613,6 +8613,16 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -8621,6 +8631,114 @@
           }
         ],
         "summary": "Prepare the offer letter",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/{id}/letter.pdf": {
+      "get": {
+        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. The prepared letter with the letterhead and footer on every page (A4, real text). It carries the salary table, so it needs salary access (403 offer.salary_required) and every download is audited. 409 offer.letter_required before a letter is prepared; 503 pdf.unavailable when the PDF converter is not reachable.",
+        "operationId": "OffersController_letterPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Download the offer letter as a PDF",
         "tags": [
           "Hiring · Offers"
         ]
@@ -8991,6 +9109,698 @@
         "summary": "Withdraw an accepted offer (candidate backed out)",
         "tags": [
           "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/letter-templates": {
+      "get": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Each location with its letter settings (per-company letters, signatory, legal entity, footer) and its template slots — the location’s own, then one per active company working there — with the newest version and which template a letter uses now (company → location → built-in, BR-HIR-029). Also the merge fields a template may use.",
+        "operationId": "LettersController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplatesOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Offer-letter templates and settings, per location",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      },
+      "put": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Saves the next version of the slot (BR-HIR-030). The HTML is sanitised — document tags, the letter’s layout classes and inline PNG/JPEG images only; scripts, styles, remote images and links other than http(s)/mailto are removed. Letters already prepared keep their text (BR-HIR-031). Fields the system cannot fill are listed in unknownFields — they would block sending.",
+        "operationId": "LettersController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLetterTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Save a template (typed or edited)",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      },
+      "delete": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Adds a \"reset\" version so the slot falls back again (BR-HIR-029); the history is kept. 409 letter_template.not_custom when the slot already uses the built-in letter.",
+        "operationId": "LettersController_reset",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "query",
+            "description": "Location id",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "companyId",
+            "required": false,
+            "in": "query",
+            "description": "The company, for a per-company template",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Back to the built-in letter",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
+    },
+    "/api/hiring/letter-templates/current": {
+      "get": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The HTML in use for this location (or location and company): its own newest version, or what it falls back to. Lists fields the system cannot fill and the slot’s versions, newest first.",
+        "operationId": "LettersController_current",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "query",
+            "description": "Location id",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "companyId",
+            "required": false,
+            "in": "query",
+            "description": "The company, for a per-company template",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "The template a slot uses, with its versions",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
+    },
+    "/api/hiring/letter-templates/upload": {
+      "post": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Multipart field `file`: Word (.docx), HTML or text, up to 5 MB, checked by its content. Converted on the server (Word formatting such as text boxes and headers is not carried over — see `notes`), sanitised and saved as the slot’s next version. The file itself is not kept. A PDF is refused: it cannot be filled in.",
+        "operationId": "LettersController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "locationId"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "locationId": {
+                    "type": "string",
+                    "example": "Dubai"
+                  },
+                  "companyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Upload a template file",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
+    },
+    "/api/hiring/letter-templates/preview": {
+      "post": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Fills the slot’s template — or the unsaved `html` sent — with fixed sample values, the location’s signatory and letterhead. `format: \"html\"` (default) returns a complete page; `format: \"pdf\"` returns the PDF (503 pdf.unavailable when the converter is not reachable). Nothing is saved.",
+        "operationId": "LettersController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewLetterTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON page, or the PDF bytes for format=pdf",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterPreviewResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Preview a template with sample values",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
+    },
+    "/api/hiring/letter-settings/{locationId}": {
+      "put": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Per-company letters (Q9), who signs (name and title), the parent company’s legal entity and the footer lines. Turning per-company letters off keeps the company templates (they are just not used). Send the updatedAt you read — a concurrent change is 409 letter_settings.changed.",
+        "operationId": "LettersController_saveSettings",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLetterSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Save a location’s letter settings",
+        "tags": [
+          "Hiring · Letter templates"
         ]
       }
     }
@@ -15083,6 +15893,23 @@
           "amount"
         ]
       },
+      "OfferSignatoryResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Muneer"
+          },
+          "title": {
+            "type": "string",
+            "example": "General Manager"
+          }
+        },
+        "required": [
+          "name",
+          "title"
+        ]
+      },
       "OfferEventResponse": {
         "type": "object",
         "properties": {
@@ -15337,7 +16164,22 @@
           "letterTemplate": {
             "type": "string",
             "nullable": true,
-            "example": "BUILT_IN:UAE"
+            "example": "BUILT_IN:UAE",
+            "description": "Which template made the letter: BUILT_IN:<country> or TEMPLATE:<version id>"
+          },
+          "letterEdited": {
+            "type": "boolean",
+            "description": "HR changed the merged letter for this candidate (step 6a)"
+          },
+          "letterSignatory": {
+            "nullable": true,
+            "description": "Who signs, as printed when the letter was prepared",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferSignatoryResponse"
+              }
+            ]
           },
           "events": {
             "description": "Timeline, oldest first",
@@ -15385,6 +16227,8 @@
           "viewer",
           "letterHtml",
           "letterTemplate",
+          "letterEdited",
+          "letterSignatory",
           "events"
         ]
       },
@@ -15453,6 +16297,11 @@
           "companyId": {
             "type": "string",
             "description": "The company the letter is issued by — an active company of the offer’s location (Dubai has one per company). Default: the offer’s company (the job’s)"
+          },
+          "html": {
+            "type": "string",
+            "description": "HR’s own wording of the prepared letter for this candidate (step 6a): the merged letter with changes. Sanitised by the server; needs a prepared letter and cannot be sent with companyId (changing the company prepares the letter again). Leave it out to prepare the letter from the template.",
+            "maxLength": 2000000
           }
         }
       },
@@ -15495,6 +16344,408 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "LetterSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "perCompany": {
+            "type": "boolean"
+          },
+          "signatoryName": {
+            "type": "string",
+            "example": "Muneer"
+          },
+          "signatoryTitle": {
+            "type": "string",
+            "example": "General Manager"
+          },
+          "legalEntity": {
+            "type": "string",
+            "example": "Global Surf IT LLC"
+          },
+          "footer": {
+            "type": "string",
+            "example": ""
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "False = never saved; these are the defaults"
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "locationId",
+          "perCompany",
+          "signatoryName",
+          "signatoryTitle",
+          "legalEntity",
+          "footer",
+          "saved",
+          "updatedAt",
+          "updatedBy"
+        ]
+      },
+      "LetterTemplateVersionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number",
+            "example": 2
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "UPLOAD",
+              "EDITED",
+              "RESET"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Offer letter 2026.docx"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "source",
+          "fileName",
+          "createdBy",
+          "createdAt"
+        ]
+      },
+      "LetterSlotResponse": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "company": {
+            "nullable": true,
+            "description": "null = the location’s own template",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "custom": {
+            "type": "boolean",
+            "description": "A saved template (not the built-in letter) is in this slot"
+          },
+          "latest": {
+            "nullable": true,
+            "description": "The newest version, if any",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LetterTemplateVersionResponse"
+              }
+            ]
+          },
+          "usedSource": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "LOCATION",
+              "BUILT_IN"
+            ],
+            "description": "Which template a letter from this slot uses now (BR-HIR-029)"
+          }
+        },
+        "required": [
+          "locationId",
+          "company",
+          "custom",
+          "latest",
+          "usedSource"
+        ]
+      },
+      "LetterLocationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "UAE",
+              "INDIA"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LetterSettingsResponse"
+          },
+          "slots": {
+            "description": "The location slot, then one per company",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterSlotResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "country",
+          "settings",
+          "slots"
+        ]
+      },
+      "LetterFieldResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "candidate.firstName"
+          },
+          "label": {
+            "type": "string",
+            "example": "Candidate first name"
+          },
+          "html": {
+            "type": "boolean",
+            "description": "Inserts a table or list"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "html"
+        ]
+      },
+      "LetterTemplatesOverviewResponse": {
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterLocationResponse"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterFieldResponse"
+            }
+          }
+        },
+        "required": [
+          "locations",
+          "fields"
+        ]
+      },
+      "LetterTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "company": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "LOCATION",
+              "BUILT_IN"
+            ],
+            "description": "Where the HTML below comes from"
+          },
+          "html": {
+            "type": "string",
+            "description": "The template body in use for this slot (sanitised), with {{fields}}"
+          },
+          "unknownFields": {
+            "description": "Fields the system cannot fill — they block Send",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "description": "Conversion notes after an upload",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "history": {
+            "description": "This slot’s versions, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterTemplateVersionResponse"
+            }
+          }
+        },
+        "required": [
+          "locationId",
+          "company",
+          "source",
+          "html",
+          "unknownFields",
+          "notes",
+          "history"
+        ]
+      },
+      "SaveLetterTemplateDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai",
+            "description": "Location id"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company, for a per-company template"
+          },
+          "html": {
+            "type": "string",
+            "example": "<p>Dear {{candidate.firstName}},</p><p>We are delighted to offer you…</p>",
+            "description": "Template body with {{fields}}. Sanitised: document tags only, layout classes, inline PNG/JPEG images; at most 2,000,000 characters"
+          }
+        },
+        "required": [
+          "locationId",
+          "html"
+        ]
+      },
+      "PreviewLetterTemplateDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai",
+            "description": "Location id"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company, for a per-company template"
+          },
+          "html": {
+            "type": "string",
+            "description": "An unsaved template to preview; default the slot’s template in use",
+            "maxLength": 2000000
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "html",
+              "pdf"
+            ],
+            "default": "html"
+          }
+        },
+        "required": [
+          "locationId"
+        ]
+      },
+      "LetterPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "description": "A complete HTML page (letterhead, body, footer) filled in with sample values"
+          },
+          "missing": {
+            "description": "Fields left unfilled",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "html",
+          "missing"
+        ]
+      },
+      "SaveLetterSettingsDto": {
+        "type": "object",
+        "properties": {
+          "perCompany": {
+            "type": "boolean",
+            "example": true,
+            "description": "Use each company’s own template in this location (Q9)"
+          },
+          "signatoryName": {
+            "type": "string",
+            "example": "Muneer",
+            "maxLength": 100
+          },
+          "signatoryTitle": {
+            "type": "string",
+            "example": "General Manager",
+            "maxLength": 100
+          },
+          "legalEntity": {
+            "type": "string",
+            "example": "Global Surf IT LLC",
+            "description": "The parent company’s registered name here"
+          },
+          "footer": {
+            "type": "string",
+            "example": "Global Surf IT LLC\nOffice 101, Dubai Internet City",
+            "description": "Footer lines (plain text, one per line); empty = the issuing company’s name",
+            "maxLength": 600
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "The settings’ updatedAt as read — a concurrent change is a 409"
+          }
+        },
+        "required": [
+          "perCompany",
+          "signatoryName",
+          "signatoryTitle",
+          "legalEntity",
+          "footer"
         ]
       }
     }

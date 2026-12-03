@@ -7,7 +7,7 @@
   <div class="meta">
     <b>Used by</b><div><span class="chip c-lead">Team Lead</span> as hiring manager · <span class="chip c-hr">HR</span> <span class="chip c-admin">Office Admin</span> <span class="chip c-admin">Super Admin</span> <span class="chip c-hr">Talent Acquisition Manager</span> run hiring · <span class="chip c-hr">Recruiter</span> runs their own jobs · <span class="chip c-emp">Any employee</span> interviews, refers · <span class="chip c-cand">Candidate</span></div>
     <b>Frontend</b><div><code>/hiring/*</code> (dashboard, requisitions, jobs, candidates, interviews, offers, operations, reports), <code>/careers</code>, <code>/offer/respond/[token]</code>, <code>/offer/documents/[token]</code>, <code>/my/interviews</code>, <code>/my/referrals</code>, <code>lib/hiringStore.ts</code></div>
-    <b>Backend</b><div>Phase 2 — in progress, step by step (requisitions, jobs, candidates and pipeline, interviews built; pre-offer documents request / skip and offers built 3 Dec 2026; document files, letter templates, PDF and the candidate's links to follow)</div>
+    <b>Backend</b><div>Phase 2 — in progress, step by step (requisitions, jobs, candidates and pipeline, interviews built; pre-offer documents request / skip, offers, letter templates and the letter PDF built 3 Dec 2026; document files and the candidate's links to follow)</div>
   </div>
 
   <h2>In short</h2>
@@ -143,7 +143,8 @@ flowchart TD
 flowchart TD
   A(["HR creates the offer (candidate at OFFER stage,<br/>documents verified or waived):<br/>salary lines, joining date, probation, expiry date"]):::hr --> W{"Above job budget?"}:::sys
   W -- yes --> WN["Warning shown"]:::sys --> L
-  W -- no --> L["Prepare letter from the template:<br/>UAE — the issuing company's own letter<br/>India — one letter for Kochi<br/>(built-in letter when none uploaded)"]:::hr
+  W -- no --> L["Prepare letter from the template:<br/>the company's own (where letters are per company, e.g. Dubai)<br/>→ else the location's → else the built-in letter<br/>HR may edit the wording while it is a draft"]:::hr
+  L -. "download PDF<br/>(salary access, logged)" .-> PDF["Letter PDF with letterhead and footer"]:::sys
   L --> SND["Send — candidate gets a private link"]:::hr
   SND --> V["Candidate opens the link,<br/>reads and downloads the PDF"]:::cand
   V --> D{"Candidate decides<br/>(before expiry)"}:::cand
@@ -165,11 +166,13 @@ flowchart TD
       after the expiry date. Offers are never moved to "expired" and are not approved, even over budget (decided
       3 Dec 2026).</li>
     <li><b>Built so far</b> (3 Dec 2026): create, the built-in letter, send / send again / withdraw, HR records the
-      answer, withdraw acceptance. Until the candidate's link exists, "send" marks the offer as out and HR emails the
-      letter. Uploaded templates, the PDF and the candidate's link follow.</li>
-    <li><b>Offer letters:</b> in the UAE every company (GS IT, GS Digital, GS AV, GS Security) has its own letter
-      template; India has one. The letter's company name and footer follow the company that issues the offer
-      (taken from the job). HR uploads a .docx/.html file or edits the text; letters already prepared keep their text.</li>
+      answer, withdraw acceptance, letter templates and the letter PDF. Until the candidate's link exists, "send"
+      marks the offer as out and HR emails the PDF. The candidate's link follows (kept, decided 3 Dec 2026).</li>
+    <li><b>Offer letters:</b> each location has one letter template; a location can be set to keep one per company
+      (Dubai: GS IT, GS Digital, GS AV, GS Security). Without one, the built-in UAE or India letter is used. Each location
+      also sets who signs, the parent company's legal name and the footer lines; every letter carries the GS logo. The
+      letter's company follows the job. HR uploads a Word, HTML or text file or edits the text (cleaned of anything
+      unsafe); every save is kept as a version, and letters already prepared keep their text and signatory.</li>
     <li><b>Recruiter:</b> every job has a recruiter who runs it, chosen by the Talent Acquisition Manager (or a Super
       Admin; HR only on older jobs without a TA Manager). The new recruiter is notified and the change is kept in the
       job's history.</li>
@@ -179,7 +182,7 @@ flowchart TD
   <table>
     <tr><th>Who</th><th>Can</th></tr>
     <tr><td>HR, Super Admin</td><td>Everything: requisitions, jobs, all candidates, documents, offers, email templates, offer-letter templates, reports</td></tr>
-    <tr><td>Talent Acquisition Manager</td><td>All of hiring (no delete); chooses the recruiter of every new job</td></tr>
+    <tr><td>Talent Acquisition Manager</td><td>All of hiring (no delete), including offer-letter templates; chooses the recruiter of every new job</td></tr>
     <tr><td>Recruiter</td><td>Jobs they run: pipeline, candidates, interviews, documents, offers, and salary on those jobs</td></tr>
     <tr><td>Team Lead, Office Admin</td><td>Raise a requisition (only for their own department or one they head, as hiring manager — Office Admin too, since it has no Jobs access) and follow it; a Team Lead approves the Hiring Manager step of requisitions they manage and sees salary on their jobs</td></tr>
     <tr><td>Any employee</td><td>Interviews they are on (<code>/my/interviews</code>); referral links for referral-eligible jobs and their referrals' progress</td></tr>
@@ -194,12 +197,12 @@ flowchart TD
       <li><b>Nothing is public</b> (decided 22 Oct 2026): no careers page or online apply. HR posts jobs on the website and job
         boards by hand and adds applicants to the HRMS. The prototype's public careers pages and share links must be
         removed. <b>Later:</b> push jobs to the website, job boards and social media, and pull applications back.</li>
-      <li>Should the candidate's <b>offer letter link</b> also go (HR emails the PDF and records the answer)?</li>
+      <li>The candidate's <b>offer letter link</b> stays (decided 3 Dec 2026) — it is where the candidate signs.</li>
       <li>No <b>interview feedback or scorecards</b> — only free notes.</li>
       <li>No <b>offer approval</b> (even over budget) and offers never expire automatically — kept that way for now
         (decided 3 Dec 2026).</li>
       <li>CVs are not stored (only the file name); emails are never really sent; Outlook/Teams are switches only.</li>
-      <li>Offer PDF is built in the browser as an image — the backend will produce the official PDF.</li>
+      <li>Offer PDF is built in the browser as an image — the backend now produces the official PDF with real text.</li>
       <li>Access follows the Roles &amp; Permissions matrix (decided 22 Oct 2026). The prototype's hiring screens still
         give Office Admin full access and Team Leads their jobs' pipeline — the frontend must be aligned.</li>
       <li>Rejecting or withdrawing a candidate does not withdraw an offer already sent — the candidate could still accept.</li>

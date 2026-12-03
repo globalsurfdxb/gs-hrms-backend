@@ -56,15 +56,22 @@ Before each step, check the frontend for changes since the commit noted in the s
   `core/files` (Dropbox today) for these files as it is. Until then only WAIVED clears the gate.
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
-  per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter is the
-  built-in one (`domain/offer-letter.ts`, values escaped) until step 6 templates; send needs no empty field. Accept,
+  per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes
+  from the current template (step 6a, below; values escaped); send needs no empty field. Accept,
   decline and withdraw acceptance change offer, application (`applyChange`), job `filled`/status and history in
   **one transaction**, each guarded by `updatedAt` / `filled`. HR records answers on SENT offers only, after expiry
   too (BR-HIR-028, Q6). Audit offer actions without amounts; `offer.salary_viewed` on a detail read with salary,
   `offer.salary_list_viewed` (offer ids) once per list page that showed totals. The list never carries the lines.
 - Public routes (careers, offer link, documents link) live in their own controllers with `@Public()` + reason; never reveal
   whether a person is already on file. Offer tokens are 256-bit, stored hashed.
-- Letter HTML is rendered by the server from the sanitised template — never accepted from the client.
+- Letters (step 6a, BR-HIR-029…033): `letter_templates` are append-only versions per slot (location, or
+  `location:company` while the location keeps letters per company); `letter_settings` per location (per company,
+  signatory, legal entity, footer; no row = `defaultSettings`). Template choice company → location → built-in
+  (`domain/letter-document.ts` `resolveTemplate`). Every HTML from a client (template save / upload, HR's hand edit of a
+  DRAFT letter) goes through `shared/security/html-sanitizer.ts` (`clean` in `letters.service.ts`) before it is
+  stored; letters themselves are rendered by the server and kept as a snapshot with version and signatory. Templates
+  and settings need Offers + full hiring access until the frontend adds `hiring:operations:settings` (Q3, P1). PDFs
+  come from `core/pdf` (Gotenberg, JS off, no network), on demand, salary access, audited — never log their content.
 - Audit module name: `Hiring`. Business rules BR-HIR-001… with unit tests named after the id.
 
 ## Do not

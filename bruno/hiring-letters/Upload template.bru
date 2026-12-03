@@ -1,0 +1,33 @@
+meta {
+  name: Upload template
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/hiring/letter-templates/upload
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:multipart-form {
+  file: @file(hiring-letters/sample-template.txt)
+  locationId: Kochi
+}
+
+docs {
+  Needs Offers → Edit and full hiring access. A Word (.docx), HTML or text file up to 5 MB, checked by its content,
+  converted on the server and sanitised, then saved as the slot's next version. The file is not kept. A PDF is
+  refused (letter_template.pdf_not_supported). `notes` says what to check in the preview.
+}
+
+tests {
+  test("uploaded (200)", function () {
+    expect([200, 400, 403, 404, 413]).to.include(res.status);
+    if (res.status === 200) expect(res.body.history[0].source).to.equal("UPLOAD");
+  });
+}

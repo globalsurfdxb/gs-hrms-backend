@@ -23,6 +23,7 @@ import {
   PROBATION_MONTHS,
   REASON_MAX,
 } from '../../domain/offer.rules.js';
+import { MAX_HTML_LENGTH } from '../../../../shared/security/html-sanitizer.js';
 import { AMOUNT } from './create-requisition.dto.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -82,6 +83,19 @@ export class PrepareOfferLetterDto {
   @IsOptional()
   @IsUUID()
   companyId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'HR’s own wording of the prepared letter for this candidate (step 6a): the merged letter with changes. ' +
+      'Sanitised by the server; needs a prepared letter and cannot be sent with companyId (changing the company ' +
+      'prepares the letter again). Leave it out to prepare the letter from the template.',
+    maxLength: MAX_HTML_LENGTH,
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(MAX_HTML_LENGTH)
+  html?: string;
 }
 
 export const OFFER_DECISIONS = ['ACCEPTED', 'DECLINED'] as const;

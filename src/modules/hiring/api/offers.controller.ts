@@ -1,5 +1,6 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { CurrentUser } from '../../../core/auth/current-user.decorator.js';
 import { ApiErrors } from '../../../core/http/api-docs.js';
@@ -15,6 +16,7 @@ import {
   WithdrawAcceptanceDto,
 } from './dto/offer.dto.js';
 import { OfferDetailResponse, OfferListResponse, OfferSummaryResponse } from './dto/offer.response.js';
+import { sendPdf } from './letters.controller.js';
 
 const FEATURE = PERMISSIONS.hiring.offers;
 /** BR-HIR-022 and the salary rule, shared by every offer route. */
@@ -93,19 +95,40 @@ export class OffersController {
   @ApiOperation({
     summary: 'Prepare the offer letter',
     description:
-      `Needs Offers → Edit. ${SCOPE} The server fills in the built-in letter of the offer’s country (UAE letter, or ` +
-      'the India letter of employment with the CTC breakup) and keeps it on the offer; the client never sends letter ' +
-      'HTML. Optionally issue it from another active company of the location. Only while DRAFT (409 ' +
-      'offer.letter_locked — withdraw the link to change a sent letter). Uploaded templates come in step 6.',
+      `Needs Offers → Edit. ${SCOPE} Without \`html\`: the server fills in the template in use for the offer’s ` +
+      'location and issuing company — the company’s own (where the location keeps letters per company), else the ' +
+      'location’s, else the built-in UAE / India letter (BR-HIR-029) — with the location’s signatory, and keeps it on ' +
+      'the offer with the template version and signatory used. Optionally issue it from another active company of the ' +
+      'location. With `html`: HR’s own wording of the prepared letter, sanitised by the server and flagged ' +
+      '`letterEdited` (BR-HIR-032); unfilled {{fields}} still block sending. Only while DRAFT (409 ' +
+      'offer.letter_locked — withdraw the link to change a sent letter).',
   })
   @ApiOkResponse({ type: OfferDetailResponse })
-  @ApiErrors(400, 401, 403, 404, 409)
+  @ApiErrors(400, 401, 403, 404, 409, 413)
   prepareLetter(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PrepareOfferLetterDto,
     @CurrentUser() user: AuthUser,
   ) {
     return this.offers.prepareLetter(id, dto, user);
+  }
+
+  @RequirePermission(FEATURE)
+  @Get('offers/:id/letter.pdf')
+  @ApiOperation({
+    summary: 'Download the offer letter as a PDF',
+    description:
+      `Needs Offers → View. ${SCOPE} The prepared letter with the letterhead and footer on every page (A4, real ` +
+      'text). It carries the salary table, so it needs salary access (403 offer.salary_required) and every download ' +
+      'is audited. 409 offer.letter_required before a letter is prepared; 503 pdf.unavailable when the PDF converter ' +
+      'is not reachable.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ description: 'The PDF', schema: { type: 'string', format: 'binary' } })
+  @ApiErrors(400, 401, 403, 404, 409, 502, 503)
+  async letterPdf(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @Res() res: Response) {
+    const { pdf, fileName } = await this.offers.letterPdf(id, user);
+    sendPdf(res, pdf, fileName);
   }
 
   @RequirePermission(FEATURE, 'edit')

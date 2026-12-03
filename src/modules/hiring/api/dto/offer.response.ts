@@ -155,6 +155,11 @@ export class IndiaBreakupResponse {
   @ApiProperty({ example: '63242.31', description: 'Total monthly cost to company' }) ctc: string;
 }
 
+export class OfferSignatoryResponse {
+  @ApiProperty({ example: 'Muneer' }) name: string;
+  @ApiProperty({ example: 'General Manager' }) title: string;
+}
+
 export class OfferDetailResponse extends OfferResponse {
   @ApiPropertyOptional({
     type: [OfferLineResponse],
@@ -167,7 +172,20 @@ export class OfferDetailResponse extends OfferResponse {
     description: 'The prepared letter body (HTML rendered by the server; add the letterhead to show it)',
   })
   letterHtml: string | null;
-  @ApiProperty({ type: String, nullable: true, example: 'BUILT_IN:UAE' }) letterTemplate: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'BUILT_IN:UAE',
+    description: 'Which template made the letter: BUILT_IN:<country> or TEMPLATE:<version id>',
+  })
+  letterTemplate: string | null;
+  @ApiProperty({ description: 'HR changed the merged letter for this candidate (step 6a)' }) letterEdited: boolean;
+  @ApiProperty({
+    type: OfferSignatoryResponse,
+    nullable: true,
+    description: 'Who signs, as printed when the letter was prepared',
+  })
+  letterSignatory: OfferSignatoryResponse | null;
   @ApiProperty({ type: [OfferEventResponse], description: 'Timeline, oldest first' }) events: OfferEventResponse[];
   @ApiPropertyOptional({
     type: IndiaBreakupResponse,
@@ -185,6 +203,11 @@ export class OfferDetailResponse extends OfferResponse {
       // The letter carries the salary table: only with salary access.
       letterHtml: v.canSeeSalary ? o.letterHtml : null,
       letterTemplate: o.letterTemplate,
+      letterEdited: o.letterEdited,
+      letterSignatory:
+        o.letterSignatoryName && o.letterSignatoryTitle
+          ? { name: o.letterSignatoryName, title: o.letterSignatoryTitle }
+          : null,
       events: o.events.map((e) => ({ id: e.id, at: e.at.toISOString(), by: e.actorLabel, text: e.text })),
     };
     if (v.canSeeSalary) r.lines = o.lines.map((l) => ({ label: l.label, amount: l.amount.toFixed(2) }));

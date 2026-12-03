@@ -142,6 +142,8 @@ export interface LetterContext {
   managerName: string;
   recruiterName: string;
   signatory: { name: string; title: string };
+  /** The parent company's registered name in the location (letter settings, step 6a); default per country. */
+  legalEntity?: string;
   /** Today in the location's timezone, YYYY-MM-DD. */
   today: string;
 }
@@ -209,7 +211,7 @@ export function letterValues(c: LetterContext): Record<string, string> {
       ? `<ul>${bullets.map((b) => `<li>${e(b)}</li>`).join('')}</ul>`
       : '<p>Your detailed responsibilities will be shared by your reporting manager.</p>',
     'manager.name': e(c.managerName),
-    'company.entity': e(parent ? PARENT_ENTITY[c.country] : c.company.name),
+    'company.entity': e(parent ? (c.legalEntity ?? PARENT_ENTITY[c.country]) : c.company.name),
     'company.name': e(c.company.name),
     'offer.reference': e(o.code),
     'offer.joiningDate': e(longDate(o.joiningDate)),
