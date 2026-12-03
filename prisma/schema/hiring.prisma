@@ -538,6 +538,17 @@ model Offer {
   letterEdited         Boolean           @default(false) @map("letter_edited")
   sentAt               DateTime?         @map("sent_at") @db.Timestamptz(3)
   sentById             String?           @map("sent_by_id") @db.Uuid
+  /// The candidate's link (step 6b): SHA-256 of a 256-bit token, base64url. The token itself is shown to HR once, on
+  /// send; "send again" issues a new one, withdrawing the link clears it. Kept after the answer (outcome, signed copy).
+  linkTokenHash        String?           @unique @map("link_token_hash") @db.VarChar(64)
+  linkIssuedAt         DateTime?         @map("link_issued_at") @db.Timestamptz(3)
+  /// First time the candidate opened / downloaded the letter from the link (cleared when the link is withdrawn).
+  viewedAt             DateTime?         @map("viewed_at") @db.Timestamptz(3)
+  downloadedAt         DateTime?         @map("downloaded_at") @db.Timestamptz(3)
+  /// E-signature on the link (BR-HIR-014): the candidate's name as on file, the drawn signature (PNG) and when.
+  signedName           String?           @map("signed_name") @db.VarChar(200)
+  signature            Bytes?
+  signedAt             DateTime?         @map("signed_at") @db.Timestamptz(3)
   respondedAt          DateTime?         @map("responded_at") @db.Timestamptz(3)
   respondedVia         OfferResponseVia? @map("responded_via")
   /// HR's note when recording the answer (Q6: optional evidence).

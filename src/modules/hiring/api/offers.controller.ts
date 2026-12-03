@@ -15,7 +15,12 @@ import {
   RecordOfferResponseDto,
   WithdrawAcceptanceDto,
 } from './dto/offer.dto.js';
-import { OfferDetailResponse, OfferListResponse, OfferSummaryResponse } from './dto/offer.response.js';
+import {
+  OfferDetailResponse,
+  OfferListResponse,
+  OfferSentResponse,
+  OfferSummaryResponse,
+} from './dto/offer.response.js';
 import { sendPdf } from './letters.controller.js';
 
 const FEATURE = PERMISSIONS.hiring.offers;
@@ -119,7 +124,8 @@ export class OffersController {
     summary: 'Download the offer letter as a PDF',
     description:
       `Needs Offers → View. ${SCOPE} The prepared letter with the letterhead and footer on every page (A4, real ` +
-      'text). It carries the salary table, so it needs salary access (403 offer.salary_required) and every download ' +
+      'text) — with the candidate’s e-signature block once they accepted on the link (BR-HIR-034). ' +
+      'It carries the salary table, so it needs salary access (403 offer.salary_required) and every download ' +
       'is audited. 409 offer.letter_required before a letter is prepared; 503 pdf.unavailable when the PDF converter ' +
       'is not reachable.',
   })
@@ -139,10 +145,11 @@ export class OffersController {
     description:
       `Needs Offers → Edit. ${SCOPE} BR-HIR-012: DRAFT → SENT (or SENT again) with a prepared letter that has no ` +
       'unfilled field; the candidate still at Offer on a job that is not closed or filled. While SENT the candidate ' +
-      'cannot be rejected, withdrawn, put on hold or moved out of Offer (BR-HIR-009). Until step 6 HR emails the ' +
-      'letter; no candidate link is issued yet.',
+      'cannot be rejected, withdrawn, put on hold or moved out of Offer (BR-HIR-009). Returns the candidate’s private ' +
+      'link in `linkUrl` — shown only in this response (only its hash is kept); HR emails it until step 8 sends ' +
+      'mail. Sending again issues a new link and the earlier one stops working (BR-HIR-034).',
   })
-  @ApiOkResponse({ type: OfferDetailResponse })
+  @ApiOkResponse({ type: OfferSentResponse })
   @ApiErrors(400, 401, 403, 404, 409)
   send(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.offers.send(id, user);
@@ -155,7 +162,7 @@ export class OffersController {
     summary: 'Withdraw a sent offer',
     description:
       `Needs Offers → Edit. ${SCOPE} BR-HIR-027: SENT → DRAFT, so the letter can be changed or the candidate taken ` +
-      'out of the pipeline. Only a SENT offer (409).',
+      'out of the pipeline. The candidate’s link stops working at once (BR-HIR-034). Only a SENT offer (409).',
   })
   @ApiOkResponse({ type: OfferDetailResponse })
   @ApiErrors(400, 401, 403, 404, 409)

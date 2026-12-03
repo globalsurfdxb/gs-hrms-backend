@@ -1,0 +1,28 @@
+meta {
+  name: Download letter
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/public/offer/letter.pdf
+  body: none
+  auth: none
+}
+
+headers {
+  X-Offer-Token: {{offerToken}}
+}
+
+docs {
+  Public. While OPEN: the letter PDF — the first download unlocks Accept / Decline (BR-HIR-014). After accepting on
+  the link: the signed copy until the joining date (BR-HIR-034). Otherwise 409 offer_link.expired / no_copy.
+  Needs the Gotenberg container (npm run db:up).
+}
+
+tests {
+  test("pdf (200) — or 404 / 409", function () {
+    expect([200, 404, 409, 503]).to.include(res.status);
+    if (res.status === 200) expect(res.headers["content-type"]).to.equal("application/pdf");
+  });
+}

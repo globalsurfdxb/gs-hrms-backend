@@ -59,6 +59,11 @@ export const OFFER = {
   letterTemplate: true,
   sentAt: true,
   sentBy: PERSON,
+  linkIssuedAt: true,
+  viewedAt: true,
+  downloadedAt: true,
+  signedName: true,
+  signedAt: true,
   respondedAt: true,
   respondedVia: true,
   responseNote: true,
@@ -68,7 +73,7 @@ export const OFFER = {
   createdAt: true,
   updatedAt: true,
   company: { select: { id: true, name: true, shortCode: true } },
-  location: { select: { id: true, name: true, timezone: true, template: true } },
+  location: { select: { id: true, name: true, city: true, timezone: true, template: true } },
   application: OFFER_APPLICATION,
 } as const satisfies Prisma.OfferSelect;
 
@@ -138,7 +143,7 @@ export interface OfferChange {
   to: OfferStatus;
   data: Prisma.OfferUncheckedUpdateManyInput;
   event: string;
-  audit: { action: string; after?: Prisma.InputJsonObject };
+  audit: { action: string; after?: Prisma.InputJsonObject; ip?: string };
   application?: { change: PipelineChange; action: string };
   job?: { before: JobFill; after: JobFill; history: { byActor: string; bySystem: string | null } };
 }
@@ -216,6 +221,39 @@ export class OffersRepository {
     return this.prisma.offer.findFirst({
       where: { AND: [{ id }, { application: applicationInScope(scope) }] },
       select: OFFER_DETAIL,
+    });
+  }
+
+  /** The offer behind a candidate link (step 6b): looked up by the token's hash only — there is no caller scope. */
+  findByLinkHash(linkTokenHash: string) {
+    return this.prisma.offer.findUnique({ where: { linkTokenHash }, select: OFFER_DETAIL });
+  }
+
+  /** The drawn signature, only for building the signed letter (never in a response). */
+  async signature(offerId: string): Promise<Buffer | null> {
+    const row = await this.prisma.offer.findUnique({ where: { id: offerId }, select: { signature: true } });
+    return row?.signature ? Buffer.from(row.signature) : null;
+  }
+
+  /** The candidate opened or downloaded the letter on the link: the first time sets the date and adds a timeline line;
+      every time is audited (security.md §5). `updatedAt` is kept, so HR's open page is not made stale by it. */
+  recordLinkActivity(o: OfferDetailRecord, kind: 'viewed' | 'downloaded', actor: AuditActor, ip?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const field = kind === 'viewed' ? 'viewedAt' : 'downloadedAt';
+      if (o.status === 'SENT' && o[field] === null) {
+        const { count } = await tx.offer.updateMany({
+          // Only on the row as read: never moves updatedAt back after a concurrent HR change (that open is then not
+          // stamped — the next one is).
+          where: { id: o.id, status: 'SENT', [field]: null, updatedAt: o.updatedAt },
+          data: { [field]: new Date(), updatedAt: o.updatedAt },
+        });
+        if (count === 1) {
+          const text = kind === 'viewed' ? 'Candidate opened the letter' : 'Candidate downloaded the letter';
+          await tx.offerEvent.create({ data: { offerId: o.id, actorId: null, actorLabel: actor.label, text } });
+        }
+      }
+      const action = kind === 'viewed' ? 'offer.link_viewed' : 'offer.link_downloaded';
+      await this.audit.record({ ...AUDIT, actor, action, entityId: o.id, after: { status: o.status }, ip }, tx);
     });
   }
 
@@ -318,6 +356,7 @@ export class OffersRepository {
           entityId: before.id,
           before: { status: before.status },
           after: { status: c.to, ...c.audit.after },
+          ip: c.audit.ip,
         },
         tx,
       );

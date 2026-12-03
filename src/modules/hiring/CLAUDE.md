@@ -63,7 +63,12 @@ Before each step, check the frontend for changes since the commit noted in the s
   too (BR-HIR-028, Q6). Audit offer actions without amounts; `offer.salary_viewed` on a detail read with salary,
   `offer.salary_list_viewed` (offer ids) once per list page that showed totals. The list never carries the lines.
 - Public routes (careers, offer link, documents link) live in their own controllers with `@Public()` + reason; never reveal
-  whether a person is already on file. Offer tokens are 256-bit, stored hashed.
+  whether a person is already on file. Offer link (step 6b, `api/offer-link.controller.ts`, BR-HIR-014/034): 256-bit
+  token in the `X-Offer-Token` header (never the URL — request logs record URLs), only its SHA-256 stored
+  (`application/offer-link.token.ts`), shown to HR once in the send response; send again issues a new one, withdraw
+  clears it. Every invalid link is the same 404. The candidate answers through `OffersService.answer` — the same
+  transaction as an HR answer — as actor "Candidate (offer link)" with the IP audited. The signature PNG stays in the
+  DB and is never returned; signed PDFs are made on demand (`letterFile`).
 - Letters (step 6a, BR-HIR-029…033): `letter_templates` are append-only versions per slot (location, or
   `location:company` while the location keeps letters per company); `letter_settings` per location (per company,
   signatory, legal entity, footer; no row = `defaultSettings`). Template choice company → location → built-in

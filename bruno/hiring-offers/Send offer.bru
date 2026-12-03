@@ -14,13 +14,23 @@ headers {
   Origin: {{origin}}
 }
 
+script:post-response {
+  // The link is shown only in this response; keep its token for the "Hiring · Offer link (candidate)" requests.
+  if (res.status === 200 && res.body.linkUrl) {
+    bru.setVar("offerToken", res.body.linkUrl.split("/offer/respond/")[1]);
+  }
+}
+
 docs {
   Needs Offers → Edit (BR-HIR-012). DRAFT → SENT (or SENT again) with a prepared letter that has no unfilled field;
   candidate still at Offer, job not closed/filled. While SENT the candidate cannot be taken out (BR-HIR-009).
+  Returns `linkUrl`, the candidate's private link — shown only here (BR-HIR-034); sending again issues a new link and
+  the earlier one stops working. The token is saved as the runtime variable `offerToken`.
 }
 
 tests {
-  test("sent (200) — or 400 without a letter / 409", function () {
+  test("sent (200) with the link — or 400 without a letter / 409", function () {
     expect([200, 400, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.linkUrl).to.match(/\/offer\/respond\/[A-Za-z0-9_-]{43}$/);
   });
 }

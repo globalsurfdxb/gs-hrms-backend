@@ -7,6 +7,7 @@ import { InterviewsController } from './api/interviews.controller.js';
 import { JobsController } from './api/jobs.controller.js';
 import { LettersController } from './api/letters.controller.js';
 import { MyHiringController } from './api/my-hiring.controller.js';
+import { OfferLinkController } from './api/offer-link.controller.js';
 import { OffersController } from './api/offers.controller.js';
 import { RequisitionsController } from './api/requisitions.controller.js';
 import { ApplicationsService } from './application/applications.service.js';
@@ -15,6 +16,7 @@ import { DocumentsService } from './application/documents.service.js';
 import { InterviewsService } from './application/interviews.service.js';
 import { JobsService } from './application/jobs.service.js';
 import { LettersService } from './application/letters.service.js';
+import { OfferLinkService } from './application/offer-link.service.js';
 import { OffersService } from './application/offers.service.js';
 import { RequisitionsService } from './application/requisitions.service.js';
 import { ApplicationsRepository } from './infrastructure/applications.repository.js';
@@ -27,7 +29,7 @@ import { LettersRepository } from './infrastructure/letters.repository.js';
 import { OffersRepository } from './infrastructure/offers.repository.js';
 import { RequisitionsRepository } from './infrastructure/requisitions.repository.js';
 
-// Built step by step — see docs/modules/hiring.md §11. Step 1: requisitions. Step 2: jobs. Step 3: candidates and pipeline. Step 4: interviews. Step 5a-i: pre-offer documents (request, waive, reopen). Step 5: offers. Step 6a: letter templates, settings, PDF.
+// Built step by step — see docs/modules/hiring.md §11. Step 1: requisitions. Step 2: jobs. Step 3: candidates and pipeline. Step 4: interviews. Step 5a-i: pre-offer documents (request, waive, reopen). Step 5: offers. Step 6a: letter templates, settings, PDF. Step 6b: the candidate’s offer link and e-signature.
 @Module({
   imports: [OrgModule],
   controllers: [
@@ -39,6 +41,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     MyHiringController,
     DocumentsController,
     OffersController,
+    OfferLinkController,
     LettersController,
   ],
   providers: [
@@ -55,6 +58,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     DocumentsService,
     DocumentsRepository,
     OffersService,
+    OfferLinkService,
     OffersRepository,
     LettersService,
     LettersRepository,

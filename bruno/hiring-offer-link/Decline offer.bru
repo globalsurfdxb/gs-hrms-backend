@@ -1,0 +1,34 @@
+meta {
+  name: Decline offer
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/public/offer/decline
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Offer-Token: {{offerToken}}
+}
+
+body:json {
+  {
+    "reason": "I accepted another offer"
+  }
+}
+
+docs {
+  Public (BR-HIR-014). Only while OPEN and after "Download letter"; a reason is required. The candidate leaves the
+  pipeline as WITHDRAWN "Offer declined". Careful: final for this offer.
+}
+
+tests {
+  test("declined (200) — or 400 / 409", function () {
+    expect([200, 400, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.state).to.equal("DECLINED");
+  });
+}
