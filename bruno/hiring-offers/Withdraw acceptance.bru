@@ -1,0 +1,32 @@
+meta {
+  name: Withdraw acceptance
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/hiring/offers/{{offerId}}/withdraw-acceptance
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "reason": "Took another offer"
+  }
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-013). The candidate backed out after accepting, before an employee exists: offer
+  DECLINED, application WITHDRAWN at Offer, a position freed, a FILLED job opens again.
+}
+
+tests {
+  test("withdrawn (200) — or 409 when not accepted", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+  });
+}

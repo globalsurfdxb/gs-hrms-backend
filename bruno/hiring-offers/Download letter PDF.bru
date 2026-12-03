@@ -1,0 +1,24 @@
+meta {
+  name: Download letter PDF
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/hiring/offers/{{offerId}}/letter.pdf
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View and salary access on the offer (403 offer.salary_required); BR-HIR-022 scope, else 404.
+  The prepared letter as an A4 PDF with the letterhead and footer on every page; every download is audited.
+  409 offer.letter_required before "Prepare letter"; 503 pdf.unavailable without the Gotenberg container.
+}
+
+tests {
+  test("pdf (200) — or 409 before a letter", function () {
+    expect([200, 403, 404, 409, 503]).to.include(res.status);
+    if (res.status === 200) expect(res.headers["content-type"]).to.equal("application/pdf");
+  });
+}

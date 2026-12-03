@@ -38,6 +38,12 @@ services:
   # HTML → PDF (offer letters, salary certificates). Runs without network access in production.
   gotenberg:
     image: gotenberg/gotenberg:8
+    # Offer-letter PDFs (core/pdf): no JavaScript, and Chromium may open only the files Gotenberg writes itself —
+    # nothing from the network (docs/security.md). Images in letters are inline data: URIs.
+    command:
+      - gotenberg
+      - --chromium-disable-javascript=true
+      - --chromium-allow-list=^file:///tmp/.*
     ports:
       - '127.0.0.1:3002:3000'
 

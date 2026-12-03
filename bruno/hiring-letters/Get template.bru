@@ -1,0 +1,28 @@
+meta {
+  name: Get template
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/hiring/letter-templates/current?locationId=Kochi
+  body: none
+  auth: none
+}
+
+params:query {
+  locationId: Kochi
+  ~companyId: {{companyId}}
+}
+
+docs {
+  The HTML a slot uses now (its own newest version, or the location's, or the built-in letter), fields the system
+  cannot fill, and the slot's versions. Add companyId for a company's slot (it must work in the location).
+}
+
+tests {
+  test("template (200)", function () {
+    expect([200, 400, 403, 404]).to.include(res.status);
+    if (res.status === 200) expect(res.body.source).to.be.oneOf(["COMPANY", "LOCATION", "BUILT_IN"]);
+  });
+}

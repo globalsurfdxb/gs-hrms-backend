@@ -1402,7 +1402,7 @@
             }
           },
           "413": {
-            "description": "",
+            "description": "The upload or content is too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -1412,7 +1412,7 @@
             }
           },
           "503": {
-            "description": "Feature not configured yet",
+            "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1480,7 +1480,7 @@
             }
           },
           "503": {
-            "description": "Feature not configured yet",
+            "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1540,7 +1540,7 @@
             }
           },
           "503": {
-            "description": "Feature not configured yet",
+            "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -7868,6 +7868,2010 @@
           "Hiring · My Space"
         ]
       }
+    },
+    "/api/hiring/applications/{id}/documents": {
+      "get": {
+        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. The request (null until HR asks), its checklist, whether the offer may be created (cleared = VERIFIED or WAIVED, BR-HIR-011) and which buttons to show. Step 5a-i: the request record and HR’s actions only — the candidate’s upload page, files, verify / send back and the background-verification referral come in step 5a-ii, so until then only a waiver clears the offer gate.",
+        "operationId": "DocumentsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get an application’s pre-offer documents",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      },
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-024: only for a candidate still in the pipeline at the HR interview or Offer stage, before any offer (409). The first call makes the request with the country’s checklist (BR-HIR-023); later calls keep it and set a new \"send by\" date (default five days ahead, not in the past). A verified, waived or declined request is not asked again (409 — reopen it). Step 5a-i: the request record and HR’s actions only — the candidate’s upload page, files, verify / send back and the background-verification referral come in step 5a-ii, so until then only a waiver clears the offer gate.",
+        "operationId": "DocumentsController_request",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestDocumentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Request the documents (or request again)",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/documents/waive": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-025: skip the check with a reason (e.g. an internal move) — recorded and audited; the offer can then be created. Makes the request first when there is none. Same stage rules as requesting; not once verified, waived or declined (409).",
+        "operationId": "DocumentsController_waive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaiveDocumentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Waive the document check",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/documents/reopen": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-025: back to REQUESTED so the documents are collected after all. Not once an offer exists, which relied on the check (409); 404 when nothing was requested.",
+        "operationId": "DocumentsController_reopen",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Reopen a waived or declined request",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/offers": {
+      "get": {
+        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. Newest first; filter by status, location, job or application (the candidate page), or search by candidate name or offer code.",
+        "operationId": "OffersController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "SENT",
+                "ACCEPTED",
+                "DECLINED"
+              ]
+            }
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": false,
+            "in": "query",
+            "description": "One job’s offers",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "required": false,
+            "in": "query",
+            "description": "One application’s offer (candidate page)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Candidate name or offer code",
+            "schema": {
+              "example": "Priya",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "List offers",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/summary": {
+      "get": {
+        "description": "Needs Offers → View. Counts over the offers and applications the caller may see (BR-HIR-022): offers, awaiting reply, accepted, accepted without an employee yet, and candidates at Offer waiting for one.",
+        "operationId": "OffersController_summary",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Offers page counts",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/{id}": {
+      "get": {
+        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. With the timeline, the prepared letter and viewer.actions.",
+        "operationId": "OffersController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get one offer",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/offer": {
+      "post": {
+        "description": "Needs Offers → Add. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-011: the candidate at the Offer stage and still in the pipeline, on a job that is not closed or filled; pre-offer documents VERIFIED or WAIVED (409 offer.documents_not_cleared); one offer per application (409 offer.exists). Basic (the first line) above zero; joining not in the past in the location’s timezone; expiry on or before joining. Company, location and currency come from the job; above the requisition’s maximum budget is flagged (overBudget), not refused. Starts as DRAFT.",
+        "operationId": "OffersController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOfferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Create an offer",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/{id}/letter": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. Without `html`: the server fills in the template in use for the offer’s location and issuing company — the company’s own (where the location keeps letters per company), else the location’s, else the built-in UAE / India letter (BR-HIR-029) — with the location’s signatory, and keeps it on the offer with the template version and signatory used. Optionally issue it from another active company of the location. With `html`: HR’s own wording of the prepared letter, sanitised by the server and flagged `letterEdited` (BR-HIR-032); unfilled {{fields}} still block sending. Only while DRAFT (409 offer.letter_locked — withdraw the link to change a sent letter).",
+        "operationId": "OffersController_prepareLetter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareOfferLetterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Prepare the offer letter",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/{id}/letter.pdf": {
+      "get": {
+        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. The prepared letter with the letterhead and footer on every page (A4, real text). It carries the salary table, so it needs salary access (403 offer.salary_required) and every download is audited. 409 offer.letter_required before a letter is prepared; 503 pdf.unavailable when the PDF converter is not reachable.",
+        "operationId": "OffersController_letterPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Download the offer letter as a PDF",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/{id}/send": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-012: DRAFT → SENT (or SENT again) with a prepared letter that has no unfilled field; the candidate still at Offer on a job that is not closed or filled. While SENT the candidate cannot be rejected, withdrawn, put on hold or moved out of Offer (BR-HIR-009). Until step 6 HR emails the letter; no candidate link is issued yet.",
+        "operationId": "OffersController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Send the offer (or send again)",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/{id}/withdraw-link": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-027: SENT → DRAFT, so the letter can be changed or the candidate taken out of the pipeline. Only a SENT offer (409).",
+        "operationId": "OffersController_withdrawLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Withdraw a sent offer",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/{id}/response": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-028: HR records ACCEPTED or DECLINED on a SENT offer (also after expiry), with an optional note as evidence. BR-HIR-013: accepting makes the candidate HIRED, fills a position and marks the job FILLED when every position is (409 when the job is closed or filled); declining takes the candidate out as WITHDRAWN \"Offer declined\".",
+        "operationId": "OffersController_recordResponse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordOfferResponseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Record the candidate’s answer",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/offers/{id}/withdraw-acceptance": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-013: only an ACCEPTED offer with no employee record yet, with a reason. The offer becomes DECLINED, the candidate WITHDRAWN at Offer, the position is freed and a FILLED job opens again.",
+        "operationId": "OffersController_withdrawAcceptance",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawAcceptanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Withdraw an accepted offer (candidate backed out)",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/hiring/letter-templates": {
+      "get": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Each location with its letter settings (per-company letters, signatory, legal entity, footer) and its template slots — the location’s own, then one per active company working there — with the newest version and which template a letter uses now (company → location → built-in, BR-HIR-029). Also the merge fields a template may use.",
+        "operationId": "LettersController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplatesOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Offer-letter templates and settings, per location",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      },
+      "put": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Saves the next version of the slot (BR-HIR-030). The HTML is sanitised — document tags, the letter’s layout classes and inline PNG/JPEG images only; scripts, styles, remote images and links other than http(s)/mailto are removed. Letters already prepared keep their text (BR-HIR-031). Fields the system cannot fill are listed in unknownFields — they would block sending.",
+        "operationId": "LettersController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLetterTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Save a template (typed or edited)",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      },
+      "delete": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Adds a \"reset\" version so the slot falls back again (BR-HIR-029); the history is kept. 409 letter_template.not_custom when the slot already uses the built-in letter.",
+        "operationId": "LettersController_reset",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "query",
+            "description": "Location id",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "companyId",
+            "required": false,
+            "in": "query",
+            "description": "The company, for a per-company template",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Back to the built-in letter",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
+    },
+    "/api/hiring/letter-templates/current": {
+      "get": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The HTML in use for this location (or location and company): its own newest version, or what it falls back to. Lists fields the system cannot fill and the slot’s versions, newest first.",
+        "operationId": "LettersController_current",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "query",
+            "description": "Location id",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "companyId",
+            "required": false,
+            "in": "query",
+            "description": "The company, for a per-company template",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "The template a slot uses, with its versions",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
+    },
+    "/api/hiring/letter-templates/upload": {
+      "post": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Multipart field `file`: Word (.docx), HTML or text, up to 5 MB, checked by its content. Converted on the server (Word formatting such as text boxes and headers is not carried over — see `notes`), sanitised and saved as the slot’s next version. The file itself is not kept. A PDF is refused: it cannot be filled in.",
+        "operationId": "LettersController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "locationId"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "locationId": {
+                    "type": "string",
+                    "example": "Dubai"
+                  },
+                  "companyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Upload a template file",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
+    },
+    "/api/hiring/letter-templates/preview": {
+      "post": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Fills the slot’s template — or the unsaved `html` sent — with fixed sample values, the location’s signatory and letterhead. `format: \"html\"` (default) returns a complete page; `format: \"pdf\"` returns the PDF (503 pdf.unavailable when the converter is not reachable). Nothing is saved.",
+        "operationId": "LettersController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewLetterTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON page, or the PDF bytes for format=pdf",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterPreviewResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Preview a template with sample values",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
+    },
+    "/api/hiring/letter-settings/{locationId}": {
+      "put": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Per-company letters (Q9), who signs (name and title), the parent company’s legal entity and the footer lines. Turning per-company letters off keeps the company templates (they are just not used). Send the updatedAt you read — a concurrent change is 409 letter_settings.changed.",
+        "operationId": "LettersController_saveSettings",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLetterSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Save a location’s letter settings",
+        "tags": [
+          "Hiring · Letter templates"
+        ]
+      }
     }
   },
   "info": {
@@ -13417,6 +15421,1431 @@
           "openRoles",
           "referrals",
           "hired"
+        ]
+      },
+      "DocWaiverResponse": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Internal move"
+          },
+          "by": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "by",
+          "at"
+        ]
+      },
+      "DocItemResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "passport"
+          },
+          "label": {
+            "type": "string",
+            "example": "Passport copy"
+          },
+          "hint": {
+            "type": "string",
+            "example": "The photo page and the last page"
+          },
+          "required": {
+            "type": "boolean",
+            "example": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "RECEIVED",
+              "VERIFIED",
+              "REJECTED"
+            ],
+            "example": "PENDING"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why HR sent it back (step 5a-ii)"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "hint",
+          "required",
+          "status",
+          "note"
+        ]
+      },
+      "DocRequestResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "OPENED",
+              "SUBMITTED",
+              "NEEDS_CHANGES",
+              "VERIFIED",
+              "DECLINED",
+              "WAIVED"
+            ],
+            "example": "REQUESTED"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-08",
+            "description": "Shown to the candidate; nothing happens when it passes (Q24)"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "sentBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "waived": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocWaiverResponse"
+              }
+            ]
+          },
+          "items": {
+            "description": "The country’s checklist (BR-HIR-023)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocItemResponse"
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "dueDate",
+          "sentAt",
+          "sentBy",
+          "waived",
+          "items",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "DocChecklistItemResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "passport"
+          },
+          "label": {
+            "type": "string",
+            "example": "Passport copy"
+          },
+          "hint": {
+            "type": "string",
+            "example": "The photo page and the last page"
+          },
+          "required": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "hint",
+          "required"
+        ]
+      },
+      "DocumentsViewerResponse": {
+        "type": "object",
+        "properties": {
+          "canRequest": {
+            "type": "boolean",
+            "description": "Ask (or ask again): Offers → Edit, HR interview or Offer stage, request still open"
+          },
+          "canWaive": {
+            "type": "boolean",
+            "description": "Skip the check with a reason (BR-HIR-025)"
+          },
+          "canReopen": {
+            "type": "boolean",
+            "description": "Reopen a waived or declined request (BR-HIR-025)"
+          }
+        },
+        "required": [
+          "canRequest",
+          "canWaive",
+          "canReopen"
+        ]
+      },
+      "ApplicationDocumentsResponse": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string"
+          },
+          "request": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocRequestResponse"
+              }
+            ]
+          },
+          "cleared": {
+            "type": "boolean",
+            "description": "BR-HIR-011 gate: documents VERIFIED or the check WAIVED — the offer may be created"
+          },
+          "checklist": {
+            "description": "What the candidate will be asked for (BR-HIR-023)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocChecklistItemResponse"
+            }
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/DocumentsViewerResponse"
+          }
+        },
+        "required": [
+          "applicationId",
+          "request",
+          "cleared",
+          "checklist",
+          "viewer"
+        ]
+      },
+      "RequestDocumentsDto": {
+        "type": "object",
+        "properties": {
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-08",
+            "description": "\"Send by\" date, YYYY-MM-DD, today or later in the location’s timezone. Default: five days ahead"
+          }
+        }
+      },
+      "WaiveDocumentsDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Internal move — documents already on the employee file",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "OfferJobResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "JOB-0001"
+          },
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title"
+        ]
+      },
+      "OfferApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string",
+            "example": "OFFER"
+          },
+          "exit": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "exit"
+        ]
+      },
+      "OfferViewerResponse": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "array",
+            "description": "The buttons to show: allowed by status and the caller’s Offers → Edit permission",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PREPARE_LETTER",
+                "SEND",
+                "WITHDRAW_LINK",
+                "RECORD_RESPONSE",
+                "WITHDRAW_ACCEPTANCE"
+              ]
+            }
+          },
+          "canSeeSalary": {
+            "type": "boolean",
+            "description": "Salary fields are included"
+          }
+        },
+        "required": [
+          "actions",
+          "canSeeSalary"
+        ]
+      },
+      "OfferResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "OFF-0001"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SENT",
+              "ACCEPTED",
+              "DECLINED"
+            ]
+          },
+          "candidate": {
+            "description": "The candidate (id and name)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "job": {
+            "$ref": "#/components/schemas/OfferJobResponse"
+          },
+          "application": {
+            "$ref": "#/components/schemas/OfferApplicationResponse"
+          },
+          "company": {
+            "description": "The issuing company",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "location": {
+            "description": "id is the location id, e.g. Dubai",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "AED"
+          },
+          "payPeriod": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ],
+            "description": "UAE amounts are per month, India per year (CTC)"
+          },
+          "total": {
+            "description": "Only with salary access",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyResponse"
+              }
+            ]
+          },
+          "overBudget": {
+            "type": "boolean",
+            "description": "Above the requisition’s maximum budget (a flag, Q1). Only with salary access"
+          },
+          "joiningDate": {
+            "type": "string",
+            "example": "2027-01-04"
+          },
+          "probationMonths": {
+            "type": "number",
+            "example": 6
+          },
+          "expiryDate": {
+            "type": "string",
+            "example": "2026-12-10"
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "The expiry date has passed in the location’s timezone"
+          },
+          "letterPrepared": {
+            "type": "boolean",
+            "description": "A letter has been prepared"
+          },
+          "letterAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
+          "respondedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "respondedVia": {
+            "type": "string",
+            "enum": [
+              "LINK",
+              "HR"
+            ],
+            "nullable": true,
+            "description": "HR = recorded by HR"
+          },
+          "responseNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "declineReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "employeeId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set once onboarding creates the employee (step 9)"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/OfferViewerResponse"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "candidate",
+          "job",
+          "application",
+          "company",
+          "location",
+          "currency",
+          "payPeriod",
+          "joiningDate",
+          "probationMonths",
+          "expiryDate",
+          "expired",
+          "letterPrepared",
+          "letterAt",
+          "sentAt",
+          "sentBy",
+          "respondedAt",
+          "respondedVia",
+          "responseNote",
+          "declineReason",
+          "employeeId",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "viewer"
+        ]
+      },
+      "OfferListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferResponse"
+            }
+          },
+          "total": {
+            "type": "number",
+            "example": 12
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 50
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "OfferSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 8
+          },
+          "sent": {
+            "type": "number",
+            "example": 2,
+            "description": "Awaiting reply (SENT)"
+          },
+          "accepted": {
+            "type": "number",
+            "example": 3
+          },
+          "acceptedNotOnboarded": {
+            "type": "number",
+            "example": 1,
+            "description": "Accepted, no employee yet (ready for onboarding)"
+          },
+          "waitingForOffer": {
+            "type": "number",
+            "example": 4,
+            "description": "Candidates at the Offer stage, in the pipeline, without an offer"
+          }
+        },
+        "required": [
+          "total",
+          "sent",
+          "accepted",
+          "acceptedNotOnboarded",
+          "waitingForOffer"
+        ]
+      },
+      "OfferLineResponse": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Basic"
+          },
+          "amount": {
+            "type": "string",
+            "example": "9000.00",
+            "description": "Decimal as a string"
+          }
+        },
+        "required": [
+          "label",
+          "amount"
+        ]
+      },
+      "OfferSignatoryResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Muneer"
+          },
+          "title": {
+            "type": "string",
+            "example": "General Manager"
+          }
+        },
+        "required": [
+          "name",
+          "title"
+        ]
+      },
+      "OfferEventResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "example": "HR Manager"
+          },
+          "text": {
+            "type": "string",
+            "example": "Letter prepared by HR Manager"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "by",
+          "text"
+        ]
+      },
+      "IndiaBreakupResponse": {
+        "type": "object",
+        "properties": {
+          "basic": {
+            "type": "string",
+            "example": "30000.00"
+          },
+          "hra": {
+            "type": "string",
+            "example": "12000.00"
+          },
+          "other": {
+            "type": "string",
+            "example": "18000.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "60000.00"
+          },
+          "epf": {
+            "type": "string",
+            "example": "1800.00",
+            "description": "12% of Basic, at most INR 1,800"
+          },
+          "professionalTax": {
+            "type": "string",
+            "example": "208.33",
+            "description": "Kerala, by half-yearly slab"
+          },
+          "takeHome": {
+            "type": "string",
+            "example": "57991.67"
+          },
+          "employerPf": {
+            "type": "string",
+            "example": "1800.00"
+          },
+          "ctcExGratuity": {
+            "type": "string",
+            "example": "61800.00"
+          },
+          "gratuity": {
+            "type": "string",
+            "example": "1442.31",
+            "description": "15/26 of a month’s Basic, per month"
+          },
+          "ctc": {
+            "type": "string",
+            "example": "63242.31",
+            "description": "Total monthly cost to company"
+          }
+        },
+        "required": [
+          "basic",
+          "hra",
+          "other",
+          "gross",
+          "epf",
+          "professionalTax",
+          "takeHome",
+          "employerPf",
+          "ctcExGratuity",
+          "gratuity",
+          "ctc"
+        ]
+      },
+      "OfferDetailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "OFF-0001"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SENT",
+              "ACCEPTED",
+              "DECLINED"
+            ]
+          },
+          "candidate": {
+            "description": "The candidate (id and name)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "job": {
+            "$ref": "#/components/schemas/OfferJobResponse"
+          },
+          "application": {
+            "$ref": "#/components/schemas/OfferApplicationResponse"
+          },
+          "company": {
+            "description": "The issuing company",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "location": {
+            "description": "id is the location id, e.g. Dubai",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "AED"
+          },
+          "payPeriod": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ],
+            "description": "UAE amounts are per month, India per year (CTC)"
+          },
+          "total": {
+            "description": "Only with salary access",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyResponse"
+              }
+            ]
+          },
+          "overBudget": {
+            "type": "boolean",
+            "description": "Above the requisition’s maximum budget (a flag, Q1). Only with salary access"
+          },
+          "joiningDate": {
+            "type": "string",
+            "example": "2027-01-04"
+          },
+          "probationMonths": {
+            "type": "number",
+            "example": 6
+          },
+          "expiryDate": {
+            "type": "string",
+            "example": "2026-12-10"
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "The expiry date has passed in the location’s timezone"
+          },
+          "letterPrepared": {
+            "type": "boolean",
+            "description": "A letter has been prepared"
+          },
+          "letterAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
+          "respondedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "respondedVia": {
+            "type": "string",
+            "enum": [
+              "LINK",
+              "HR"
+            ],
+            "nullable": true,
+            "description": "HR = recorded by HR"
+          },
+          "responseNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "declineReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "employeeId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set once onboarding creates the employee (step 9)"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/OfferViewerResponse"
+          },
+          "lines": {
+            "description": "The salary lines, in order. Only with salary access, and only on the detail (not in the list)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferLineResponse"
+            }
+          },
+          "letterHtml": {
+            "type": "string",
+            "nullable": true,
+            "description": "The prepared letter body (HTML rendered by the server; add the letterhead to show it)"
+          },
+          "letterTemplate": {
+            "type": "string",
+            "nullable": true,
+            "example": "BUILT_IN:UAE",
+            "description": "Which template made the letter: BUILT_IN:<country> or TEMPLATE:<version id>"
+          },
+          "letterEdited": {
+            "type": "boolean",
+            "description": "HR changed the merged letter for this candidate (step 6a)"
+          },
+          "letterSignatory": {
+            "nullable": true,
+            "description": "Who signs, as printed when the letter was prepared",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferSignatoryResponse"
+              }
+            ]
+          },
+          "events": {
+            "description": "Timeline, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferEventResponse"
+            }
+          },
+          "indiaBreakup": {
+            "description": "Monthly India breakup (BR-HIR-016); INR offers with salary access only",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IndiaBreakupResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "candidate",
+          "job",
+          "application",
+          "company",
+          "location",
+          "currency",
+          "payPeriod",
+          "joiningDate",
+          "probationMonths",
+          "expiryDate",
+          "expired",
+          "letterPrepared",
+          "letterAt",
+          "sentAt",
+          "sentBy",
+          "respondedAt",
+          "respondedVia",
+          "responseNote",
+          "declineReason",
+          "employeeId",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "viewer",
+          "letterHtml",
+          "letterTemplate",
+          "letterEdited",
+          "letterSignatory",
+          "events"
+        ]
+      },
+      "OfferLineDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Basic",
+            "maxLength": 60
+          },
+          "amount": {
+            "type": "string",
+            "example": "9000",
+            "description": "Decimal string, up to 2 decimals. UAE per month, India per year (CTC)"
+          }
+        },
+        "required": [
+          "label",
+          "amount"
+        ]
+      },
+      "CreateOfferDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "Salary lines in order; the first is Basic and must be above zero. UAE defaults: Basic, Housing, Transport, Other allowances (per month). India: Basic, House Rent Allowance, Special Allowance, Other Allowance (per year)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferLineDto"
+            }
+          },
+          "joiningDate": {
+            "type": "string",
+            "example": "2027-01-04",
+            "description": "YYYY-MM-DD, not in the past in the location’s timezone"
+          },
+          "probationMonths": {
+            "type": "number",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              6
+            ],
+            "example": 6,
+            "description": "Months; 0 = no probation"
+          },
+          "expiryDate": {
+            "type": "string",
+            "example": "2026-12-10",
+            "description": "YYYY-MM-DD, on or before the joining date"
+          }
+        },
+        "required": [
+          "lines",
+          "joiningDate",
+          "probationMonths",
+          "expiryDate"
+        ]
+      },
+      "PrepareOfferLetterDto": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "description": "The company the letter is issued by — an active company of the offer’s location (Dubai has one per company). Default: the offer’s company (the job’s)"
+          },
+          "html": {
+            "type": "string",
+            "description": "HR’s own wording of the prepared letter for this candidate (step 6a): the merged letter with changes. Sanitised by the server; needs a prepared letter and cannot be sent with companyId (changing the company prepares the letter again). Leave it out to prepare the letter from the template.",
+            "maxLength": 2000000
+          }
+        }
+      },
+      "RecordOfferResponseDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "DECLINED"
+            ],
+            "example": "ACCEPTED"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Accepted a counter-offer",
+            "maxLength": 500,
+            "description": "Why they declined"
+          },
+          "note": {
+            "type": "string",
+            "example": "Confirmed by phone on 3 Dec, email to follow",
+            "maxLength": 1000,
+            "description": "Optional evidence of how the answer came (Q6)"
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "WithdrawAcceptanceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Took another offer",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "LetterSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "perCompany": {
+            "type": "boolean"
+          },
+          "signatoryName": {
+            "type": "string",
+            "example": "Muneer"
+          },
+          "signatoryTitle": {
+            "type": "string",
+            "example": "General Manager"
+          },
+          "legalEntity": {
+            "type": "string",
+            "example": "Global Surf IT LLC"
+          },
+          "footer": {
+            "type": "string",
+            "example": ""
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "False = never saved; these are the defaults"
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "locationId",
+          "perCompany",
+          "signatoryName",
+          "signatoryTitle",
+          "legalEntity",
+          "footer",
+          "saved",
+          "updatedAt",
+          "updatedBy"
+        ]
+      },
+      "LetterTemplateVersionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number",
+            "example": 2
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "UPLOAD",
+              "EDITED",
+              "RESET"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Offer letter 2026.docx"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "source",
+          "fileName",
+          "createdBy",
+          "createdAt"
+        ]
+      },
+      "LetterSlotResponse": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "company": {
+            "nullable": true,
+            "description": "null = the location’s own template",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "custom": {
+            "type": "boolean",
+            "description": "A saved template (not the built-in letter) is in this slot"
+          },
+          "latest": {
+            "nullable": true,
+            "description": "The newest version, if any",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LetterTemplateVersionResponse"
+              }
+            ]
+          },
+          "usedSource": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "LOCATION",
+              "BUILT_IN"
+            ],
+            "description": "Which template a letter from this slot uses now (BR-HIR-029)"
+          }
+        },
+        "required": [
+          "locationId",
+          "company",
+          "custom",
+          "latest",
+          "usedSource"
+        ]
+      },
+      "LetterLocationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "UAE",
+              "INDIA"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LetterSettingsResponse"
+          },
+          "slots": {
+            "description": "The location slot, then one per company",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterSlotResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "country",
+          "settings",
+          "slots"
+        ]
+      },
+      "LetterFieldResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "candidate.firstName"
+          },
+          "label": {
+            "type": "string",
+            "example": "Candidate first name"
+          },
+          "html": {
+            "type": "boolean",
+            "description": "Inserts a table or list"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "html"
+        ]
+      },
+      "LetterTemplatesOverviewResponse": {
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterLocationResponse"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterFieldResponse"
+            }
+          }
+        },
+        "required": [
+          "locations",
+          "fields"
+        ]
+      },
+      "LetterTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "company": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "LOCATION",
+              "BUILT_IN"
+            ],
+            "description": "Where the HTML below comes from"
+          },
+          "html": {
+            "type": "string",
+            "description": "The template body in use for this slot (sanitised), with {{fields}}"
+          },
+          "unknownFields": {
+            "description": "Fields the system cannot fill — they block Send",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "description": "Conversion notes after an upload",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "history": {
+            "description": "This slot’s versions, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterTemplateVersionResponse"
+            }
+          }
+        },
+        "required": [
+          "locationId",
+          "company",
+          "source",
+          "html",
+          "unknownFields",
+          "notes",
+          "history"
+        ]
+      },
+      "SaveLetterTemplateDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai",
+            "description": "Location id"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company, for a per-company template"
+          },
+          "html": {
+            "type": "string",
+            "example": "<p>Dear {{candidate.firstName}},</p><p>We are delighted to offer you…</p>",
+            "description": "Template body with {{fields}}. Sanitised: document tags only, layout classes, inline PNG/JPEG images; at most 2,000,000 characters"
+          }
+        },
+        "required": [
+          "locationId",
+          "html"
+        ]
+      },
+      "PreviewLetterTemplateDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "example": "Dubai",
+            "description": "Location id"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The company, for a per-company template"
+          },
+          "html": {
+            "type": "string",
+            "description": "An unsaved template to preview; default the slot’s template in use",
+            "maxLength": 2000000
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "html",
+              "pdf"
+            ],
+            "default": "html"
+          }
+        },
+        "required": [
+          "locationId"
+        ]
+      },
+      "LetterPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "description": "A complete HTML page (letterhead, body, footer) filled in with sample values"
+          },
+          "missing": {
+            "description": "Fields left unfilled",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "html",
+          "missing"
+        ]
+      },
+      "SaveLetterSettingsDto": {
+        "type": "object",
+        "properties": {
+          "perCompany": {
+            "type": "boolean",
+            "example": true,
+            "description": "Use each company’s own template in this location (Q9)"
+          },
+          "signatoryName": {
+            "type": "string",
+            "example": "Muneer",
+            "maxLength": 100
+          },
+          "signatoryTitle": {
+            "type": "string",
+            "example": "General Manager",
+            "maxLength": 100
+          },
+          "legalEntity": {
+            "type": "string",
+            "example": "Global Surf IT LLC",
+            "description": "The parent company’s registered name here"
+          },
+          "footer": {
+            "type": "string",
+            "example": "Global Surf IT LLC\nOffice 101, Dubai Internet City",
+            "description": "Footer lines (plain text, one per line); empty = the issuing company’s name",
+            "maxLength": 600
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "The settings’ updatedAt as read — a concurrent change is a 409"
+          }
+        },
+        "required": [
+          "perCompany",
+          "signatoryName",
+          "signatoryTitle",
+          "legalEntity",
+          "footer"
         ]
       }
     }

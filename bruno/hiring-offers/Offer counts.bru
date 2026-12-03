@@ -1,0 +1,22 @@
+meta {
+  name: Offer counts
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/hiring/offers/summary
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View. The Offers page tiles over what you may see: total, sent (awaiting reply), accepted,
+  accepted without an employee yet, candidates at Offer waiting for one. Optional locationId.
+}
+
+tests {
+  test("counted (200) — or 403", function () {
+    expect([200, 403]).to.include(res.status);
+  });
+}

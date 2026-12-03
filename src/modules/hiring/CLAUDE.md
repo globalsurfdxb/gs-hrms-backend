@@ -39,8 +39,8 @@ Before each step, check the frontend for changes since the commit noted in the s
   applications, and must add new ones onto one of their jobs. Duplicate = same email or last-9 phone digits → 409
   `candidate.duplicate` with `details.candidateId` — no details (and no match in `/duplicates`) when the caller may not
   see that candidate. Applications only to OPEN jobs. Pipeline
-  rules live in `domain/application.rules.ts`; a SENT offer blocks exits and leaving OFFER (`offerSent`, wired to
-  offers in step 5). Notes and stage history are append-only by trigger.
+  rules live in `domain/application.rules.ts`; a SENT offer blocks exits and leaving OFFER (`offerSent`, counts SENT
+  offers). Notes and stage history are append-only by trigger.
 - Interviews (step 4, BR-HIR-010, `domain/interview.rules.ts`): typed in the location's local time, stored as
   instants (`shared/time/wall-clock.ts`); scoped through the application (BR-HIR-022); scheduling moves the candidate
   forward in the same transaction (`ApplicationsRepository.applyChange`); a panel clash is a warning, never a refusal,
@@ -49,10 +49,29 @@ Before each step, check the frontend for changes since the commit noted in the s
 - Salary (current/expected/offered) only for full hiring access + that job's hiring manager and recruiter — omit the fields
   otherwise; never in audit amounts or logs (spec Q8); a view of a record with salary writes an audit row.
 - Pre-offer documents (step 5a) gate offer creation (VERIFIED or WAIVED); their files are identity documents —
-  private Blob, scanned, short-lived download links, audited.
+  private Blob, scanned, short-lived download links, audited. Split (D1, 2026-12-03): **5a-i built** — one
+  `DocRequest` per application with the country checklist (`domain/document.rules.ts`), HR request / request again /
+  waive / reopen under `/hiring/applications/:id/documents`, scoped through the application; refused once an offer
+  exists. **5a-ii** (files, verify, referral, token page) waits for candidate-owned, scanned storage — do not reuse
+  `core/files` (Dropbox today) for these files as it is. Until then only WAIVED clears the gate.
+- Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
+  location and currency come from the requisition, the total is computed — never from the client. Transitions only
+  per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes
+  from the current template (step 6a, below; values escaped); send needs no empty field. Accept,
+  decline and withdraw acceptance change offer, application (`applyChange`), job `filled`/status and history in
+  **one transaction**, each guarded by `updatedAt` / `filled`. HR records answers on SENT offers only, after expiry
+  too (BR-HIR-028, Q6). Audit offer actions without amounts; `offer.salary_viewed` on a detail read with salary,
+  `offer.salary_list_viewed` (offer ids) once per list page that showed totals. The list never carries the lines.
 - Public routes (careers, offer link, documents link) live in their own controllers with `@Public()` + reason; never reveal
   whether a person is already on file. Offer tokens are 256-bit, stored hashed.
-- Letter HTML is rendered by the server from the sanitised template — never accepted from the client.
+- Letters (step 6a, BR-HIR-029…033): `letter_templates` are append-only versions per slot (location, or
+  `location:company` while the location keeps letters per company); `letter_settings` per location (per company,
+  signatory, legal entity, footer; no row = `defaultSettings`). Template choice company → location → built-in
+  (`domain/letter-document.ts` `resolveTemplate`). Every HTML from a client (template save / upload, HR's hand edit of a
+  DRAFT letter) goes through `shared/security/html-sanitizer.ts` (`clean` in `letters.service.ts`) before it is
+  stored; letters themselves are rendered by the server and kept as a snapshot with version and signatory. Templates
+  and settings need Offers + full hiring access until the frontend adds `hiring:operations:settings` (Q3, P1). PDFs
+  come from `core/pdf` (Gotenberg, JS off, no network), on demand, salary access, audited — never log their content.
 - Audit module name: `Hiring`. Business rules BR-HIR-001… with unit tests named after the id.
 
 ## Do not

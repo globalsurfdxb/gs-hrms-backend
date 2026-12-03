@@ -1,0 +1,22 @@
+meta {
+  name: Get offer
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/hiring/offers/{{offerId}}
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View (BR-HIR-022 scope, else 404). With the timeline, the prepared letter and viewer.actions.
+  A view of the salary is audited.
+}
+
+tests {
+  test("read (200) — or 404", function () {
+    expect([200, 403, 404]).to.include(res.status);
+  });
+}
