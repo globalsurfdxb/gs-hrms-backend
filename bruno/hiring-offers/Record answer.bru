@@ -1,0 +1,33 @@
+meta {
+  name: Record answer
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/hiring/offers/{{offerId}}/response
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "decision": "ACCEPTED",
+    "note": "Confirmed by phone"
+  }
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-028/013). Only on a SENT offer (also after expiry); note optional. ACCEPTED hires the
+  candidate and fills a position (job FILLED when full); DECLINED (optional reason) withdraws the application.
+}
+
+tests {
+  test("recorded (200) — or 409 when the offer is not out", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+  });
+}

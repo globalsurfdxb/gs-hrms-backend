@@ -86,6 +86,12 @@ model Employee {
   stageChanges            StageChange[]          @relation("StageChangeActor")
   interviewPanels         InterviewPanelMember[] @relation("InterviewPanel")
   interviewsScheduled     Interview[]            @relation("InterviewScheduledBy")
+  docRequestsSent         DocRequest[]           @relation("DocRequestSentBy")
+  docRequestsWaived       DocRequest[]           @relation("DocRequestWaivedBy")
+  offersCreated           Offer[]                @relation("OfferCreatedBy")
+  offersSent              Offer[]                @relation("OfferSentBy")
+  offersHiredAs           Offer[]                @relation("OfferEmployee")
+  offerEvents             OfferEvent[]           @relation("OfferEventActor")
 
   @@index([reportingManagerId])
   @@index([locationId])

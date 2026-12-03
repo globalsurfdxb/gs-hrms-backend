@@ -314,6 +314,8 @@ model Application {
   createdBy  Employee      @relation("ApplicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   history    StageChange[]
   interviews Interview[]
+  docRequest DocRequest?
+  offer      Offer?
 
   @@unique([candidateId, jobId])
   @@index([jobId, stage])
@@ -410,4 +412,176 @@ model InterviewPanelMember {
   /// Panel clash lookups (a panelist's interviews).
   @@index([employeeId, interviewId], map: "interview_panel_members_employee_interview_idx")
   @@map("interview_panel_members")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Step 5a-i: pre-offer documents — the request record, its checklist and HR's waive / reopen (spec §3, BR-HIR-023…025).
+// Files, the candidate's token page, verify / send back and the BGV referral arrive in step 5a-ii.
+
+enum DocRequestStatus {
+  REQUESTED
+  OPENED
+  SUBMITTED
+  NEEDS_CHANGES
+  /// Set by the system when every required item and the referral are verified (step 5a-ii).
+  VERIFIED
+  DECLINED
+  WAIVED
+
+  @@map("doc_request_status")
+}
+
+enum DocItemStatus {
+  PENDING
+  RECEIVED
+  VERIFIED
+  REJECTED
+
+  @@map("doc_item_status")
+}
+
+/// The pre-offer documents request for one application (one per application; asking again reuses it). An offer can
+/// be created only when it is VERIFIED or WAIVED (BR-HIR-011).
+model DocRequest {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  applicationId String           @unique @map("application_id") @db.Uuid
+  status        DocRequestStatus @default(REQUESTED)
+  /// Shown to the candidate; nothing happens when it passes (Q24).
+  dueDate       DateTime         @map("due_date") @db.Date
+  sentAt        DateTime         @map("sent_at") @db.Timestamptz(3)
+  sentById      String           @map("sent_by_id") @db.Uuid
+  /// BR-HIR-025: why HR skipped the check, who and when. Cleared on reopen.
+  waivedReason  String?          @map("waived_reason")
+  waivedById    String?          @map("waived_by_id") @db.Uuid
+  waivedAt      DateTime?        @map("waived_at") @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  sentBy      Employee    @relation("DocRequestSentBy", fields: [sentById], references: [id], onDelete: Restrict)
+  waivedBy    Employee?   @relation("DocRequestWaivedBy", fields: [waivedById], references: [id], onDelete: Restrict)
+  items       DocItem[]
+
+  @@index([status])
+  @@map("doc_requests")
+}
+
+/// One line of the fixed per-country checklist (BR-HIR-023), copied onto the request when it is first made.
+model DocItem {
+  requestId String        @map("request_id") @db.Uuid
+  key       String        @db.VarChar(40)
+  position  Int
+  label     String
+  hint      String        @default("")
+  required  Boolean
+  status    DocItemStatus @default(PENDING)
+  /// Why HR sent it back (step 5a-ii).
+  note      String?
+
+  request DocRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, key])
+  @@map("doc_items")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Step 5: offers (spec §3, §4, BR-HIR-011…013, 016, 027, 028). Salary lines are protected by access, not encryption
+// (Q8): omitted for callers without salary access, never logged, audited without amounts.
+
+enum OfferStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+
+  @@map("offer_status")
+}
+
+enum OfferResponseVia {
+  /// The candidate on the offer link (step 6).
+  LINK
+  /// HR recorded the answer (phone, email).
+  HR
+
+  @@map("offer_response_via")
+}
+
+/// One offer per application (decided 2026-12-03, D6). Company, location and currency come from the job.
+model Offer {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  /// OFF-0001, from a sequence so concurrent saves never share a code (see the migration).
+  code            String            @unique @default(dbgenerated("('OFF-'::text || lpad((nextval('hiring_offer_code_seq'::regclass))::text, 4, '0'::text))"))
+  applicationId   String            @unique @map("application_id") @db.Uuid
+  /// The issuing company (the job's; the letter may name another company of the location — BR-HIR-017).
+  companyId       String            @map("company_id") @db.Uuid
+  locationId      String            @map("location_id")
+  status          OfferStatus       @default(DRAFT)
+  currency        String            @db.Char(3)
+  /// Sum of the lines: per month in the UAE, per year (CTC) in India.
+  total           Decimal           @db.Decimal(14, 2)
+  /// total > the requisition's budgetMax when created — a flag, not a refusal (Q1).
+  overBudget      Boolean           @map("over_budget")
+  joiningDate     DateTime          @map("joining_date") @db.Date
+  probationMonths Int               @map("probation_months")
+  expiryDate      DateTime          @map("expiry_date") @db.Date
+  /// The prepared letter, rendered by the server (D2: built-in template until step 6) and kept as sent.
+  letterHtml      String?           @map("letter_html")
+  letterAt        DateTime?         @map("letter_at") @db.Timestamptz(3)
+  /// Which template made it, e.g. "BUILT_IN:UAE".
+  letterTemplate  String?           @map("letter_template")
+  sentAt          DateTime?         @map("sent_at") @db.Timestamptz(3)
+  sentById        String?           @map("sent_by_id") @db.Uuid
+  respondedAt     DateTime?         @map("responded_at") @db.Timestamptz(3)
+  respondedVia    OfferResponseVia? @map("responded_via")
+  /// HR's note when recording the answer (Q6: optional evidence).
+  responseNote    String?           @map("response_note")
+  declineReason   String?           @map("decline_reason")
+  /// Set when onboarding creates the employee (step 9); blocks withdrawing an acceptance.
+  employeeId      String?           @map("employee_id") @db.Uuid
+  createdById     String            @map("created_by_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  location    Location     @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  sentBy      Employee?    @relation("OfferSentBy", fields: [sentById], references: [id], onDelete: Restrict)
+  employee    Employee?    @relation("OfferEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  createdBy   Employee     @relation("OfferCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  lines       OfferLine[]
+  events      OfferEvent[]
+
+  @@index([status])
+  @@index([locationId])
+  @@map("offers")
+}
+
+/// Salary lines in form order; the first is Basic.
+model OfferLine {
+  offerId  String  @map("offer_id") @db.Uuid
+  position Int
+  label    String  @db.VarChar(60)
+  amount   Decimal @db.Decimal(14, 2)
+
+  offer Offer @relation(fields: [offerId], references: [id], onDelete: Restrict)
+
+  @@id([offerId, position])
+  @@map("offer_lines")
+}
+
+/// The offer's timeline (created, letter prepared, sent, answer recorded…). Append-only (trigger).
+model OfferEvent {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  offerId    String   @map("offer_id") @db.Uuid
+  at         DateTime @default(now()) @db.Timestamptz(3)
+  /// null = the candidate or the system.
+  actorId    String?  @map("actor_id") @db.Uuid
+  actorLabel String   @map("actor_label")
+  text       String
+
+  offer Offer     @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  actor Employee? @relation("OfferEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([offerId, at])
+  @@map("offer_events")
 }

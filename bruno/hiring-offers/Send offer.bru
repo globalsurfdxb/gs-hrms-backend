@@ -1,0 +1,26 @@
+meta {
+  name: Send offer
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/hiring/offers/{{offerId}}/send
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-012). DRAFT → SENT (or SENT again) with a prepared letter that has no unfilled field;
+  candidate still at Offer, job not closed/filled. While SENT the candidate cannot be taken out (BR-HIR-009).
+}
+
+tests {
+  test("sent (200) — or 400 without a letter / 409", function () {
+    expect([200, 400, 403, 404, 409]).to.include(res.status);
+  });
+}

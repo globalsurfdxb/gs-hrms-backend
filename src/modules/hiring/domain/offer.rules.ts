@@ -1,0 +1,213 @@
+import { AppError, conflict } from '../../../shared/errors/app-error.js';
+import { jobHistory } from './job.rules.js';
+import { exitApplication, type Exit, type PipelineChange, type Stage } from './application.rules.js';
+import { toMinor } from './requisition.rules.js';
+
+/* Pure business rules for offers (BR-HIR-011…013, 027, 028) — no Nest, no Prisma. Unit-tested in offer.rules.spec.ts.
+   Source of behaviour: gs-hrms lib/hiringStore.ts (createOffer, saveOfferLetter, sendOffer, revokeOfferLink,
+   setOfferStatus, applyHire, withdrawAcceptedOffer) and components/hiring/HiringForms.tsx (OfferForm). The store does
+   not guard status changes (setOfferStatus accepts any); the rules here follow what the screens offer. */
+
+export const OFFER_STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'DECLINED'] as const;
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
+
+/** BR-HIR-027: the offer life cycle (spec §4). */
+export const OFFER_TRANSITIONS: Record<OfferStatus, readonly OfferStatus[]> = {
+  /** Prepare the letter (stays DRAFT), send. */
+  DRAFT: ['DRAFT', 'SENT'],
+  /** Send again, withdraw the link, the candidate's answer. */
+  SENT: ['SENT', 'DRAFT', 'ACCEPTED', 'DECLINED'],
+  /** The candidate backed out before an employee exists. */
+  ACCEPTED: ['DECLINED'],
+  DECLINED: [],
+};
+
+const STATUS_WORD: Record<OfferStatus, string> = {
+  DRAFT: 'a draft',
+  SENT: 'out with the candidate',
+  ACCEPTED: 'accepted',
+  DECLINED: 'declined',
+};
+
+/** BR-HIR-027: refuse any change the life cycle does not allow (409 `offer.invalid_transition`). */
+export function assertTransition(from: OfferStatus, to: OfferStatus): void {
+  if (!OFFER_TRANSITIONS[from].includes(to)) {
+    throw conflict('offer.invalid_transition', `This offer is ${STATUS_WORD[from]} and cannot be changed that way`);
+  }
+}
+
+/** The probation periods the form offers, in months (also a DB check). */
+export const PROBATION_MONTHS = [0, 1, 2, 3, 6] as const;
+export const OFFER_LINES_MAX = 10;
+export const LINE_LABEL_MAX = 60;
+export const REASON_MAX = 500;
+
+/** Default line labels per country (frontend UAE_OFFER_LINES / INDIA_OFFER_LINES). The first is Basic. */
+export const DEFAULT_LINES = {
+  UAE: ['Basic', 'Housing', 'Transport', 'Other allowances'],
+  INDIA: ['Basic', 'House Rent Allowance', 'Special Allowance', 'Other Allowance'],
+} as const;
+
+type JobStatus = 'DRAFT' | 'OPEN' | 'ON_HOLD' | 'CLOSED' | 'FILLED';
+
+export interface OfferApplicationState {
+  stage: Stage;
+  exit: Exit | null;
+  jobStatus: JobStatus;
+}
+
+/** BR-HIR-011 / D7: an offer is made, sent or accepted only for a candidate at the Offer stage, still in the
+    pipeline, on a job that is not closed or filled. */
+export function assertOfferable(a: OfferApplicationState): void {
+  if (a.exit || a.stage !== 'OFFER') {
+    throw conflict('offer.wrong_stage', 'Move the candidate to the Offer stage first');
+  }
+  if (a.jobStatus === 'CLOSED' || a.jobStatus === 'FILLED') {
+    throw conflict('offer.job_closed', 'This job is closed or filled; reopen it first');
+  }
+}
+
+export interface OfferInput {
+  lines: readonly { label: string; amount: string }[];
+  joiningDate: string;
+  expiryDate: string;
+  probationMonths: number;
+}
+
+/** BR-HIR-011 input: lines with labels and amounts, Basic (the first) above zero, a positive total, joining not in the
+    past in the location's timezone, expiry on or before joining. Returns the total in minor units. */
+export function checkOfferInput(i: OfferInput, today: string): bigint {
+  if (i.lines.length === 0) throw new AppError('offer.lines_required', 'Add the salary lines');
+  if (i.lines.some((l) => !l.label.trim())) throw new AppError('offer.line_label_required', 'Name every salary line');
+  const amounts = i.lines.map((l) => toMinor(l.amount));
+  if (amounts[0] <= 0n) throw new AppError('offer.basic_required', 'Enter the Basic salary');
+  const total = amounts.reduce((n, a) => n + a, 0n);
+  if (total <= 0n) throw new AppError('offer.total_required', 'The package must be more than zero');
+  if (i.joiningDate < today) throw new AppError('offer.joining_in_past', 'The joining date is in the past');
+  if (i.expiryDate > i.joiningDate) {
+    throw new AppError('offer.expiry_after_joining', 'The offer must expire on or before the joining date');
+  }
+  return total;
+}
+
+/** Minor units back to a decimal string ("12500.00"). */
+export const fromMinor = (n: bigint): string => `${n / 100n}.${(n % 100n).toString().padStart(2, '0')}`;
+
+/** Q1 (decided 2026-12-03): above the requisition's maximum budget is a flag on the offer, not a refusal. */
+export const isOverBudget = (totalMinor: bigint, budgetMax: string): boolean => totalMinor > toMinor(budgetMax);
+
+/** BR-HIR-012: the letter can be prepared only while the offer is a draft (withdraw the link to change a sent one). */
+export function assertCanPrepareLetter(status: OfferStatus): void {
+  if (status !== 'DRAFT') {
+    throw conflict(
+      'offer.letter_locked',
+      status === 'SENT'
+        ? 'The letter is out with the candidate. Withdraw the link to change it.'
+        : 'The letter cannot change once the candidate has answered',
+    );
+  }
+}
+
+/** Merge fields still in the letter, e.g. ["manager.name"]. */
+export const missingFields = (html: string): string[] => [
+  ...new Set([...html.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1])),
+];
+
+/** BR-HIR-012: send (or send again) only with a prepared letter that has no unfilled field. */
+export function assertCanSend(status: OfferStatus, letterHtml: string | null): void {
+  assertTransition(status, 'SENT');
+  if (!letterHtml) throw new AppError('offer.letter_required', 'Prepare the offer letter first');
+  const missing = missingFields(letterHtml);
+  if (missing.length) {
+    throw new AppError('offer.letter_incomplete', 'The letter still has fields to fill', 400, {
+      fields: missing,
+    });
+  }
+}
+
+export type OfferDecision = 'ACCEPTED' | 'DECLINED';
+
+/** BR-HIR-028: HR records the candidate's answer — only while the offer is out (SENT). Allowed after expiry and
+    without the letter being downloaded (Q6, decided 2026-12-03); the note is optional evidence. */
+export function assertCanRecordResponse(status: OfferStatus, decision: OfferDecision): void {
+  if (status !== 'SENT') {
+    throw conflict('offer.not_sent', 'Only an offer that is out with the candidate can be answered');
+  }
+  assertTransition(status, decision);
+}
+
+/** BR-HIR-013: withdrawing an acceptance needs a reason and no employee record yet. */
+export function assertCanWithdrawAcceptance(status: OfferStatus, hasEmployee: boolean, reason: string): void {
+  if (status !== 'ACCEPTED') {
+    throw conflict('offer.not_accepted', 'Only an accepted offer can be withdrawn this way');
+  }
+  if (hasEmployee) {
+    throw conflict('offer.employee_exists', 'An employee record exists for this hire. Close it from Offboarding.');
+  }
+  if (!reason.trim()) throw new AppError('offer.reason_required', 'Give the reason the candidate backed out');
+}
+
+/** BR-HIR-013: accepting makes the application HIRED (the only way there, BR-HIR-009). */
+export function hireChange(a: { stage: Stage; exit: Exit | null }, offerCode: string): PipelineChange {
+  return {
+    stage: 'HIRED',
+    exit: null,
+    exitFrom: null,
+    exitReason: null,
+    exitNote: null,
+    history: { from: a.exit ?? a.stage, to: 'HIRED', note: `Offer ${offerCode} accepted` },
+  };
+}
+
+/** BR-HIR-013: declining takes the candidate out as WITHDRAWN "Offer declined". */
+export function declineChange(a: { stage: Stage; exit: Exit | null; exitFrom: Stage | null }): PipelineChange {
+  // The offer is being answered, so it no longer blocks the exit (BR-HIR-009).
+  return exitApplication({ ...a, jobStatus: 'OPEN', offerSent: false }, 'WITHDRAWN', 'Offer declined', null);
+}
+
+/** BR-HIR-013: a withdrawn acceptance puts the application back at Offer, WITHDRAWN "Backed out after accepting". */
+export function backedOutChange(reason: string, offerCode: string): PipelineChange {
+  return {
+    stage: 'OFFER',
+    exit: 'WITHDRAWN',
+    exitFrom: 'OFFER',
+    exitReason: 'Backed out after accepting',
+    exitNote: reason.trim(),
+    history: { from: 'HIRED', to: 'WITHDRAWN', note: `Backed out after accepting ${offerCode}: ${reason.trim()}` },
+  };
+}
+
+export interface JobFill {
+  filled: number;
+  positions: number;
+  status: JobStatus;
+}
+
+/** BR-HIR-013: one more position filled; the job becomes FILLED when every position is (frontend applyHire). */
+export function afterHire(j: JobFill): JobFill {
+  const filled = j.filled + 1;
+  const full = filled >= j.positions && (j.status === 'OPEN' || j.status === 'ON_HOLD');
+  return { ...j, filled, status: full ? 'FILLED' : j.status };
+}
+
+/** BR-HIR-013: one position freed; a FILLED job opens again (frontend withdrawAcceptedOffer). */
+export function afterBackOut(j: JobFill): JobFill {
+  const filled = Math.max(0, j.filled - 1);
+  return { ...j, filled, status: j.status === 'FILLED' && filled < j.positions ? 'OPEN' : j.status };
+}
+
+/** BR-HIR-013: the job's History lines for a hire or a back-out (frontend applyHire / withdrawAcceptedOffer). The
+    status line is written by the system. */
+export function fillHistory(
+  kind: 'hired' | 'backedOut',
+  candidateName: string,
+  offerCode: string,
+  before: JobFill,
+  after: JobFill,
+): { byActor: string; bySystem: string | null } {
+  const what = kind === 'hired' ? 'accepted' : 'backed out after accepting';
+  return {
+    byActor: `${candidateName} ${what} ${offerCode}: ${after.filled} of ${after.positions} positions filled`,
+    bySystem: before.status !== after.status ? jobHistory.status(before.status, after.status) : null,
+  };
+}

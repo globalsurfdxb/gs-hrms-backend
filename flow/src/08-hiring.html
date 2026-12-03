@@ -7,7 +7,7 @@
   <div class="meta">
     <b>Used by</b><div><span class="chip c-lead">Team Lead</span> as hiring manager · <span class="chip c-hr">HR</span> <span class="chip c-admin">Office Admin</span> <span class="chip c-admin">Super Admin</span> <span class="chip c-hr">Talent Acquisition Manager</span> run hiring · <span class="chip c-hr">Recruiter</span> runs their own jobs · <span class="chip c-emp">Any employee</span> interviews, refers · <span class="chip c-cand">Candidate</span></div>
     <b>Frontend</b><div><code>/hiring/*</code> (dashboard, requisitions, jobs, candidates, interviews, offers, operations, reports), <code>/careers</code>, <code>/offer/respond/[token]</code>, <code>/offer/documents/[token]</code>, <code>/my/interviews</code>, <code>/my/referrals</code>, <code>lib/hiringStore.ts</code></div>
-    <b>Backend</b><div>Phase 2 — in progress, step by step (requisitions, jobs, candidates and pipeline built; frontend changes of 28–29 Oct to follow)</div>
+    <b>Backend</b><div>Phase 2 — in progress, step by step (requisitions, jobs, candidates and pipeline, interviews built; pre-offer documents request / skip and offers built 3 Dec 2026; document files, letter templates, PDF and the candidate's links to follow)</div>
   </div>
 
   <h2>In short</h2>
@@ -128,6 +128,13 @@ flowchart TD
       payslips; resignation acceptance if available.</li>
     <li>The offer button stays disabled until the documents are <b>verified</b> or the check is <b>waived</b>. Verified
       papers and the referral are carried into the joining form, so they are not asked for twice.</li>
+    <li>Documents are asked for, asked again or skipped only while the candidate is still in the pipeline at HR
+      interview or Offer, and only <b>before an offer exists</b>. A skipped or declined request can be reopened, but not
+      once the offer has been made. Asking again keeps the same request with a new "send by" date (today or later).</li>
+    <li><b>Built in two parts</b> (decided 3 Dec 2026): first the request itself, asking again, skipping with a reason
+      and reopening; the upload page, checking each item and the referral come once uploads can be virus-scanned and
+      stored privately. Until then HR clears the offer by <b>skipping the check with a reason</b> (for example
+      "documents checked offline").</li>
   </ul>
 
   <h2>D · Offer and hand-over</h2>
@@ -149,6 +156,17 @@ flowchart TD
     </pre>
   </figure>
   <ul>
+    <li><b>One offer per candidate per job</b>, also after a decline. No offer is made, sent or accepted while the job
+      is <b>Closed</b> or <b>Filled</b> (a decline is still recorded). Company, location and currency come from the
+      job; the package total is added up by the system.</li>
+    <li>The letter can be prepared again only while the offer is a draft — once it is out, HR withdraws the link
+      first. It cannot be sent while a field in it is still empty. After the candidate answers it never changes.</li>
+    <li><b>HR records the answer</b> for an offer that is out (e.g. given by phone), with an optional note — also
+      after the expiry date. Offers are never moved to "expired" and are not approved, even over budget (decided
+      3 Dec 2026).</li>
+    <li><b>Built so far</b> (3 Dec 2026): create, the built-in letter, send / send again / withdraw, HR records the
+      answer, withdraw acceptance. Until the candidate's link exists, "send" marks the offer as out and HR emails the
+      letter. Uploaded templates, the PDF and the candidate's link follow.</li>
     <li><b>Offer letters:</b> in the UAE every company (GS IT, GS Digital, GS AV, GS Security) has its own letter
       template; India has one. The letter's company name and footer follow the company that issues the offer
       (taken from the job). HR uploads a .docx/.html file or edits the text; letters already prepared keep their text.</li>
@@ -178,7 +196,8 @@ flowchart TD
         removed. <b>Later:</b> push jobs to the website, job boards and social media, and pull applications back.</li>
       <li>Should the candidate's <b>offer letter link</b> also go (HR emails the PDF and records the answer)?</li>
       <li>No <b>interview feedback or scorecards</b> — only free notes.</li>
-      <li>No <b>offer approval</b> (even over budget) and offers never expire automatically.</li>
+      <li>No <b>offer approval</b> (even over budget) and offers never expire automatically — kept that way for now
+        (decided 3 Dec 2026).</li>
       <li>CVs are not stored (only the file name); emails are never really sent; Outlook/Teams are switches only.</li>
       <li>Offer PDF is built in the browser as an image — the backend will produce the official PDF.</li>
       <li>Access follows the Roles &amp; Permissions matrix (decided 22 Oct 2026). The prototype's hiring screens still
