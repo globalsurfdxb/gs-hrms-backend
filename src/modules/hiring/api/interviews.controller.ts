@@ -8,11 +8,17 @@ import { PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { InterviewsService } from '../application/interviews.service.js';
 import {
   InterviewClashesQuery,
+  InterviewSummaryQuery,
   ListInterviewsQuery,
   RescheduleInterviewDto,
   ScheduleInterviewDto,
 } from './dto/interview.dto.js';
-import { InterviewClashesResponse, InterviewListResponse, InterviewResponse } from './dto/interview.response.js';
+import {
+  InterviewClashesResponse,
+  InterviewListResponse,
+  InterviewResponse,
+  InterviewSummaryResponse,
+} from './dto/interview.response.js';
 
 const FEATURE = PERMISSIONS.hiring.interviews;
 /** BR-HIR-022, shared by every interview route. */
@@ -40,6 +46,22 @@ export class InterviewsController {
   @ApiErrors(400, 401, 403)
   list(@Query() query: ListInterviewsQuery, @CurrentUser() user: AuthUser) {
     return this.interviews.list(query, user);
+  }
+
+  @RequirePermission(FEATURE)
+  @Get('summary')
+  @ApiOperation({
+    summary: 'Interview counts',
+    description:
+      'Needs Interviews → View. With full hiring access (Jobs → View and Requisitions → View) every interview; ' +
+      'otherwise only those on the caller’s own jobs (BR-HIR-022). The counts at the top of the Interviews page, over ' +
+      'the same interviews as the list: today, this week (today and the next six days), upcoming (scheduled and not ' +
+      'yet over) and completed. Today and this week follow each location’s own calendar.',
+  })
+  @ApiOkResponse({ type: InterviewSummaryResponse })
+  @ApiErrors(400, 401, 403)
+  summary(@Query() query: InterviewSummaryQuery, @CurrentUser() user: AuthUser) {
+    return this.interviews.summary(query, user);
   }
 
   @RequirePermission(FEATURE, 'add')

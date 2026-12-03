@@ -7247,6 +7247,75 @@
         ]
       }
     },
+    "/api/hiring/interviews/summary": {
+      "get": {
+        "description": "Needs Interviews → View. With full hiring access (Jobs → View and Requisitions → View) every interview; otherwise only those on the caller’s own jobs (BR-HIR-022). The counts at the top of the Interviews page, over the same interviews as the list: today, this week (today and the next six days), upcoming (scheduled and not yet over) and completed. Today and this week follow each location’s own calendar.",
+        "operationId": "InterviewsController_summary",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "One location; all the caller may see when left out",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Interview counts",
+        "tags": [
+          "Hiring · Interviews"
+        ]
+      }
+    },
     "/api/hiring/interviews/clashes": {
       "get": {
         "description": "Needs Interviews → Add. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any interview; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Which of the given panelists already have a scheduled interview overlapping this time (BR-HIR-010) — names only, never the other interview. A warning for the form; scheduling is not refused. When rescheduling, pass excludeId.",
@@ -14938,6 +15007,37 @@
           "total",
           "page",
           "pageSize"
+        ]
+      },
+      "InterviewSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "number",
+            "example": 2,
+            "description": "Scheduled, not yet over, starting today"
+          },
+          "thisWeek": {
+            "type": "number",
+            "example": 5,
+            "description": "Scheduled, not yet over, starting today or in the next six days"
+          },
+          "upcoming": {
+            "type": "number",
+            "example": 9,
+            "description": "Scheduled and not yet over (the \"upcoming\" list)"
+          },
+          "completed": {
+            "type": "number",
+            "example": 14,
+            "description": "Marked completed"
+          }
+        },
+        "required": [
+          "today",
+          "thisWeek",
+          "upcoming",
+          "completed"
         ]
       },
       "InterviewClashesResponse": {

@@ -1,0 +1,36 @@
+meta {
+  name: Interview counts
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/hiring/interviews/summary?locationId=Dubai
+  body: none
+  auth: none
+}
+
+params:query {
+  locationId: Dubai
+}
+
+docs {
+  Needs Interviews → View (HR GS-119, Super Admin GS-120, TA Manager GS-155, Recruiter GS-156). Team Lead, Office Admin and Employee get 403.
+  The four counts on the Interviews page, over the same interviews the list shows: today, thisWeek (today and the
+  next six days), upcoming (scheduled and not yet over) and completed. Today and this week follow the location's own
+  calendar (Dubai or Kochi).
+
+  Own jobs (BR-HIR-022): signed in as GS-156 Recruiter only interviews on jobs you recruit for or manage are counted.
+  Super Admin, HR and GS-155 Talent Acquisition Manager count everything.
+}
+
+tests {
+  test("counts (200) — or 403 without Interviews → View", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) {
+      for (const k of ["today", "thisWeek", "upcoming", "completed"]) expect(res.body[k]).to.be.a("number");
+      expect(res.body.today).to.be.at.most(res.body.thisWeek);
+      expect(res.body.thisWeek).to.be.at.most(res.body.upcoming);
+    }
+  });
+}
