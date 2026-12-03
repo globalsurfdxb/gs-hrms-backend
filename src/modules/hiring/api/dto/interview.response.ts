@@ -84,6 +84,15 @@ export class InterviewListResponse {
   @ApiProperty({ example: 50 }) pageSize: number;
 }
 
+/** The Interviews page counts. Today and this week follow each interview location's own calendar. */
+export class InterviewSummaryResponse {
+  @ApiProperty({ example: 2, description: 'Scheduled, not yet over, starting today' }) today: number;
+  @ApiProperty({ example: 5, description: 'Scheduled, not yet over, starting today or in the next six days' })
+  thisWeek: number;
+  @ApiProperty({ example: 9, description: 'Scheduled and not yet over (the "upcoming" list)' }) upcoming: number;
+  @ApiProperty({ example: 14, description: 'Marked completed' }) completed: number;
+}
+
 export class InterviewClashesResponse {
   @ApiProperty({
     type: [PersonRefResponse],

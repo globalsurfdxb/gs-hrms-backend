@@ -154,6 +154,42 @@ describe('Interviews API', () => {
     expect(upcoming.total).toBe(0);
   });
 
+  it('counts today, this week, upcoming and completed for the Interviews page', async () => {
+    const counts = async () => (await get('hr', '/interviews/summary?locationId=Dubai').expect(200)).body;
+    // Dubai is UTC+4 all year.
+    const dubaiDay = (at: number) => new Date(at + 4 * 3_600_000).toISOString().slice(0, 10);
+    const before = await counts();
+    const kochi = (await get('hr', '/interviews/summary?locationId=Kochi').expect(200)).body;
+
+    const { appId } = await onNewJob();
+    const soon = (await schedule('hr', body(appId, { date: dubaiDay(Date.now() + 86_400_000) })).expect(201)).body;
+    const far = (await schedule('hr', body(appId, { round: 'HR', time: '13:00' })).expect(201)).body;
+    expect(await counts()).toEqual({
+      today: before.today,
+      thisWeek: before.thisWeek + 1,
+      upcoming: before.upcoming + 2,
+      completed: before.completed,
+    });
+
+    // Moved to a minute from now: today by Dubai's calendar (unless that minute is already tomorrow there).
+    const startsAt = new Date(Date.now() + 60_000);
+    await w.prisma.interview.update({
+      where: { id: soon.id },
+      data: { startsAt, endsAt: new Date(startsAt.getTime() + 60 * 60_000) },
+    });
+    const today = dubaiDay(startsAt.getTime()) === dubaiDay(Date.now()) ? 1 : 0;
+    expect((await counts()).today).toBe(before.today + today);
+
+    await w.send('hr', 'post', `/interviews/${far.id}/complete`).expect(200);
+    // Cancelled: no longer counted, and nothing left that ends during a later run.
+    await w.send('hr', 'post', `/interviews/${soon.id}/cancel`).expect(200);
+    expect(await counts()).toEqual({ ...before, completed: before.completed + 1 });
+
+    // Dubai interviews are not in Kochi's counts.
+    expect((await get('hr', '/interviews/summary?locationId=Kochi').expect(200)).body).toEqual(kochi);
+    await get('hr', `/interviews/summary?locationId=${'x'.repeat(41)}`).expect(400);
+  });
+
   it('refuses a candidate who left the pipeline', async () => {
     const { appId } = await onNewJob();
     const i = (await schedule('hr', body(appId, { time: '08:00' })).expect(201)).body;
@@ -167,11 +203,14 @@ describe('Interviews API', () => {
   });
 
   it('is limited to Interviews permission holders, and to own jobs without full access (BR-HIR-022)', async () => {
+    const recruiterCounts = async () => (await get('recruiter', '/interviews/summary').expect(200)).body;
+    const before = await recruiterCounts();
     const { appId } = await onNewJob();
     const i = (await schedule('taManager', body(appId, { time: '14:00' })).expect(201)).body;
 
     for (const who of ['employee', 'officeAdmin', 'teamLead'] as const) {
       await get(who, '/interviews').expect(403);
+      await get(who, '/interviews/summary').expect(403);
       await schedule(who, body(appId)).expect(403);
     }
     // The Recruiter persona is not this job's recruiter: the interview and the application are not theirs.
@@ -185,6 +224,8 @@ describe('Interviews API', () => {
     const own = await w.job(true, 'recruiter');
     const c = (await w.send('recruiter', 'post', '/candidates', w.candidate({ jobId: own.id })).expect(201)).body;
     await schedule('recruiter', body(c.applications[0].id, { time: '15:00' })).expect(201);
+    // Their counts only include the interview on their own job.
+    expect((await recruiterCounts()).upcoming).toBe(before.upcoming + 1);
   });
 
   it('My interviews: what a panelist sees, whatever their role', async () => {
