@@ -7,7 +7,7 @@ describe('sanitizeHtml', () => {
     const html =
       '<h1 class="c">LETTER</h1><p style="text-align:right">{{letter.date}}</p>' +
       '<table class="ctc keep"><tr><td style="width:40%" colspan="2" class="n">1</td></tr></table>';
-    expect(sanitizeHtml(html)).toBe(html.replace('<tr>', '<tr>'));
+    expect(sanitizeHtml(html)).toBe(html);
   });
 
   it.each([

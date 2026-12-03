@@ -38,9 +38,8 @@ export class LetterFileConverter {
     if (ext === 'html' || ext === 'htm' || ext === 'txt') {
       const text = this.text(bytes);
       if (ext === 'txt') return { html: paragraphs(text), notes: [] };
-      const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(text)?.[1] ?? text;
       return {
-        html: body,
+        html: bodyOf(text),
         notes: ['HTML imported. Scripts, styles and anything not allowed in a letter were removed.'],
       };
     }
@@ -69,8 +68,22 @@ const notWord = () => new AppError('letter_template.file_type', 'That file is no
 /** Plain text → paragraphs (blank line = new paragraph, line break kept). */
 const paragraphs = (text: string) =>
   text
-    .split(/\r?\n\s*\r?\n/)
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((p) => `<p>${escapeHtml(p).replace(/\r?\n/g, '<br>')}</p>`)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
     .join('\n');
+
+/** The inside of `<body>` when the file is a whole HTML page, else the text as it is. Plain string search, not a
+    regular expression: the file is untrusted and a backtracking pattern could be made to run for a long time. The
+    sanitiser drops anything outside the allowlist afterwards. */
+export function bodyOf(html: string): string {
+  const lower = html.toLowerCase();
+  const open = lower.indexOf('<body');
+  if (open < 0) return html;
+  const start = html.indexOf('>', open);
+  if (start < 0) return html;
+  const end = lower.lastIndexOf('</body>');
+  return end > start ? html.slice(start + 1, end) : html.slice(start + 1);
+}
