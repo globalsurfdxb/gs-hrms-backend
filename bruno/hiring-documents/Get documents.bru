@@ -1,0 +1,23 @@
+meta {
+  name: Get documents
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/hiring/applications/{{applicationId}}/documents
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View. Full hiring access, or the application's job is your own (BR-HIR-022); else 404.
+  The request (null until HR asks), its checklist (BR-HIR-023), cleared = VERIFIED or WAIVED (the offer gate,
+  BR-HIR-011) and viewer buttons.
+}
+
+tests {
+  test("read (200) — or 403/404 without access", function () {
+    expect([200, 403, 404]).to.include(res.status);
+  });
+}

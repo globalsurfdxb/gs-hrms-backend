@@ -1,0 +1,26 @@
+meta {
+  name: Withdraw offer link
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/hiring/offers/{{offerId}}/withdraw-link
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-027). SENT → DRAFT so the letter can change or the candidate can be taken out. 409
+  when the offer is not SENT.
+}
+
+tests {
+  test("withdrawn (200) — or 409", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+  });
+}

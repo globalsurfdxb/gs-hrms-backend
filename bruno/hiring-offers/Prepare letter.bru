@@ -1,0 +1,31 @@
+meta {
+  name: Prepare letter
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/hiring/offers/{{offerId}}/letter
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {}
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-012). The server fills in the built-in letter of the offer's country and keeps it on
+  the offer. Optional companyId: another active company of the location. Only while DRAFT (409 offer.letter_locked).
+}
+
+tests {
+  test("prepared (200) — or 409 when the offer is not a draft", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.letterPrepared).to.equal(true);
+  });
+}

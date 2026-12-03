@@ -1,0 +1,45 @@
+meta {
+  name: Create offer
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/hiring/applications/{{applicationId}}/offer
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "lines": [
+      { "label": "Basic", "amount": "9000" },
+      { "label": "Housing", "amount": "2500" },
+      { "label": "Transport", "amount": "1500" }
+    ],
+    "joiningDate": "2027-02-01",
+    "probationMonths": 6,
+    "expiryDate": "2027-01-20"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setEnvVar("offerId", res.body.id);
+}
+
+docs {
+  Needs Offers → Add (BR-HIR-011). Candidate at the Offer stage, in the pipeline, job not closed/filled; pre-offer
+  documents VERIFIED or WAIVED (409 offer.documents_not_cleared); one offer per application. Basic > 0, joining not
+  in the past, expiry on or before joining. UAE amounts per month, India per year. Saves the id in offerId.
+}
+
+tests {
+  test("created (201) — or 409 when not ready for an offer", function () {
+    expect([201, 403, 404, 409]).to.include(res.status);
+    if (res.status === 201) expect(res.body.status).to.equal("DRAFT");
+  });
+}

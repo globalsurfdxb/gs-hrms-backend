@@ -1,0 +1,26 @@
+meta {
+  name: Reopen documents
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/hiring/applications/{{applicationId}}/documents/reopen
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-025). A WAIVED or DECLINED request goes back to REQUESTED. 409 otherwise, or once an
+  offer exists; 404 when nothing was requested.
+}
+
+tests {
+  test("reopened (200) — or 409 / 404", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+  });
+}

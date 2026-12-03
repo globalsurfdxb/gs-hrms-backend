@@ -1,0 +1,34 @@
+meta {
+  name: Request documents
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/hiring/applications/{{applicationId}}/documents
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "dueDate": "2027-01-10"
+  }
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-024). Only at the HR interview or Offer stage, candidate still in the pipeline,
+  before any offer. First call makes the request with the country's checklist; later calls set a new due date.
+  dueDate optional (default five days ahead), not in the past.
+}
+
+tests {
+  test("requested (200) — or 409 at the wrong stage / closed request", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.request).to.not.equal(null);
+  });
+}

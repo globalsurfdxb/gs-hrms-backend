@@ -153,9 +153,10 @@ export class ApplicationsRepository {
     return this.prisma.application.count({ where: { candidateId, jobId } }).then((n) => n > 0);
   }
 
-  /** Whether the application's offer is out with the candidate. Offers arrive in step 5; until then, never. */
-  offerSent(_applicationId: string): Promise<boolean> {
-    return Promise.resolve(false);
+  /** Whether the application's offer is out with the candidate (SENT) — it blocks exits and leaving the Offer stage
+      (BR-HIR-009, Q7). */
+  offerSent(applicationId: string): Promise<boolean> {
+    return this.prisma.offer.count({ where: { applicationId, status: 'SENT' } }).then((n) => n > 0);
   }
 
   /* ---------------------------------------------------------------- writes */

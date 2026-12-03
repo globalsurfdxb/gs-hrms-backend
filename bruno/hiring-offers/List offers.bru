@@ -1,0 +1,24 @@
+meta {
+  name: List offers
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/hiring/offers?pageSize=50
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View. Without full hiring access only offers on your own jobs (BR-HIR-022). Filters: status,
+  locationId, jobId, applicationId, q (candidate name or offer code), page, pageSize. Rows carry the package total only (lines are on
+  Get offer), and only for full access or the job's hiring manager / recruiter; such a list read is audited
+  (offer.salary_list_viewed, ids only).
+}
+
+tests {
+  test("listed (200) — or 403 without Offers → View", function () {
+    expect([200, 403]).to.include(res.status);
+  });
+}
