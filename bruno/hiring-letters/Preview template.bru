@@ -1,0 +1,33 @@
+meta {
+  name: Preview template
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/hiring/letter-templates/preview
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "locationId": "Kochi",
+    "format": "html"
+  }
+}
+
+docs {
+  Fills the slot's template (or an unsaved `html`) with sample values, the location's signatory and letterhead.
+  `format: "pdf"` returns the PDF instead (needs the Gotenberg container: npm run db:up). Nothing is saved.
+}
+
+tests {
+  test("preview (200)", function () {
+    expect([200, 400, 403, 404, 503]).to.include(res.status);
+  });
+}

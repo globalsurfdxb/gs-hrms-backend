@@ -1,0 +1,38 @@
+meta {
+  name: Save letter settings
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/hiring/letter-settings/Kochi
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "perCompany": false,
+    "signatoryName": "Shilpa Viswanath",
+    "signatoryTitle": "HR Coordinator",
+    "legalEntity": "Global Surf IT Pvt Ltd",
+    "footer": "Global Surf IT Private Limited\nTrans Asia Cyberpark, Infopark Phase 2, 10G, Tower 2\nKakkanad, Cochin- 682303\nT: 8075490551 · E: hr@globalsurf.ae"
+  }
+}
+
+docs {
+  Needs Offers → Edit and full hiring access. Per-company letters (Q9), who signs, the parent company's legal entity
+  and the footer lines. Send the `updatedAt` you read to guard against a concurrent change (409
+  letter_settings.changed). These values are the Kochi defaults.
+}
+
+tests {
+  test("saved (200)", function () {
+    expect([200, 400, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.saved).to.equal(true);
+  });
+}

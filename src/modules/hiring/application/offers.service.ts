@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { actorOf } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
-import { AppError, conflict, notFound } from '../../../shared/errors/app-error.js';
+import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
 import { dateOfDay, dayOf, todayIn } from '../../../shared/time/calendar-day.js';
 import type {
   CreateOfferDto,
@@ -20,7 +20,7 @@ import {
 } from '../api/dto/offer.response.js';
 import { docsCleared } from '../domain/document.rules.js';
 import { canSeeSalary, type HiringScope } from '../domain/job-scope.js';
-import { builtInKey, builtInLetter, DEFAULT_SIGNATORY } from '../domain/offer-letter.js';
+import { letterValues, renderLetter } from '../domain/offer-letter.js';
 import {
   afterBackOut,
   afterHire,
@@ -40,6 +40,7 @@ import {
 } from '../domain/offer.rules.js';
 import { OffersRepository, type OfferDetailRecord, type OfferRecord } from '../infrastructure/offers.repository.js';
 import { hiringScopeOf } from './hiring-access.js';
+import { clean, LettersService } from './letters.service.js';
 
 /* Use cases for offers (spec docs/modules/hiring.md, step 5, BR-HIR-011…013, 016, 027, 028). No HTTP and no Prisma.
    Full hiring access sees every offer; anyone else only offers on their own jobs (BR-HIR-022) — another is a 404.
@@ -48,7 +49,10 @@ import { hiringScopeOf } from './hiring-access.js';
    step 5 prepares the built-in letter and sends it (D2; uploaded templates, PDF and the candidate link are step 6). */
 @Injectable()
 export class OffersService {
-  constructor(private readonly offers: OffersRepository) {}
+  constructor(
+    private readonly offers: OffersRepository,
+    private readonly letters: LettersService,
+  ) {}
 
   async list(query: ListOffersQuery, user: AuthUser): Promise<OfferListResponse> {
     const page = query.page ?? 1;
@@ -119,52 +123,115 @@ export class OffersService {
     return this.detail(saved, scope, user);
   }
 
-  /** BR-HIR-012 / D2: the server fills in the built-in letter of the offer's country and keeps it on the offer. */
+  /** BR-HIR-012 / 029 / 031: the server fills in the template in use for the offer's location and issuing company
+      (company → location → built-in) with the location's signatory, and keeps the result on the offer with the
+      template version and signatory used. With `html`: HR's own wording of the prepared letter (BR-HIR-032). */
   async prepareLetter(id: string, dto: PrepareOfferLetterDto, user: AuthUser): Promise<OfferDetailResponse> {
     const scope = hiringScopeOf(user);
     const o = await this.found(id, scope);
     assertCanPrepareLetter(o.status);
+    if (dto.html !== undefined) return this.editLetter(o, dto, scope, user);
     const company = dto.companyId ? await this.offers.letterCompany(dto.companyId, o.location.id) : o.company;
     if (!company) {
       throw new AppError('offer.invalid_company', 'Choose an active company of the offer’s location');
     }
     const country = o.location.template;
     const job = o.application.job;
-    const letterHtml = builtInLetter({
-      country,
-      offer: {
-        code: o.code,
-        joiningDate: dayOf(o.joiningDate),
-        expiryDate: dayOf(o.expiryDate),
-        probationMonths: o.probationMonths,
-        currency: o.currency,
-        total: o.total.toFixed(2),
-        lines: o.lines.map((l) => ({ label: l.label, amount: l.amount.toFixed(2) })),
-      },
-      candidateName: o.application.candidate.name,
-      job: {
-        title: job.requisition.title,
-        department: job.requisition.department.name,
-        employmentType: job.requisition.employmentType,
-        description: job.description,
-      },
-      company,
-      managerName: job.requisition.hiringManager.fullName,
-      recruiterName: job.recruiter?.fullName ?? '',
-      signatory: DEFAULT_SIGNATORY[country],
-      today: todayIn(o.location.timezone),
-    });
+    const setup = await this.letters.forOffer(o.location.id, company);
+    const signatory = setup.settings.signatory;
+    const letterHtml = renderLetter(
+      setup.template.html,
+      letterValues({
+        country,
+        offer: {
+          code: o.code,
+          joiningDate: dayOf(o.joiningDate),
+          expiryDate: dayOf(o.expiryDate),
+          probationMonths: o.probationMonths,
+          currency: o.currency,
+          total: o.total.toFixed(2),
+          lines: o.lines.map((l) => ({ label: l.label, amount: l.amount.toFixed(2) })),
+        },
+        candidateName: o.application.candidate.name,
+        job: {
+          title: job.requisition.title,
+          department: job.requisition.department.name,
+          employmentType: job.requisition.employmentType,
+          description: job.description,
+        },
+        company,
+        managerName: job.requisition.hiringManager.fullName,
+        // Decided 2026-12-03 (J): the job's recruiter; without one, the person preparing the letter.
+        recruiterName: job.recruiter?.fullName ?? user.fullName,
+        signatory,
+        legalEntity: setup.settings.legalEntity,
+        today: todayIn(o.location.timezone),
+      }),
+    );
+    const template = setup.template;
     const saved = await this.offers.change(
       o,
       {
         to: 'DRAFT',
-        data: { letterHtml, letterAt: new Date(), letterTemplate: builtInKey(country), companyId: company.id },
+        data: {
+          letterHtml,
+          letterAt: new Date(),
+          letterTemplate: template.key,
+          letterTemplateId: template.templateId,
+          letterSignatoryName: signatory.name,
+          letterSignatoryTitle: signatory.title,
+          letterEdited: false,
+          companyId: company.id,
+        },
         event: `Letter prepared by ${user.fullName}`,
-        audit: { action: 'offer.letter_prepared', after: { template: builtInKey(country), companyId: company.id } },
+        audit: {
+          action: 'offer.letter_prepared',
+          after: { template: template.key, source: template.source, companyId: company.id },
+        },
       },
       actorOf(user),
     );
     return this.detail(saved, scope, user);
+  }
+
+  /** BR-HIR-032: HR's wording of an already prepared letter — sanitised, flagged as edited, still DRAFT. Fields left
+      as {{…}} still block Send (BR-HIR-012). */
+  private async editLetter(o: OfferDetailRecord, dto: PrepareOfferLetterDto, scope: HiringScope, user: AuthUser) {
+    if (dto.companyId) {
+      throw new AppError(
+        'offer.letter_edit_with_company',
+        'Change the company first (that prepares the letter again), then edit the wording',
+      );
+    }
+    if (!o.letterHtml) throw new AppError('offer.letter_required', 'Prepare the offer letter first');
+    const letterHtml = clean(dto.html ?? '', 'The letter has no text in it.');
+    const saved = await this.offers.change(
+      o,
+      {
+        to: 'DRAFT',
+        data: { letterHtml, letterAt: new Date(), letterEdited: true },
+        event: `Letter edited by ${user.fullName}`,
+        audit: { action: 'offer.letter_edited', after: { length: letterHtml.length } },
+      },
+      actorOf(user),
+    );
+    return this.detail(saved, scope, user);
+  }
+
+  /** The prepared letter as a PDF with the letterhead on every page. It carries the salary table, so it needs salary
+      access (spec §6) and the download is audited (security.md §7). */
+  async letterPdf(id: string, user: AuthUser): Promise<{ pdf: Buffer; fileName: string }> {
+    const scope = hiringScopeOf(user);
+    const o = await this.found(id, scope);
+    if (!viewOf(o, scope, user).canSeeSalary) {
+      throw forbidden('offer.salary_required', 'Only people who may see this offer’s salary can download the letter');
+    }
+    if (!o.letterHtml) throw conflict('offer.letter_required', 'Prepare the offer letter first');
+    const setup = await this.letters.forOffer(o.location.id, o.company);
+    const title = `Offer letter ${o.code}`;
+    const pdf = await this.letters.letterPdf(o.letterHtml, setup.letterhead, title);
+    await this.offers.recordLetterDownload(o.id, actorOf(user));
+    return { pdf, fileName: `Offer_letter_${o.code}.pdf` };
   }
 
   /** BR-HIR-012: send (or send again) — the letter is ready and the candidate still at Offer on an open job (D7). */

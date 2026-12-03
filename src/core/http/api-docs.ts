@@ -23,9 +23,11 @@ const MEANING: Record<number, string> = {
   403: 'Signed in but not allowed (missing permission, or request from another origin)',
   404: 'Not found — or the caller is not allowed to know it exists',
   409: 'Conflict — duplicate value, record in use, or an invalid status change',
+  413: 'The upload or content is too large',
   429: 'Too many requests — slow down',
   500: 'Unexpected server error — details are in the server log; quote the requestId',
-  503: 'Feature not configured yet',
+  502: 'A service the API depends on (e.g. the PDF converter) failed — try again',
+  503: 'Feature not configured yet, or a service it needs is unavailable',
 };
 
 /** Documents the error responses a route can return, with the shared ErrorResponse schema. */

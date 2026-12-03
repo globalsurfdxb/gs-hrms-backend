@@ -36,6 +36,8 @@ model Location {
   requisitions        Requisition[]
   candidates          Candidate[]
   offers              Offer[]
+  letterTemplates     LetterTemplate[]
+  letterSettings      LetterSettings?
 
   @@map("locations")
 }
@@ -60,11 +62,12 @@ model Company {
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  location     Location?     @relation(fields: [locationId], references: [id])
-  departments  Department[]
-  employees    Employee[]
-  requisitions Requisition[]
-  offers       Offer[]
+  location        Location?        @relation(fields: [locationId], references: [id])
+  departments     Department[]
+  employees       Employee[]
+  requisitions    Requisition[]
+  offers          Offer[]
+  letterTemplates LetterTemplate[]
 
   @@map("companies")
 }

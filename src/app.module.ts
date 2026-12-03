@@ -11,6 +11,7 @@ import { SessionGuard } from './core/auth/guards/session.guard.js';
 import { CryptoModule } from './core/crypto/crypto.module.js';
 import { DatabaseModule } from './core/database/database.module.js';
 import { FilesModule } from './core/files/files.module.js';
+import { PdfModule } from './core/pdf/pdf.module.js';
 import { HealthController } from './core/health/health.controller.js';
 import { IamModule } from './core/iam/iam.module.js';
 import { PermissionsGuard } from './core/iam/permissions.guard.js';
@@ -42,6 +43,7 @@ import { OrgModule } from './modules/org/org.public.js';
     AuthModule,
     IamModule,
     FilesModule,
+    PdfModule,
 
     // Business modules — import each through its *.public.ts file.
     OrgModule,

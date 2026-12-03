@@ -1,0 +1,28 @@
+meta {
+  name: List templates and settings
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/hiring/letter-templates
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View and full hiring access (Super Admin GS-120, HR GS-119, TA Manager GS-155). A Recruiter gets
+  403 hiring.full_access_required; Team Lead, Office Admin and Employee 403.
+  Each location with its letter settings and template slots (the location's own, then one per company working
+  there), which template a letter uses now (company → location → built-in, BR-HIR-029), and the 24 merge fields.
+}
+
+tests {
+  test("overview (200) — or 403", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.locations).to.be.an("array");
+      expect(res.body.fields).to.have.length(24);
+    }
+  });
+}

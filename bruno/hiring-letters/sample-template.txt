@@ -1,0 +1,7 @@
+Dear {{candidate.firstName}},
+
+We are delighted to offer you the position of {{job.title}} starting {{offer.joiningDate}}.
+
+Yours sincerely,
+{{signatory.name}}
+{{signatory.title}}

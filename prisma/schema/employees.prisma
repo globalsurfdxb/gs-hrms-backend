@@ -92,6 +92,8 @@ model Employee {
   offersSent              Offer[]                @relation("OfferSentBy")
   offersHiredAs           Offer[]                @relation("OfferEmployee")
   offerEvents             OfferEvent[]           @relation("OfferEventActor")
+  letterTemplatesCreated  LetterTemplate[]       @relation("LetterTemplateCreatedBy")
+  letterSettingsUpdated   LetterSettings[]       @relation("LetterSettingsUpdatedBy")
 
   @@index([reportingManagerId])
   @@index([locationId])
