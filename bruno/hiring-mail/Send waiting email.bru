@@ -23,7 +23,8 @@ body:json {
 docs {
   Needs Candidates → Edit (scoped). Sends a DRAFT as made — or add "subject", "body", "cc", "bcc" to edit it — or a
   FAILED email again. Text still holding {{…}} is a 400 mail.missing_fields; keep markers such as [offer link] where
-  the link should go. Paste the email's updatedAt (from "Get email"); a different one is 409 mail.changed.
+  the link should go. An email with a private link (the offer email) goes to the candidate alone: cc / bcc on it is a
+  400 mail.private_link_copies. At most 30 sends a minute (429). Paste the email's updatedAt (from "Get email"); a different one is 409 mail.changed.
 }
 
 tests {

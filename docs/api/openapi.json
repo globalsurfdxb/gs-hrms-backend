@@ -11265,7 +11265,7 @@
     },
     "/api/hiring/mail/messages/{id}/send": {
       "post": {
-        "description": "Needs Candidates → Edit. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. Sends a DRAFT — as made, or with your subject / body / CC / BCC (at most 5 each) — or a FAILED email again. Text still holding {{…}} is a 400 mail.missing_fields. Keep markers such as [offer link] where the link should go. 409 mail.not_waiting / mail.changed.",
+        "description": "Needs Candidates → Edit. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. Sends a DRAFT — as made, or with your subject / body / CC / BCC (at most 5 each) — or a FAILED email again. Text still holding {{…}} is a 400 mail.missing_fields. Keep markers such as [offer link] where the link should go; an email with a private link goes to the candidate alone — CC / BCC on it is a 400 mail.private_link_copies. 409 mail.not_waiting / mail.changed. At most 30 sends a minute (429).",
         "operationId": "MailController_send",
         "parameters": [
           {
@@ -11340,6 +11340,16 @@
           },
           "409": {
             "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
             "content": {
               "application/json": {
                 "schema": {
@@ -11534,7 +11544,7 @@
         ]
       },
       "post": {
-        "description": "Needs Candidates → Edit. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. To the candidate’s address; CC / BCC at most 5 each. The {{fields}} in your subject and body are filled by the server from the application (applicationId — needed when you can see more than one); one it cannot fill is a 400 mail.missing_fields. Queued at once, from the sender in the email settings (the signature is not added: write it in the body, as the frontend prefills it).",
+        "description": "Needs Candidates → Edit. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. To the candidate’s address; CC / BCC at most 5 each. The {{fields}} in your subject and body are filled by the server from the application (applicationId — needed when you can see more than one); one it cannot fill is a 400 mail.missing_fields. Queued at once, from the sender in the email settings (the signature is not added: write it in the body, as the frontend prefills it). At most 30 a minute (429).",
         "operationId": "MailController_compose",
         "parameters": [
           {
@@ -11599,6 +11609,16 @@
           },
           "404": {
             "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
             "content": {
               "application/json": {
                 "schema": {

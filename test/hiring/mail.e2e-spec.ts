@@ -233,6 +233,11 @@ describe('Candidate email API', () => {
       expect(m.subject).toMatch(/^Next steps \w+ for Network Engineer$/);
       expect(m.body).toContain('Hi Priya');
       expect(m.body).not.toContain('{{');
+      // The audit names who got a copy, so a copy sent where it should not go can be traced (M1).
+      expect((await audit('mail.queued', m.id))[0].after).toMatchObject({
+        cc: ['hiring.manager@example.com'],
+        bcc: [],
+      });
       if (smtp) {
         const sent = await mailpit(m.subject);
         expect(sent.Text).toContain('Hi Priya');
@@ -437,6 +442,14 @@ describe('Candidate email API', () => {
 
       // HR sends the current one: the candidate gets the new link, never the old one.
       const d2 = await message(again.mail.id);
+      // The private link goes to the candidate alone: no copy to anyone else (security check M1).
+      for (const copy of [{ bcc: ['someone@example.com'] }, { cc: ['someone@example.com'] }]) {
+        const refused = await post('hr', `/mail/messages/${d2.id}/send`, { updatedAt: d2.updatedAt, ...copy }).expect(
+          400,
+        );
+        expect(refused.body.code).toBe('mail.private_link_copies');
+      }
+      expect(await message(d2.id)).toMatchObject({ status: 'DRAFT', cc: [], bcc: [] });
       const sent = (await post('hr', `/mail/messages/${d2.id}/send`, { updatedAt: d2.updatedAt }).expect(200)).body;
       expect(sent.status).toBe(delivered);
       if (smtp) {
