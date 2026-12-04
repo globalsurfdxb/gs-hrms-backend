@@ -4,3 +4,4 @@ import 'dotenv/config';
 process.env['NODE_ENV'] = 'test';
 process.env['AUTH_DEV_LOGIN'] = 'true';
 process.env['LOG_LEVEL'] = 'error';
+process.env['JOBS_MODE'] = 'inline';
