@@ -12514,6 +12514,394 @@
           "Onboarding"
         ]
       }
+    },
+    "/api/onboarding/{id}/submit": {
+      "post": {
+        "description": "Needs Onboarding → Add; a DRAFT (409 onboarding.not_draft); the updatedAt you read (409 onboarding.changed). Every step is checked (D7: the wizard's required fields, age ≥ 18, and every rule the employee pages apply): 400 onboarding.incomplete with details.problems [{ step, field, message }]. Then, in one transaction: the employee is created (status ONBOARDING, role Employee, code GS-NNN — BR-ONB-011, probation end BR-ONB-012) with profile, lists, identity & bank (encrypted) and salary (statutory deductions computed, BR-ONB-007), and the offer is linked to the employee (BR-ONB-015; 409 onboarding.offer_linked when it no longer can be). → PENDING_APPROVAL.",
+        "operationId": "OnboardingController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Submit an onboarding: create the employee",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/{id}/approve": {
+      "post": {
+        "description": "Needs Onboarding → Edit; PENDING_APPROVAL (409 onboarding.not_pending); not the person who submitted or last resubmitted it (403 onboarding.own_submission, BR-ONB-014). The employee becomes ACTIVE (D2) with the requested role (D6): you must hold every permission of that role (403 role.assign_exceeds_own, BR-IAM-006), and Super Admin or HR needs a Super Admin approver (403 onboarding.privileged_role, BR-ONB-013); a role change ends the employee's sessions. The case keeps only its settings — the answers now live on the employee.",
+        "operationId": "OnboardingController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveOnboardingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Approve an onboarding",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/{id}/send-back": {
+      "post": {
+        "description": "Needs Onboarding → Edit; PENDING_APPROVAL (409 onboarding.not_pending); not the submitter (403 onboarding.own_submission). A note is required. → SENT_BACK: it can be saved again and resubmitted; the employee stays ONBOARDING.",
+        "operationId": "OnboardingController_sendBack",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBackOnboardingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Send an onboarding back",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/{id}/resubmit": {
+      "post": {
+        "description": "Needs Onboarding → Edit; SENT_BACK (409 onboarding.not_sent_back). Checked again like submit (400 onboarding.incomplete); the employee's record is replaced with the corrected one (BR-ONB-006). → PENDING_APPROVAL; you become the submitter, so someone else must decide.",
+        "operationId": "OnboardingController_resubmit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Resubmit a sent-back onboarding",
+        "tags": [
+          "Onboarding"
+        ]
+      }
     }
   },
   "info": {
@@ -21983,6 +22371,48 @@
           "phoneDigits"
         ]
       },
+      "OnboardingEmployeeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeCode": {
+            "type": "string",
+            "example": "GS-157"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ONBOARDING",
+              "ACTIVE",
+              "OFFBOARDING",
+              "INACTIVE"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "employeeCode",
+          "status"
+        ]
+      },
+      "OnboardingRoleResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Employee"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "OnboardingPersonalDto": {
         "type": "object",
         "properties": {
@@ -22576,13 +23006,33 @@
           "discard": {
             "type": "boolean",
             "description": "May discard (DRAFT; Onboarding → Delete, or Edit for your own case)"
+          },
+          "submit": {
+            "type": "boolean",
+            "description": "May submit (DRAFT; Onboarding → Add)"
+          },
+          "resubmit": {
+            "type": "boolean",
+            "description": "May resubmit (SENT_BACK; Onboarding → Edit)"
+          },
+          "decide": {
+            "type": "boolean",
+            "description": "May send back (PENDING_APPROVAL; Onboarding → Edit; not the person who submitted it)"
+          },
+          "approve": {
+            "type": "boolean",
+            "description": "May approve: as decide, and not anyone who saved the case (BR-ONB-014)"
           }
         },
         "required": [
           "editIdentityBank",
           "editSalary",
           "edit",
-          "discard"
+          "discard",
+          "submit",
+          "resubmit",
+          "decide",
+          "approve"
         ]
       },
       "OnboardingResponse": {
@@ -22650,6 +23100,58 @@
             "type": "object",
             "nullable": true,
             "description": "Set on submit (O1b)"
+          },
+          "employee": {
+            "nullable": true,
+            "description": "The employee created on submit",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingEmployeeResponse"
+              }
+            ]
+          },
+          "requestedRole": {
+            "nullable": true,
+            "description": "Applied on approval (D6); null = Employee",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingRoleResponse"
+              }
+            ]
+          },
+          "submittedBy": {
+            "nullable": true,
+            "description": "Who last submitted or resubmitted",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingPersonResponse"
+              }
+            ]
+          },
+          "submittedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "decidedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingPersonResponse"
+              }
+            ]
+          },
+          "decidedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "decisionNote": {
+            "type": "object",
+            "nullable": true,
+            "example": "The IBAN does not match the bank letter"
           },
           "personal": {
             "$ref": "#/components/schemas/OnboardingPersonalDto"
@@ -22741,6 +23243,13 @@
           "updatedAt",
           "location",
           "employeeId",
+          "employee",
+          "requestedRole",
+          "submittedBy",
+          "submittedAt",
+          "decidedBy",
+          "decidedAt",
+          "decisionNote",
           "personal",
           "employment",
           "identity",
@@ -22941,6 +23450,54 @@
           "earnings",
           "deductions",
           "pfFullWage"
+        ]
+      },
+      "OnboardingVersionDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "description": "The updatedAt you read (409 onboarding.changed otherwise)"
+          }
+        },
+        "required": [
+          "updatedAt"
+        ]
+      },
+      "ApproveOnboardingDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "description": "The updatedAt you read (409 onboarding.changed otherwise)"
+          },
+          "note": {
+            "type": "string",
+            "example": "All documents seen",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "updatedAt"
+        ]
+      },
+      "SendBackOnboardingDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "description": "The updatedAt you read (409 onboarding.changed otherwise)"
+          },
+          "note": {
+            "type": "string",
+            "example": "The IBAN does not match the bank letter",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "updatedAt",
+          "note"
         ]
       }
     }

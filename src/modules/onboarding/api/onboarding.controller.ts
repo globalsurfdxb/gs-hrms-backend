@@ -14,7 +14,10 @@ import { RequirePermission } from '../../../core/iam/access.decorators.js';
 import { PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { OnboardingService } from '../application/onboarding.service.js';
 import {
+  ApproveOnboardingDto,
   DiscardOnboardingQuery,
+  OnboardingVersionDto,
+  SendBackOnboardingDto,
   ListOnboardingQuery,
   SalaryPreviewDto,
   SaveOnboardingDto,
@@ -137,6 +140,75 @@ export class OnboardingController {
   @ApiErrors(400, 401, 403, 404)
   salaryPreview(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SalaryPreviewDto, @CurrentUser() user: AuthUser) {
     return this.onboarding.salaryPreview(id, dto, user);
+  }
+
+  @RequirePermission(FEATURE, 'add')
+  @Post(':id/submit')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Submit an onboarding: create the employee',
+    description:
+      'Needs Onboarding → Add; a DRAFT (409 onboarding.not_draft); the updatedAt you read (409 onboarding.changed). ' +
+      "Every step is checked (D7: the wizard's required fields, age ≥ 18, and every rule the employee pages apply): 400 " +
+      'onboarding.incomplete with details.problems [{ step, field, message }]. Then, in one transaction: the employee ' +
+      'is created (status ONBOARDING, role Employee, code GS-NNN — BR-ONB-011, probation end BR-ONB-012) with profile, ' +
+      'lists, identity & bank (encrypted) and salary (statutory deductions computed, BR-ONB-007), and the offer is ' +
+      'linked to the employee (BR-ONB-015; 409 onboarding.offer_linked when it no longer can be). → PENDING_APPROVAL.',
+  })
+  @ApiOkResponse({ type: OnboardingResponse })
+  @ApiErrors(400, 401, 403, 404, 409)
+  submit(@Param('id', ParseUUIDPipe) id: string, @Body() dto: OnboardingVersionDto, @CurrentUser() user: AuthUser) {
+    return this.onboarding.submit(id, dto, user);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
+  @Post(':id/approve')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Approve an onboarding',
+    description:
+      'Needs Onboarding → Edit; PENDING_APPROVAL (409 onboarding.not_pending); not the person who submitted or last ' +
+      'resubmitted it (403 onboarding.own_submission, BR-ONB-014). The employee becomes ACTIVE (D2) with the ' +
+      'requested role (D6): you must hold every permission of that role (403 role.assign_exceeds_own, BR-IAM-006), ' +
+      'and Super Admin or HR needs a Super Admin approver (403 onboarding.privileged_role, BR-ONB-013); a role change ' +
+      "ends the employee's sessions. The case keeps only its settings — the answers now live on the employee.",
+  })
+  @ApiOkResponse({ type: OnboardingResponse })
+  @ApiErrors(400, 401, 403, 404, 409)
+  approve(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApproveOnboardingDto, @CurrentUser() user: AuthUser) {
+    return this.onboarding.approve(id, dto, user);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
+  @Post(':id/send-back')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Send an onboarding back',
+    description:
+      'Needs Onboarding → Edit; PENDING_APPROVAL (409 onboarding.not_pending); not the submitter (403 ' +
+      'onboarding.own_submission). A note is required. → SENT_BACK: it can be saved again and resubmitted; the ' +
+      'employee stays ONBOARDING.',
+  })
+  @ApiOkResponse({ type: OnboardingResponse })
+  @ApiErrors(400, 401, 403, 404, 409)
+  sendBack(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SendBackOnboardingDto, @CurrentUser() user: AuthUser) {
+    return this.onboarding.sendBack(id, dto, user);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
+  @Post(':id/resubmit')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Resubmit a sent-back onboarding',
+    description:
+      'Needs Onboarding → Edit; SENT_BACK (409 onboarding.not_sent_back). Checked again like submit (400 ' +
+      "onboarding.incomplete); the employee's record is replaced with the corrected one (BR-ONB-006). → " +
+      'PENDING_APPROVAL; you become the submitter, so someone else must decide.',
+  })
+  @ApiOkResponse({ type: OnboardingResponse })
+  @ApiErrors(400, 401, 403, 404, 409)
+  resubmit(@Param('id', ParseUUIDPipe) id: string, @Body() dto: OnboardingVersionDto, @CurrentUser() user: AuthUser) {
+    return this.onboarding.resubmit(id, dto, user);
   }
 
   @RequirePermission(FEATURE, 'edit')

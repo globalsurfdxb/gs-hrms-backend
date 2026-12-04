@@ -10,10 +10,13 @@ Target: **OWASP ASVS Level 2**. The system stores identity documents, bank and s
 - Authorization-code flow with PKCE via MSAL Node (`core/auth/providers/entra.provider.ts`). MSAL validates the
   ID token; we additionally pin the tenant id and nonce, and check `state`.
 - Accounts are matched on Entra **object id (`oid`)**. Email is used once, to link an unlinked HRMS employee on
-  first sign-in.
+  first sign-in — and only once the employee may sign in, so a joiner's work email corrected before approval never
+  stays linked to whoever held the old address.
 - Sessions are server-side (`sessions` table). The cookie holds a random 256-bit token; the database stores only
   its SHA-256 hash. Cookie: `__Host-hrms_sid`, httpOnly, Secure, SameSite=Lax.
-- Idle timeout 30 min, absolute 12 h. A session dies immediately when the employee is `INACTIVE`.
+- Only `ACTIVE` and `OFFBOARDING` employees sign in (`core/auth/sign-in-status.ts`): a joiner (`ONBOARDING`) only
+  after a second person approved the onboarding, an `INACTIVE` employee never.
+- Idle timeout 30 min, absolute 12 h. A session dies immediately when the employee may no longer sign in.
   Call `SessionService.revokeAllForEmployee` on offboarding and on role change.
 - **Dev login** (`POST /api/auth/dev/login`) exists for local work and tests. It is refused when
   `NODE_ENV=production` — by env validation at boot and again at runtime.

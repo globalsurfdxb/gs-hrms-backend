@@ -1,0 +1,41 @@
+meta {
+  name: Submit onboarding
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/submit
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "{{onboardingUpdatedAt}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Onboarding → Add; a DRAFT case. Checks every required field (D7) and every rule the employee pages apply
+  (BR-ONB-010) — 400 onboarding.incomplete lists the problems as details.problems [{ step, field, message }].
+  On success the employee is created (status ONBOARDING, role Employee, code GS-NNN), the offer is linked to it
+  (hiring 9b) and the case is PENDING_APPROVAL — all in one transaction. 409 employee.email_taken if the work
+  email is in use; 409 onboarding.offer_linked if the offer was linked meanwhile.
+}
+
+tests {
+  test("submitted, employee created", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("PENDING_APPROVAL");
+    expect(res.body.employee.employeeCode).to.match(/^GS-\d+$/);
+  });
+}

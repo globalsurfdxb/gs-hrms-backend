@@ -52,6 +52,7 @@ import {
 import { hiringScopeOf } from './hiring-access.js';
 import { hashLinkToken, newLinkToken, offerLinkUrl } from './offer-link.token.js';
 import { clean, LettersService } from './letters.service.js';
+import { HiringHandoffService } from './hiring-handoff.service.js';
 import { MailOutboxService } from './mail-outbox.service.js';
 
 /* Use cases for offers (spec docs/modules/hiring.md, step 5, BR-HIR-011…013, 016, 027, 028). No HTTP and no Prisma.
@@ -66,6 +67,7 @@ export class OffersService {
     private readonly letters: LettersService,
     private readonly config: ConfigService<Env, true>,
     private readonly mail: MailOutboxService,
+    private readonly handoff: HiringHandoffService,
   ) {}
 
   async list(query: ListOffersQuery, user: AuthUser): Promise<OfferListResponse> {
@@ -392,6 +394,7 @@ export class OffersService {
     assertCanWithdrawAcceptance(o.status, o.employeeId !== null, reason);
     const before = jobFillOf(o);
     const after = afterBackOut(before);
+    const actor = actorOf(user);
     const saved = await this.offers.change(
       o,
       {
@@ -401,8 +404,10 @@ export class OffersService {
         audit: { action: 'offer.acceptance_withdrawn', after: { reason } },
         application: { change: backedOutChange(reason, o.code), action: 'application.exited' },
         job: { before, after, history: fillHistory('backedOut', o.application.candidate.name, o.code, before, after) },
+        // BR-ONB-009: an onboarding draft started from this offer is discarded in the same transaction.
+        also: (tx) => this.handoff.acceptanceWithdrawn(o.id, actor, tx),
       },
-      actorOf(user),
+      actor,
     );
     return this.detail(saved, scope, user);
   }

@@ -1,0 +1,38 @@
+meta {
+  name: Resubmit onboarding
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/resubmit
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "{{onboardingUpdatedAt}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Onboarding → Edit; a SENT_BACK case. Runs the same checks as submit (400 onboarding.incomplete) and
+  replaces the employee record created at submit; the case is PENDING_APPROVAL again, and the resubmitter may
+  not approve it (BR-ONB-014).
+}
+
+tests {
+  test("resubmitted", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("PENDING_APPROVAL");
+  });
+}

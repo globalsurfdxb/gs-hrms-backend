@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import { SIGN_IN_STATUSES } from './sign-in-status.js';
 
 const ACCOUNT = {
   id: true,
@@ -47,7 +48,7 @@ export class IdentityRepository {
   /** Seeded people for the dev persona picker (one per role). */
   devPersonas() {
     return this.prisma.employee.findMany({
-      where: { employmentStatus: { not: 'INACTIVE' }, email: { endsWith: `@${DEMO_EMAIL_DOMAIN}` } },
+      where: { employmentStatus: { in: [...SIGN_IN_STATUSES] }, email: { endsWith: `@${DEMO_EMAIL_DOMAIN}` } },
       select: { employeeCode: true, fullName: true, email: true, role: { select: { name: true } } },
       orderBy: { employeeCode: 'asc' },
       take: 50,

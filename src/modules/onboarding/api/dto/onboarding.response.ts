@@ -130,11 +130,52 @@ export class OnboardingViewerResponse {
   @ApiProperty({ description: 'May change salary (Salary → Edit)' }) editSalary: boolean;
   @ApiProperty({ description: 'May save (Onboarding → Edit, and the case is DRAFT or SENT_BACK)' }) edit: boolean;
   @ApiProperty({ description: 'May discard (DRAFT; Onboarding → Delete, or Edit for your own case)' }) discard: boolean;
+  @ApiProperty({ description: 'May submit (DRAFT; Onboarding → Add)' }) submit: boolean;
+  @ApiProperty({ description: 'May resubmit (SENT_BACK; Onboarding → Edit)' }) resubmit: boolean;
+  @ApiProperty({
+    description: 'May send back (PENDING_APPROVAL; Onboarding → Edit; not the person who submitted it)',
+  })
+  decide: boolean;
+  @ApiProperty({
+    description: 'May approve: as decide, and not anyone who saved the case (BR-ONB-014)',
+  })
+  approve: boolean;
+}
+
+export class OnboardingEmployeeResponse {
+  @ApiProperty() id: string;
+  @ApiProperty({ example: 'GS-157' }) employeeCode: string;
+  @ApiProperty({ enum: ['ONBOARDING', 'ACTIVE', 'OFFBOARDING', 'INACTIVE'] }) status: string;
+}
+
+export class OnboardingRoleResponse {
+  @ApiProperty() id: string;
+  @ApiProperty({ example: 'Employee' }) name: string;
+}
+
+export class OnboardingProblemResponse {
+  @ApiProperty({ example: 3, description: 'Wizard step 1–10 that fixes it' }) step: number;
+  @ApiProperty({ example: 'identity.pan' }) field: string;
+  @ApiProperty({ example: 'PAN looks like ABCDE1234F' }) message: string;
 }
 
 export class OnboardingResponse extends OnboardingRowResponse {
   @ApiProperty({ type: OnboardingLocationResponse }) location: OnboardingLocationResponse;
   @ApiProperty({ nullable: true, description: 'Set on submit (O1b)' }) employeeId: string | null;
+  @ApiProperty({ type: OnboardingEmployeeResponse, nullable: true, description: 'The employee created on submit' })
+  employee: OnboardingEmployeeResponse | null;
+  @ApiProperty({
+    type: OnboardingRoleResponse,
+    nullable: true,
+    description: 'Applied on approval (D6); null = Employee',
+  })
+  requestedRole: OnboardingRoleResponse | null;
+  @ApiProperty({ type: OnboardingPersonResponse, nullable: true, description: 'Who last submitted or resubmitted' })
+  submittedBy: OnboardingPersonResponse | null;
+  @ApiProperty({ nullable: true }) submittedAt: string | null;
+  @ApiProperty({ type: OnboardingPersonResponse, nullable: true }) decidedBy: OnboardingPersonResponse | null;
+  @ApiProperty({ nullable: true }) decidedAt: string | null;
+  @ApiProperty({ nullable: true, example: 'The IBAN does not match the bank letter' }) decisionNote: string | null;
   @ApiProperty({ type: OnboardingPersonalDto }) personal: OnboardingPersonalDto;
   @ApiProperty({ type: OnboardingEmploymentDto }) employment: OnboardingEmploymentDto;
   @ApiProperty({

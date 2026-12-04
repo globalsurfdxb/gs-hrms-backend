@@ -6,6 +6,7 @@ import type { Env } from '../../config/env.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DEMO_EMAIL_DOMAIN, IdentityRepository } from './identity.repository.js';
+import { maySignIn } from './sign-in-status.js';
 import type { VerifiedIdentity } from './providers/entra.provider.js';
 import { SessionService } from './session/session.service.js';
 
@@ -48,6 +49,10 @@ export class AuthService {
     if (!account) {
       // First Microsoft sign-in: link the HRMS employee created by onboarding to this Entra account.
       const unlinked = await this.identities.findUnlinkedByEmail(identity.email);
+      // Not before the account may sign in: a joiner's work email can still be corrected until approval, and a link
+      // made now would stay with whoever held the old address.
+      if (unlinked && !maySignIn(unlinked.employmentStatus))
+        return this.openSession(unlinked, 'ENTRA', identity.email, meta);
       if (unlinked) {
         account = await this.identities.linkEntraObjectId(unlinked.id, identity.oid);
         await this.audit.record({
@@ -109,14 +114,17 @@ export class AuthService {
   }
 
   private async openSession(account: Account | null, method: AuthMethod, attempted: string, meta: RequestMeta) {
-    if (!account || account.employmentStatus === 'INACTIVE') {
+    if (!account || !maySignIn(account.employmentStatus)) {
       await this.audit.record({
         actor: { id: null, label: attempted },
         module: 'Security',
         action: 'auth.sign_in_failed',
         entityType: 'employee',
         entityId: account?.id,
-        after: { reason: account ? 'inactive' : 'no_account', method },
+        after: {
+          reason: !account ? 'no_account' : account.employmentStatus === 'ONBOARDING' ? 'not_yet_approved' : 'inactive',
+          method,
+        },
         ip: meta.ip,
       });
       // Same message for both cases: do not reveal which accounts exist.

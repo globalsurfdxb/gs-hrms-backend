@@ -1,0 +1,40 @@
+meta {
+  name: Send back onboarding
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/send-back
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "{{onboardingUpdatedAt}}",
+    "note": "The IBAN does not match the bank letter"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Onboarding → Edit; a PENDING_APPROVAL case, and not your own submission (BR-ONB-014). The note is
+  required (1–500 characters). The case becomes SENT_BACK and can be edited and resubmitted; the employee stays
+  ONBOARDING.
+}
+
+tests {
+  test("sent back", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("SENT_BACK");
+    expect(res.body.decisionNote).to.be.a("string");
+  });
+}

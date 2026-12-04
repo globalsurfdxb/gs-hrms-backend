@@ -331,3 +331,26 @@ export class ListOnboardingQuery {
   @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @ApiPropertyOptional({ default: 50 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
 }
+
+/** Submit / resubmit: the version you read. */
+export class OnboardingVersionDto {
+  @ApiProperty({ description: 'The updatedAt you read (409 onboarding.changed otherwise)' })
+  @IsDateString()
+  updatedAt: string;
+}
+
+export class ApproveOnboardingDto extends OnboardingVersionDto {
+  @ApiPropertyOptional({ example: 'All documents seen', maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class SendBackOnboardingDto extends OnboardingVersionDto {
+  @ApiProperty({ example: 'The IBAN does not match the bank letter', minLength: 1, maxLength: 500 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  note: string;
+}

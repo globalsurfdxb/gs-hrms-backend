@@ -23,7 +23,9 @@ const CASE = {
   joiningDate: true,
   draft: true,
   requestedRoleId: true,
+  submittedById: true,
   submittedAt: true,
+  decidedById: true,
   decidedAt: true,
   decisionNote: true,
   createdById: true,
@@ -32,9 +34,14 @@ const CASE = {
   location: { select: { id: true, name: true, template: true, currency: true, phoneCode: true, phoneDigits: true } },
   offer: { select: { id: true, code: true } },
   createdBy: PERSON,
+  submittedBy: PERSON,
+  decidedBy: PERSON,
+  employee: { select: { id: true, employeeCode: true, employmentStatus: true } },
+  requestedRole: { select: { id: true, name: true } },
   events: {
     orderBy: [{ at: 'asc' }, { id: 'asc' }] as Prisma.OnboardingEventOrderByWithRelationInput[],
-    select: { id: true, at: true, actorLabel: true, action: true, note: true },
+    // actorId: who saved the case (BR-ONB-014: they do not approve it); never returned.
+    select: { id: true, at: true, actorId: true, actorLabel: true, action: true, note: true },
   },
 } as const;
 
@@ -219,6 +226,132 @@ export class OnboardingRepository {
     });
   }
 
+  /** The requested role with its grants (approval, BR-ONB-013 / BR-IAM-006). */
+  role(id: string) {
+    return this.prisma.role.findUnique({
+      where: { id },
+      select: { id: true, name: true, system: true, permissions: { select: { key: true } } },
+    });
+  }
+
+  /** BR-ONB-010/015: DRAFT → PENDING_APPROVAL. `createEmployee` runs in the same transaction (employee + offer link). */
+  submit(before: CaseRecord, createEmployee: (tx: Tx) => Promise<{ id: string; code: string }>, actor: AuditActor) {
+    return this.prisma.$transaction(async (tx) => {
+      const employee = await createEmployee(tx);
+      const { count } = await tx.onboarding.updateMany({
+        where: { id: before.id, updatedAt: before.updatedAt, status: 'DRAFT' },
+        data: { status: 'PENDING_APPROVAL', employeeId: employee.id, submittedById: actor.id, submittedAt: new Date() },
+      });
+      if (count === 0) throw changed();
+      await this.event(tx, before.id, actor, 'submitted', `Employee ${employee.code} created`);
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          action: 'onboarding.submitted',
+          entityId: before.id,
+          before: { status: 'DRAFT' },
+          after: { status: 'PENDING_APPROVAL', employeeId: employee.id, employeeCode: employee.code },
+        },
+        tx,
+      );
+      return tx.onboarding.findUniqueOrThrow({ where: { id: before.id }, select: CASE });
+    });
+  }
+
+  /** BR-ONB-006: SENT_BACK → PENDING_APPROVAL; `replaceEmployee` writes the corrected record in the same transaction. */
+  resubmit(before: CaseRecord, replaceEmployee: (tx: Tx) => Promise<void>, actor: AuditActor) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.onboarding.updateMany({
+        where: { id: before.id, updatedAt: before.updatedAt, status: 'SENT_BACK' },
+        data: { status: 'PENDING_APPROVAL', submittedById: actor.id, submittedAt: new Date() },
+      });
+      if (count === 0) throw changed();
+      await replaceEmployee(tx);
+      await this.event(tx, before.id, actor, 'resubmitted', null);
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          action: 'onboarding.resubmitted',
+          entityId: before.id,
+          before: { status: 'SENT_BACK' },
+          after: { status: 'PENDING_APPROVAL' },
+        },
+        tx,
+      );
+      return tx.onboarding.findUniqueOrThrow({ where: { id: before.id }, select: CASE });
+    });
+  }
+
+  /** BR-ONB-005: approve (`also` activates the employee; the draft keeps only its settings) or send back (note). */
+  decide(
+    before: CaseRecord,
+    d: { to: 'APPROVED' | 'SENT_BACK'; note: string | null; draft?: Draft; also?: (tx: Tx) => Promise<void> },
+    actor: AuditActor,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.onboarding.updateMany({
+        where: { id: before.id, updatedAt: before.updatedAt, status: 'PENDING_APPROVAL' },
+        data: {
+          status: d.to,
+          decidedById: actor.id,
+          decidedAt: new Date(),
+          decisionNote: d.note,
+          ...(d.draft ? { draft: json(d.draft) } : {}),
+        },
+      });
+      if (count === 0) throw changed();
+      if (d.also) await d.also(tx);
+      const action = d.to === 'APPROVED' ? 'approved' : 'sent_back';
+      await this.event(tx, before.id, actor, action, d.note);
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          action: `onboarding.${action}`,
+          entityId: before.id,
+          before: { status: 'PENDING_APPROVAL' },
+          after: { status: d.to, ...(d.note ? { note: d.note } : {}) },
+        },
+        tx,
+      );
+      return tx.onboarding.findUniqueOrThrow({ where: { id: before.id }, select: CASE });
+    });
+  }
+
+  /** BR-ONB-009: the candidate backed out (Hiring withdrew the acceptance) — the offer's open DRAFT is discarded, in
+      Hiring's transaction. A case already submitted cannot be here: Hiring refuses once an employee is linked. */
+  async discardForOffer(tx: Tx, offerId: string, actor: AuditActor) {
+    const open = await tx.onboarding.findFirst({
+      where: { offerId, status: 'DRAFT' },
+      select: { id: true },
+    });
+    if (!open) return;
+    await tx.onboarding.update({
+      where: { id: open.id },
+      data: { status: 'DISCARDED', draft: {}, requestedRoleId: null },
+    });
+    await this.event(tx, open.id, actor, 'discarded', 'The candidate backed out (offer acceptance withdrawn)');
+    await this.audit.record(
+      {
+        ...AUDIT,
+        actor,
+        action: 'onboarding.discarded',
+        entityId: open.id,
+        before: { status: 'DRAFT' },
+        after: { status: 'DISCARDED', reason: 'offer_acceptance_withdrawn' },
+      },
+      tx,
+    );
+  }
+
+  private event(tx: Tx, onboardingId: string, actor: AuditActor, action: string, note: string | null) {
+    return tx.onboardingEvent.create({
+      data: { onboardingId, actorId: actor.id, actorLabel: actor.label, action, note },
+    });
+  }
+
   /** Discard: the case stays (history, audit) but its answers are wiped. */
   discard(before: CaseRecord, reason: string | null, actor: AuditActor) {
     return this.prisma.$transaction(async (tx) => {
@@ -245,3 +378,5 @@ export class OnboardingRepository {
 }
 
 const changed = () => conflict('onboarding.changed', 'This onboarding was changed by someone else. Reload it.');
+
+type Tx = Prisma.TransactionClient;

@@ -1,5 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import type { AuditActor } from '../../../core/audit/audit.service.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import { HandoffRepository } from '../infrastructure/handoff.repository.js';
+
+/** Called inside the transaction that withdraws an acceptance (BR-HIR-013 / BR-ONB-009), so a module that started
+    work from the offer (onboarding) undoes it atomically — without hiring importing that module. */
+export type AcceptanceWithdrawnListener = (
+  offerId: string,
+  actor: AuditActor,
+  tx: Prisma.TransactionClient,
+) => Promise<void>;
 
 /* Hiring's side of the hand-over to onboarding (step 9b; spec hiring.md BR-HIR-018, onboarding BR-ONB-001). Exported
    through hiring.public.ts for the onboarding module — the only way it reads hiring. No access checks here: the
@@ -63,6 +73,8 @@ const toHandoff = (o: Row): HandoffOffer => {
 
 @Injectable()
 export class HiringHandoffService {
+  private readonly withdrawnListeners: AcceptanceWithdrawnListener[] = [];
+
   constructor(private readonly handoff: HandoffRepository) {}
 
   /** One offer for onboarding, whatever its status (the caller checks it is ACCEPTED and not linked); null if none. */
@@ -74,5 +86,25 @@ export class HiringHandoffService {
   /** Accepted offers not yet linked to an employee (the "ready for onboarding" list). */
   async acceptedNotLinked(): Promise<HandoffOffer[]> {
     return (await this.handoff.acceptedNotLinked()).map(toHandoff);
+  }
+
+  /** Step 9b (BR-ONB-015): the offer now belongs to this employee — inside onboarding's submit transaction. */
+  linkHire(
+    offerId: string,
+    employee: { id: string; code: string },
+    actor: AuditActor,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    return this.handoff.link(tx, offerId, employee, actor);
+  }
+
+  /** Onboarding registers here (at start-up) to discard its draft when the candidate backs out. */
+  onAcceptanceWithdrawn(listener: AcceptanceWithdrawnListener): void {
+    this.withdrawnListeners.push(listener);
+  }
+
+  /** Runs the listeners inside the withdraw transaction (OffersService). */
+  async acceptanceWithdrawn(offerId: string, actor: AuditActor, tx: Prisma.TransactionClient): Promise<void> {
+    for (const listener of this.withdrawnListeners) await listener(offerId, actor, tx);
   }
 }

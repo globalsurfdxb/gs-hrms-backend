@@ -20,6 +20,7 @@ import {
   BLOOD_GROUPS,
   GENDERS,
   MARITAL_STATUSES,
+  PHONE,
   WORK_MODES,
 } from '../../domain/profile.rules.js';
 
@@ -29,8 +30,6 @@ const BlankIsNull = () =>
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MSG = { message: '$property must be YYYY-MM-DD' };
-/** Same rule as the frontend `phoneOk`: digits, spaces, dashes and brackets, optional leading +, 7–15 digits. */
-const PHONE = /^(?=(?:\D*\d){7,15}\D*$)[+\d][\d\s\-()]*$/;
 const PHONE_MSG = { message: '$property must be a phone number (7–15 digits)' };
 
 export class EmergencyContactDto {

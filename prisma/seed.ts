@@ -297,6 +297,45 @@ async function seedProfile(employeeId: string, code: string, name: string) {
   }
 }
 
+/** One hand-started onboarding draft in Dubai (fictional joiner, no secrets), so the list and the wizard have
+    something to open. Created once: re-seeding leaves it, and whatever was done to it, alone. An accepted offer to
+    start from is made through the API (Bruno `hiring/` then `onboarding/Start onboarding`), never seeded around
+    Hiring's rules. */
+async function seedOnboardingDraft(
+  hrId: string,
+  companyId: string,
+  designationIds: Map<string, { departmentId: string; designationId: string }>,
+) {
+  const name = 'Leena Farouk';
+  if (await prisma.onboarding.findFirst({ where: { name, offerId: null } })) return;
+  const place = designationIds.get('GSIT/Network Engineering/Network Engineer')!;
+  const hr = await prisma.employee.findUniqueOrThrow({ where: { id: hrId }, select: { fullName: true } });
+  await prisma.onboarding.create({
+    data: {
+      name,
+      locationId: 'Dubai',
+      step: 2,
+      createdById: hrId,
+      draft: {
+        personal: {
+          fullName: name,
+          personalMobile: '502223344',
+          personalEmail: 'leena.farouk@example.com',
+          nationality: 'Jordan',
+          gender: 'Female',
+        },
+        employment: {
+          companyId,
+          departmentId: place.departmentId,
+          designationId: place.designationId,
+          employmentType: 'Permanent',
+        },
+      },
+      events: { create: { actorId: hrId, actorLabel: hr.fullName, action: 'started', note: 'By hand' } },
+    },
+  });
+}
+
 async function main() {
   const roleIds = new Map<string, string>();
   for (const r of ROLES) {
@@ -358,8 +397,10 @@ async function main() {
     await seedProfile(e.id, p.code, p.name);
   }
 
+  await seedOnboardingDraft(employeeIds.get('GS-119')!, companyIds.get('GSIT')!, designationIds);
+
   console.log(
-    `Seeded ${ROLES.length} roles, ${LOCATIONS.length} locations, ${COMPANIES.length} companies, ${PEOPLE.length} personas.`,
+    `Seeded ${ROLES.length} roles, ${LOCATIONS.length} locations, ${COMPANIES.length} companies, ${PEOPLE.length} personas, 1 onboarding draft.`,
   );
 }
 

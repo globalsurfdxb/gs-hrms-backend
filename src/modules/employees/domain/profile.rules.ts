@@ -7,6 +7,8 @@ export const GENDERS = ['Male', 'Female', 'Other'] as const;
 export const MARITAL_STATUSES = ['Single', 'Married', 'Divorced', 'Widowed'] as const;
 export const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as const;
 export const WORK_MODES = ['Onsite', 'Remote', 'Hybrid'] as const;
+/** Same rule as the frontend `phoneOk`: digits, spaces, dashes and brackets, optional leading +, 7–15 digits. */
+export const PHONE = /^(?=(?:\D*\d){7,15}\D*$)[+\d][\d\s\-()]*$/;
 
 /** BR-EMP-010: emergency contact groups follow the work location's template (frontend lib/profiles.ts). */
 export const EMERGENCY_GROUPS: Record<LocationTemplate, readonly string[]> = {
