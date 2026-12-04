@@ -1,0 +1,74 @@
+import { wallClockIn } from '../../../shared/time/wall-clock.js';
+import type { MailValues } from './mail-templates.js';
+
+/* The values a candidate email is filled with (BR-HIR-039, frontend lib/hiringMail.ts mergeValues). Pure: the caller
+   loads the application and passes what it found. Differences from the frontend, fixed 2026-12-04:
+   - `{{recruiter.name}}` is the job's recruiter, not whoever pressed the button (J);
+   - links are built by the server from APP_ORIGIN, never from the browser;
+   - private links (offer, documents, joining form) are only filled when the event that issued them passes them in. */
+
+export interface MailContextData {
+  candidate: { name: string };
+  job: {
+    title: string;
+    department: string;
+    city: string;
+    country: string;
+    company: string;
+    recruiter: string | null;
+  };
+  /** The interview the email is about, or the application's next scheduled one. */
+  interview: { round: string; startsAt: Date; timezone: string; mode: string; link: string } | null;
+  /** The application's offer, unless withdrawn. */
+  offer: { joiningDate: Date; expiryDate: Date; company: string } | null;
+  /** Private links issued by the event (offer link when an offer is sent, …). */
+  links?: { offer?: string; docs?: string; onboarding?: string };
+}
+
+const ROUND: Record<string, string> = {
+  SCREENING_CALL: 'Screening call',
+  TECHNICAL: 'Technical interview',
+  HR: 'HR interview',
+  FINAL: 'Final round',
+};
+const MODE: Record<string, string> = { IN_PERSON: 'In person', TEAMS: 'Microsoft Teams', PHONE: 'Phone' };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-10-14" → "14 Oct 2026" (the frontend's en-GB short date). */
+export function mailDate(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return `${d} ${MONTHS[(m ?? 1) - 1]} ${y}`;
+}
+
+const dayOfDate = (d: Date) => d.toISOString().slice(0, 10);
+
+export function mailValues(c: MailContextData): MailValues {
+  const first = c.candidate.name.trim().split(/\s+/)[0] ?? '';
+  const v: MailValues = {
+    'candidate.firstName': first,
+    'candidate.fullName': c.candidate.name.trim(),
+    'job.title': c.job.title,
+    'job.department': c.job.department,
+    'job.location': `${c.job.city}, ${c.job.country}`,
+    'company.name': c.offer?.company ?? c.job.company,
+    'recruiter.name': c.job.recruiter ?? undefined,
+  };
+  if (c.interview) {
+    const at = wallClockIn(c.interview.startsAt, c.interview.timezone);
+    v['interview.round'] = ROUND[c.interview.round] ?? c.interview.round;
+    v['interview.date'] = mailDate(at.day);
+    v['interview.time'] = at.time;
+    v['interview.mode'] = MODE[c.interview.mode] ?? c.interview.mode;
+    v['interview.link'] =
+      c.interview.link.trim() ||
+      (c.interview.mode === 'IN_PERSON' ? 'Our office (we will share the directions)' : undefined);
+  }
+  if (c.offer) {
+    v['offer.joiningDate'] = mailDate(dayOfDate(c.offer.joiningDate));
+    v['offer.expiryDate'] = mailDate(dayOfDate(c.offer.expiryDate));
+  }
+  if (c.links?.offer) v['offer.link'] = c.links.offer;
+  if (c.links?.docs) v['docs.link'] = c.links.docs;
+  if (c.links?.onboarding) v['onboarding.link'] = c.links.onboarding;
+  return v;
+}

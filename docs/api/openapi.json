@@ -10205,6 +10205,1419 @@
           "Hiring · Letter templates"
         ]
       }
+    },
+    "/api/hiring/mail/templates": {
+      "get": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Every template — the 15 built-ins (editable, resettable, never deleted) and your own — with the stage emails that send each. Also the merge fields (private links show as markers such as [offer link] in the log), the categories and the attachment labels.",
+        "operationId": "MailSettingsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTemplateListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Email templates",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      },
+      "post": {
+        "description": "Needs Offers → Add and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Plain text with {{fields}} (BR-HIR-036): a field the system cannot fill is a 400 mail_template.unknown_fields (listed in details.fields); the subject is one line; the name is unique ignoring case (409 mail_template.name_taken).",
+        "operationId": "MailSettingsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMailTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Add an email template",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      }
+    },
+    "/api/hiring/mail/templates/{id}": {
+      "get": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required.",
+        "operationId": "MailSettingsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "tpl-offer",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTemplateResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "One email template",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      },
+      "put": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Same checks as adding. A built-in stays a built-in (Reset brings back its default). Emails already made keep their text. Send the updatedAt you read — a concurrent change is a 409.",
+        "operationId": "MailSettingsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "tpl-offer",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMailTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Change an email template",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      },
+      "delete": {
+        "description": "Needs Offers → Delete and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. (the Talent Acquisition Manager has no delete). Built-ins cannot be deleted (409 mail_template.built_in); nor a template a stage email sends (409 mail_template.in_use, details.rules). Stage emails that are off lose it; emails already sent keep its name.",
+        "operationId": "MailSettingsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "tpl-0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Delete an email template",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      }
+    },
+    "/api/hiring/mail/templates/{id}/reset": {
+      "post": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Back to the default text, which it follows again. 409 mail_template.not_built_in for your own templates, mail_template.not_edited when it already has the default.",
+        "operationId": "MailSettingsController_reset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "tpl-offer",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTemplateResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Reset a built-in template",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      }
+    },
+    "/api/hiring/mail/templates/preview": {
+      "post": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. A saved template (templateId) or unsaved text (subject + body), filled with sample values and the signature: the plain text and the HTML that would be sent. Nothing is saved or sent.",
+        "operationId": "MailSettingsController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMailTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Preview an email template",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      }
+    },
+    "/api/hiring/mail/rules": {
+      "get": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The 10 events that can email the candidate, each with its template and mode: ASK (a draft waits in the outbox for HR to send, edit or skip), AUTO (sent at once; a draft if a field is missing) or OFF. Warnings when a template needs values the event does not have.",
+        "operationId": "MailSettingsController_rules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MailRuleResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Stage emails",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      }
+    },
+    "/api/hiring/mail/rules/{key}": {
+      "put": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Choose the template and mode (BR-HIR-038). ASK or AUTO needs a template (400 mail_rule.template_required). A mismatch between template and event is only a warning.",
+        "operationId": "MailSettingsController_setRule",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "APPLIED",
+                "SCREENING",
+                "TECHNICAL_INTERVIEW",
+                "HR_INTERVIEW",
+                "OFFER",
+                "OFFER_SENT",
+                "HIRED",
+                "REJECTED",
+                "INTERVIEW_SCHEDULED",
+                "INTERVIEW_RESCHEDULED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMailRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailRuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Change a stage email",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      }
+    },
+    "/api/hiring/mail/settings": {
+      "get": {
+        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The name and address emails come from, the signature under templated emails, and `sending`: whether a mail account is configured on the server (M4 — Outlook is server configuration, not a screen). Never saved = the defaults.",
+        "operationId": "MailSettingsController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Sender, signature and whether sending is set up",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      },
+      "put": {
+        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The address must be one the mail account may send from. Emails already made keep their sender. Send the updatedAt you read — a concurrent change is 409 mail_settings.changed.",
+        "operationId": "MailSettingsController_saveSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMailSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Save the sender and signature",
+        "tags": [
+          "Hiring · Email templates and settings"
+        ]
+      }
+    },
+    "/api/hiring/mail/messages": {
+      "get": {
+        "description": "Needs Candidates → View and full hiring access (403 hiring.full_access_required otherwise, M2). Every email to candidates, newest first: drafts, queued, sent, failed and skipped. Private links show as markers such as [offer link]. Kept 24 months (M3).",
+        "operationId": "MailController_list",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Subject, recipient or template name",
+            "schema": {
+              "example": "offer",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "QUEUED",
+                "SENT",
+                "FAILED",
+                "SKIPPED"
+              ]
+            }
+          },
+          {
+            "name": "trigger",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APPLIED",
+                "SCREENING",
+                "TECHNICAL_INTERVIEW",
+                "HR_INTERVIEW",
+                "OFFER",
+                "OFFER_SENT",
+                "HIRED",
+                "REJECTED",
+                "INTERVIEW_SCHEDULED",
+                "INTERVIEW_RESCHEDULED",
+                "MANUAL"
+              ]
+            }
+          },
+          {
+            "name": "candidateId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 200,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "The mail log",
+        "tags": [
+          "Hiring · Candidate emails"
+        ]
+      }
+    },
+    "/api/hiring/mail/outbox": {
+      "get": {
+        "description": "Needs Candidates → View. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. Drafts made by stage emails in ASK mode (or AUTO with a field missing) and emails that failed, oldest first (M1): send, edit and send, or skip each.",
+        "operationId": "MailController_waiting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessagesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Emails waiting to send",
+        "tags": [
+          "Hiring · Candidate emails"
+        ]
+      }
+    },
+    "/api/hiring/mail/messages/{id}": {
+      "get": {
+        "description": "Needs Candidates → View. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails.",
+        "operationId": "MailController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "One email",
+        "tags": [
+          "Hiring · Candidate emails"
+        ]
+      }
+    },
+    "/api/hiring/mail/messages/{id}/send": {
+      "post": {
+        "description": "Needs Candidates → Edit. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. Sends a DRAFT — as made, or with your subject / body / CC / BCC (at most 5 each) — or a FAILED email again. Text still holding {{…}} is a 400 mail.missing_fields. Keep markers such as [offer link] where the link should go. 409 mail.not_waiting / mail.changed.",
+        "operationId": "MailController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendDraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Send a waiting email",
+        "tags": [
+          "Hiring · Candidate emails"
+        ]
+      }
+    },
+    "/api/hiring/mail/messages/{id}/skip": {
+      "post": {
+        "description": "Needs Candidates → Edit. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. Nothing is sent; the draft stays in the log as SKIPPED.",
+        "operationId": "MailController_skip",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkipDraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Skip a draft",
+        "tags": [
+          "Hiring · Candidate emails"
+        ]
+      }
+    },
+    "/api/hiring/candidates/{id}/emails": {
+      "get": {
+        "description": "Needs Candidates → View. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. The profile’s Emails card, newest first (at most 100).",
+        "operationId": "MailController_forCandidate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessagesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "A candidate’s emails",
+        "tags": [
+          "Hiring · Candidate emails"
+        ]
+      },
+      "post": {
+        "description": "Needs Candidates → Edit. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. To the candidate’s address; CC / BCC at most 5 each. The {{fields}} in your subject and body are filled by the server from the application (applicationId — needed when you can see more than one); one it cannot fill is a 400 mail.missing_fields. Queued at once, from the sender in the email settings (the signature is not added: write it in the body, as the frontend prefills it).",
+        "operationId": "MailController_compose",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComposeMailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Email a candidate",
+        "tags": [
+          "Hiring · Candidate emails"
+        ]
+      }
     }
   },
   "info": {
@@ -17687,6 +19100,864 @@
           "signatoryTitle",
           "legalEntity",
           "footer"
+        ]
+      },
+      "MailTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "tpl-offer"
+          },
+          "builtIn": {
+            "type": "boolean",
+            "description": "Built in: can be edited and reset, never deleted"
+          },
+          "edited": {
+            "type": "boolean",
+            "description": "A built-in someone changed (Reset brings back the default text)"
+          },
+          "name": {
+            "type": "string",
+            "example": "Offer letter"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "APPLICATION",
+              "SCREENING",
+              "INTERVIEW",
+              "REJECTION",
+              "OFFER",
+              "DOCUMENTS",
+              "ONBOARDING",
+              "OTHER"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "example": "Your offer: {{job.title}} at {{company.name}}"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain text with {{fields}}"
+          },
+          "location": {
+            "nullable": true,
+            "description": "null = every location",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CV",
+                "Job description",
+                "Offer letter (PDF)",
+                "Company profile",
+                "Pre-joining documents checklist"
+              ]
+            }
+          },
+          "usedBy": {
+            "type": "array",
+            "description": "Stage emails that send it (not off)",
+            "items": {
+              "type": "string",
+              "enum": [
+                "APPLIED",
+                "SCREENING",
+                "TECHNICAL_INTERVIEW",
+                "HR_INTERVIEW",
+                "OFFER",
+                "OFFER_SENT",
+                "HIRED",
+                "REJECTED",
+                "INTERVIEW_SCHEDULED",
+                "INTERVIEW_RESCHEDULED"
+              ]
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "builtIn",
+          "edited",
+          "name",
+          "category",
+          "subject",
+          "body",
+          "location",
+          "attachments",
+          "usedBy",
+          "updatedAt",
+          "updatedBy"
+        ]
+      },
+      "MailFieldResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "candidate.firstName"
+          },
+          "label": {
+            "type": "string",
+            "example": "Candidate first name"
+          },
+          "sample": {
+            "type": "string",
+            "example": "Hamza",
+            "description": "What a preview shows"
+          },
+          "marker": {
+            "type": "string",
+            "nullable": true,
+            "example": "[offer link]",
+            "description": "A private link: shown as this marker in the log, the real address only in the email"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "sample",
+          "marker"
+        ]
+      },
+      "MailTemplateListResponse": {
+        "type": "object",
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailTemplateResponse"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailFieldResponse"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "APPLICATION",
+                "SCREENING",
+                "INTERVIEW",
+                "REJECTION",
+                "OFFER",
+                "DOCUMENTS",
+                "ONBOARDING",
+                "OTHER"
+              ]
+            }
+          },
+          "attachmentOptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CV",
+                "Job description",
+                "Offer letter (PDF)",
+                "Company profile",
+                "Pre-joining documents checklist"
+              ]
+            }
+          }
+        },
+        "required": [
+          "templates",
+          "fields",
+          "categories",
+          "attachmentOptions"
+        ]
+      },
+      "SaveMailTemplateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Second interview invitation",
+            "maxLength": 80
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "APPLICATION",
+              "SCREENING",
+              "INTERVIEW",
+              "REJECTION",
+              "OFFER",
+              "DOCUMENTS",
+              "ONBOARDING",
+              "OTHER"
+            ],
+            "example": "INTERVIEW"
+          },
+          "subject": {
+            "type": "string",
+            "example": "Second interview: {{job.title}}",
+            "maxLength": 200,
+            "description": "One line; {{fields}}"
+          },
+          "body": {
+            "type": "string",
+            "example": "Hi {{candidate.firstName}},\n\nWe would like to meet you again on {{interview.date}}.",
+            "maxLength": 10000,
+            "description": "Plain text with {{fields}}; blank lines make paragraphs"
+          },
+          "locationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "Dubai",
+            "description": "Only for candidates of this location; null or left out = every location"
+          },
+          "attachments": {
+            "type": "array",
+            "description": "Labels only — nothing is attached yet",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CV",
+                "Job description",
+                "Offer letter (PDF)",
+                "Company profile",
+                "Pre-joining documents checklist"
+              ]
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "On a change: the template’s updatedAt as read — a concurrent change is a 409"
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "subject",
+          "body"
+        ]
+      },
+      "PreviewMailTemplateDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "example": "tpl-offer",
+            "description": "A saved template; or send subject and body instead"
+          },
+          "subject": {
+            "type": "string",
+            "example": "Your offer: {{job.title}}",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "example": "Hi {{candidate.firstName}},\n\n{{offer.link}}",
+            "maxLength": 10000
+          }
+        }
+      },
+      "MailPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "example": "Your offer: Network Engineer at Global Surf IT"
+          },
+          "text": {
+            "type": "string",
+            "description": "The plain-text email, filled with sample values and the signature"
+          },
+          "html": {
+            "type": "string",
+            "description": "The email’s HTML as it would be sent"
+          },
+          "unknownFields": {
+            "description": "Fields the system cannot fill — saving is refused",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "subject",
+          "text",
+          "html",
+          "unknownFields"
+        ]
+      },
+      "MailRuleResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "SCREENING",
+              "TECHNICAL_INTERVIEW",
+              "HR_INTERVIEW",
+              "OFFER",
+              "OFFER_SENT",
+              "HIRED",
+              "REJECTED",
+              "INTERVIEW_SCHEDULED",
+              "INTERVIEW_RESCHEDULED"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "example": "Offer sent"
+          },
+          "when": {
+            "type": "string",
+            "example": "When an offer is marked as sent"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ASK",
+              "AUTO",
+              "OFF"
+            ]
+          },
+          "template": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "warnings": {
+            "description": "The template needs values this event does not have",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "when",
+          "mode",
+          "template",
+          "warnings",
+          "updatedAt",
+          "updatedBy"
+        ]
+      },
+      "SetMailRuleDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "nullable": true,
+            "example": "tpl-shortlisted",
+            "description": "null = no template"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ASK",
+              "AUTO",
+              "OFF"
+            ],
+            "example": "ASK",
+            "description": "ASK = a draft waits for HR; AUTO = sent at once"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "The rule’s updatedAt as read (null if never changed)"
+          }
+        },
+        "required": [
+          "templateId",
+          "mode"
+        ]
+      },
+      "MailSendingResponse": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "A mail account is set up on the server; false = emails wait and then fail"
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "SMTP",
+              "NONE"
+            ],
+            "description": "Microsoft Graph (Outlook) comes later"
+          },
+          "teamsLinks": {
+            "type": "boolean",
+            "description": "Teams meeting links are created (not yet: needs Microsoft Graph)"
+          }
+        },
+        "required": [
+          "configured",
+          "transport",
+          "teamsLinks"
+        ]
+      },
+      "MailSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "fromName": {
+            "type": "string",
+            "example": "Global Surf IT Careers"
+          },
+          "fromAddress": {
+            "type": "string",
+            "example": "careers@globalsurf.ae"
+          },
+          "signature": {
+            "type": "string",
+            "example": ""
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "False = never saved; these are the defaults"
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
+          "sending": {
+            "$ref": "#/components/schemas/MailSendingResponse"
+          }
+        },
+        "required": [
+          "fromName",
+          "fromAddress",
+          "signature",
+          "saved",
+          "updatedAt",
+          "updatedBy",
+          "sending"
+        ]
+      },
+      "SaveMailSettingsDto": {
+        "type": "object",
+        "properties": {
+          "fromName": {
+            "type": "string",
+            "example": "Global Surf IT Careers",
+            "maxLength": 100
+          },
+          "fromAddress": {
+            "type": "string",
+            "example": "careers@globalsurf.ae",
+            "description": "Must be an address the mail account may send from"
+          },
+          "signature": {
+            "type": "string",
+            "example": "Global Surf IT · Talent Acquisition",
+            "maxLength": 1000,
+            "description": "Plain text"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "The settings’ updatedAt as read — a concurrent change is a 409"
+          }
+        },
+        "required": [
+          "fromName",
+          "fromAddress",
+          "signature"
+        ]
+      },
+      "MailApplicationRefResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "jobCode": {
+            "type": "string",
+            "example": "JOB-0012"
+          },
+          "jobTitle": {
+            "type": "string",
+            "example": "Network Engineer"
+          }
+        },
+        "required": [
+          "id",
+          "jobCode",
+          "jobTitle"
+        ]
+      },
+      "MailAddressResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Priya Nair"
+          },
+          "address": {
+            "type": "string",
+            "example": "priya.nair@example.com"
+          }
+        },
+        "required": [
+          "name",
+          "address"
+        ]
+      },
+      "MailActorResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true,
+            "description": "null = the system"
+          },
+          "name": {
+            "type": "string",
+            "example": "Aslima"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "MailMessageResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/RefResponse"
+          },
+          "application": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MailApplicationRefResponse"
+              }
+            ]
+          },
+          "template": {
+            "nullable": true,
+            "description": "null = written by hand",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "SCREENING",
+              "TECHNICAL_INTERVIEW",
+              "HR_INTERVIEW",
+              "OFFER",
+              "OFFER_SENT",
+              "HIRED",
+              "REJECTED",
+              "INTERVIEW_SCHEDULED",
+              "INTERVIEW_RESCHEDULED",
+              "MANUAL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "QUEUED",
+              "SENT",
+              "FAILED",
+              "SKIPPED"
+            ],
+            "description": "DRAFT waits for HR (send / edit / skip); QUEUED is being sent; FAILED can be sent again"
+          },
+          "from": {
+            "$ref": "#/components/schemas/MailAddressResponse"
+          },
+          "to": {
+            "$ref": "#/components/schemas/MailAddressResponse"
+          },
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bcc": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "Plain text; private links show as markers such as [offer link]"
+          },
+          "missing": {
+            "description": "Fields the template could not fill (a draft with any cannot be sent)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attempts": {
+            "type": "number",
+            "example": 0
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "mail.send_failed"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/MailActorResponse"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "decidedBy": {
+            "nullable": true,
+            "description": "Who sent or skipped the draft",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "candidate",
+          "application",
+          "template",
+          "trigger",
+          "status",
+          "from",
+          "to",
+          "cc",
+          "bcc",
+          "subject",
+          "body",
+          "missing",
+          "attempts",
+          "errorCode",
+          "createdBy",
+          "createdAt",
+          "decidedBy",
+          "sentAt",
+          "updatedAt"
+        ]
+      },
+      "MailMessageListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailMessageResponse"
+            }
+          },
+          "total": {
+            "type": "number",
+            "example": 120
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 50
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "MailMessagesResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailMessageResponse"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "SendDraftDto": {
+        "type": "object",
+        "properties": {
+          "cc": {
+            "example": [
+              "hiring.manager@example.com"
+            ],
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bcc": {
+            "example": [],
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string",
+            "example": "Your offer: Network Engineer",
+            "maxLength": 300,
+            "description": "Edited subject"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Edited body (plain text). Keep markers such as [offer link] where the link should go."
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "The email’s updatedAt as read — a concurrent change is a 409"
+          }
+        },
+        "required": [
+          "updatedAt"
+        ]
+      },
+      "SkipDraftDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "description": "The email’s updatedAt as read — a concurrent change is a 409"
+          }
+        },
+        "required": [
+          "updatedAt"
+        ]
+      },
+      "ComposeMailDto": {
+        "type": "object",
+        "properties": {
+          "cc": {
+            "example": [
+              "hiring.manager@example.com"
+            ],
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bcc": {
+            "example": [],
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Which application it is about; needed when the candidate has more than one you can see"
+          },
+          "templateId": {
+            "type": "string",
+            "example": "tpl-shortlisted",
+            "description": "The template it started from, if any (log only)"
+          },
+          "subject": {
+            "type": "string",
+            "example": "Next steps for {{job.title}}",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "example": "Hi {{candidate.firstName}},\n\nThank you for your time today.\n\nKind regards,\n{{recruiter.name}}",
+            "maxLength": 10000,
+            "description": "Plain text; {{fields}} are filled by the server — any it cannot fill is a 400"
+          }
+        },
+        "required": [
+          "subject",
+          "body"
         ]
       }
     }

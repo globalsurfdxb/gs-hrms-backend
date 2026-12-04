@@ -85,7 +85,15 @@ flowchart TD
       and panel. The system warns when a panel member already has an interview at that time. Scheduling moves the
       candidate forward to that stage. Interviews can be rescheduled, completed or cancelled.</li>
     <li><b>Emails</b> per stage are either sent automatically, offered to HR ("ask"), or off. Template fields such as
-      candidate name, job title and interview time are filled in automatically.</li>
+      candidate name, job title and interview time are filled in by the system; the recruiter's name is the job's
+      recruiter. An email offered to HR waits in a <b>"waiting to send"</b> list until HR sends it (as it is, or edited)
+      or skips it — so nothing is lost when the page is closed. An automatic email with a field the system cannot fill
+      waits there too instead of going out half-filled. HR can also write to a candidate from the profile.
+      Built 4 Dec 2026; stage moves, interviews and offers start making these emails in the next step (8c).</li>
+    <li><b>Email log:</b> every email is kept for 24 months with its text, but private links (the offer link) show as
+      "[offer link]" — the real link is only in the email itself. HR and the Talent Acquisition team see the whole log; a
+      recruiter or hiring manager sees the emails of candidates on their own jobs. Emails go out in the background and
+      are retried for a few minutes if the mail server does not answer; one that still fails can be sent again.</li>
     <li><b>Job status:</b> Draft → Open ⇄ On hold → Closed; a closed job can be reopened while positions are left to
       fill. <b>Filled</b> is set automatically when the last position is filled. Every change, and every recruiter
       change, is kept in the job's History tab. A job cannot be edited after it is created (frontend).</li>
@@ -168,7 +176,7 @@ flowchart TD
     <li><b>Built so far</b> (3 Dec 2026): create, letter from the template, send / send again / withdraw, the
       candidate's link (read, download, sign and accept, or decline — until the expiry date), HR records the answer,
       withdraw acceptance, letter PDF. The signed copy can be downloaded from the link until the joining date; HR can
-      always download it. Until emails are sent by the system, HR copies the link into their email (it is shown once).</li>
+      always download it. Until offer sending makes the email (next step, 8c), HR copies the link into their email (it is shown once).</li>
     <li><b>Offer letters:</b> each location has one letter template; a location can be set to keep one per company
       (Dubai: GS IT, GS Digital, GS AV, GS Security). Without one, the built-in UAE or India letter is used. Each location
       also sets who signs, the parent company's legal name and the footer lines; every letter carries the GS logo. The
@@ -182,9 +190,9 @@ flowchart TD
   <h2>Who can do what</h2>
   <table>
     <tr><th>Who</th><th>Can</th></tr>
-    <tr><td>HR, Super Admin</td><td>Everything: requisitions, jobs, all candidates, documents, offers, email templates, offer-letter templates, reports</td></tr>
-    <tr><td>Talent Acquisition Manager</td><td>All of hiring (no delete), including offer-letter templates; chooses the recruiter of every new job</td></tr>
-    <tr><td>Recruiter</td><td>Jobs they run: pipeline, candidates, interviews, documents, offers, and salary on those jobs</td></tr>
+    <tr><td>HR, Super Admin</td><td>Everything: requisitions, jobs, all candidates, documents, offers, email templates, stage emails, email settings and the email log, offer-letter templates, reports</td></tr>
+    <tr><td>Talent Acquisition Manager</td><td>All of hiring (no delete), including offer-letter and email templates; chooses the recruiter of every new job</td></tr>
+    <tr><td>Recruiter</td><td>Jobs they run: pipeline, candidates, interviews, documents, offers, salary and the candidates' emails on those jobs</td></tr>
     <tr><td>Team Lead, Office Admin</td><td>Raise a requisition (only for their own department or one they head, as hiring manager — Office Admin too, since it has no Jobs access) and follow it; a Team Lead approves the Hiring Manager step of requisitions they manage and sees salary on their jobs</td></tr>
     <tr><td>Any employee</td><td>Interviews they are on (<code>/my/interviews</code>); referral links for referral-eligible jobs and their referrals' progress</td></tr>
     <tr><td>Candidate</td><td>Their own documents link and offer link only — no account</td></tr>
@@ -202,7 +210,7 @@ flowchart TD
       <li>No <b>interview feedback or scorecards</b> — only free notes.</li>
       <li>No <b>offer approval</b> (even over budget) and offers never expire automatically — kept that way for now
         (decided 3 Dec 2026).</li>
-      <li>CVs are not stored (only the file name); emails are never really sent; Outlook/Teams are switches only.</li>
+      <li>CVs are not stored (only the file name); in the prototype emails are never really sent and Outlook/Teams are switches only — the backend sends real email (decided 4 Dec 2026: the mail account is set up on the server, not on a screen; Teams meeting links come later).</li>
       <li>Offer PDF is built in the browser as an image — the backend now produces the official PDF with real text.</li>
       <li>Access follows the Roles &amp; Permissions matrix (decided 22 Oct 2026). The prototype's hiring screens still
         give Office Admin full access and Team Leads their jobs' pipeline — the frontend must be aligned.</li>

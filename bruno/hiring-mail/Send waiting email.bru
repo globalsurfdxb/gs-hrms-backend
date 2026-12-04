@@ -1,0 +1,33 @@
+meta {
+  name: Send waiting email
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/hiring/mail/messages/{{mailId}}/send
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "2026-12-04T09:00:00.000Z"
+  }
+}
+
+docs {
+  Needs Candidates → Edit (scoped). Sends a DRAFT as made — or add "subject", "body", "cc", "bcc" to edit it — or a
+  FAILED email again. Text still holding {{…}} is a 400 mail.missing_fields; keep markers such as [offer link] where
+  the link should go. Paste the email's updatedAt (from "Get email"); a different one is 409 mail.changed.
+}
+
+tests {
+  test("sent (200) — 409 when not waiting or changed", function () {
+    expect([200, 400, 403, 404, 409]).to.include(res.status);
+  });
+}

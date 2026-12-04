@@ -77,6 +77,15 @@ Before each step, check the frontend for changes since the commit noted in the s
   stored; letters themselves are rendered by the server and kept as a snapshot with version and signatory. Templates
   and settings need Offers + full hiring access until the frontend adds `hiring:operations:settings` (Q3, P1). PDFs
   come from `core/pdf` (Gotenberg, JS off, no network), on demand, salary access, audited — never log their content.
+- Candidate email (step 8b, BR-HIR-035…042, `domain/mail-templates.ts`, `application/mail-*.service.ts`): bodies are
+  **plain text**; the server fills the fields (`renderMail`, one pass) and makes the HTML with everything escaped
+  (`mailHtml`) — never accept HTML or browser-filled text for an email. Built-ins (`tpl-*`, frontend ids) keep their
+  text in code until edited. `{{recruiter.name}}` is the job's recruiter. Private links are masked (`[offer link]`) in
+  stored bodies and kept encrypted in `linksCipher` until sent. An event asks for its email with
+  `MailOutboxService.fromRule` **after** its transaction commits (ASK → DRAFT in the outbox, AUTO → queued, a missing
+  field → DRAFT); delivery is the `hiring.mail.send` job (idempotent, keyed by message id). Templates, stage emails and
+  settings: Offers + full access (Q3 interim); the log: full access; a candidate's emails, outbox, compose, send,
+  skip: candidates permission, scoped through the application. Never log or audit a body.
 - Audit module name: `Hiring`. Business rules BR-HIR-001… with unit tests named after the id.
 
 ## Do not

@@ -1,0 +1,34 @@
+meta {
+  name: Preview email template
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/hiring/mail/templates/preview
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "templateId": "tpl-offer"
+  }
+}
+
+docs {
+  Needs Offers → View and full hiring access. A saved template (templateId) — or unsaved text (send "subject" and
+  "body" instead) — filled with sample values and the signature: the plain text and the HTML that would be sent
+  (everything escaped). Nothing is saved or sent.
+}
+
+tests {
+  test("preview (200)", function () {
+    expect([200, 400, 403, 404]).to.include(res.status);
+    if (res.status === 200) expect(res.body.html).to.contain("<a href=");
+  });
+}

@@ -1,0 +1,44 @@
+meta {
+  name: Email a candidate
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/hiring/candidates/{{candidateId}}/emails
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "applicationId": "{{applicationId}}",
+    "templateId": "tpl-discuss",
+    "subject": "Next steps for the {{job.title}} role",
+    "body": "Hi {{candidate.firstName}},\n\nWe enjoyed meeting you and would like to move to the offer stage for the {{job.title}} role.\n\nKind regards,\n{{recruiter.name}}",
+    "cc": []
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setEnvVar("mailId", res.body.id);
+}
+
+docs {
+  Needs Candidates → Edit; full hiring access, or the recruiter / hiring manager of the application's job (another is
+  a 404). The server fills the {{fields}} from the application — one it cannot fill (e.g. {{interview.date}} with no
+  interview) is a 400 mail.missing_fields. CC / BCC at most 5 each. Sent by the background job: the response shows
+  SENT (see Mailpit at http://localhost:8025) or FAILED with mail.not_configured when SMTP_URL is not set.
+  Bruno leaves {{job.title}} and the other field names alone as long as no variable has that name.
+}
+
+tests {
+  test("emailed (201)", function () {
+    expect([201, 400, 403, 404]).to.include(res.status);
+    if (res.status === 201) expect(res.body.trigger).to.equal("MANUAL");
+  });
+}

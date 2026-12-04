@@ -1,0 +1,25 @@
+meta {
+  name: List email templates
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/hiring/mail/templates
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View and full hiring access (Super Admin GS-120, HR GS-119, TA Manager GS-155). A Recruiter gets
+  403 hiring.full_access_required; Team Lead, Office Admin and Employee 403.
+  The 15 built-in templates and your own, with the stage emails that send each (usedBy), the 23 merge fields (private
+  links have a marker such as [offer link]), the categories and the attachment labels.
+}
+
+tests {
+  test("templates (200) — or 403", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.templates.filter((t) => t.builtIn).length).to.equal(15);
+  });
+}

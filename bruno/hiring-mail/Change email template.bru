@@ -1,0 +1,36 @@
+meta {
+  name: Change email template
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/hiring/mail/templates/{{mailTemplateId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "name": "Second interview invitation",
+    "category": "INTERVIEW",
+    "subject": "Second interview for {{job.title}}",
+    "body": "Hi {{candidate.firstName}},\n\nWe would like to meet you again on {{interview.date}} at {{interview.time}} ({{interview.mode}}).\n\nKind regards,\n{{recruiter.name}}",
+    "attachments": []
+  }
+}
+
+docs {
+  Needs Offers → Edit and full hiring access. Same checks as adding. Works on a built-in too (it stays built-in; "Reset
+  built-in template" brings the default back). Add "updatedAt" as read to be protected from a concurrent change (409).
+}
+
+tests {
+  test("changed (200)", function () {
+    expect([200, 400, 403, 404, 409]).to.include(res.status);
+  });
+}

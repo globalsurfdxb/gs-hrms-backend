@@ -94,6 +94,11 @@ model Employee {
   offerEvents             OfferEvent[]           @relation("OfferEventActor")
   letterTemplatesCreated  LetterTemplate[]       @relation("LetterTemplateCreatedBy")
   letterSettingsUpdated   LetterSettings[]       @relation("LetterSettingsUpdatedBy")
+  mailTemplatesUpdated    MailTemplate[]         @relation("MailTemplateUpdatedBy")
+  mailRulesUpdated        MailStageRule[]        @relation("MailStageRuleUpdatedBy")
+  mailSettingsUpdated     MailSettings[]         @relation("MailSettingsUpdatedBy")
+  mailMessagesCreated     MailMessage[]          @relation("MailMessageCreatedBy")
+  mailMessagesDecided     MailMessage[]          @relation("MailMessageDecidedBy")
 
   @@index([reportingManagerId])
   @@index([locationId])

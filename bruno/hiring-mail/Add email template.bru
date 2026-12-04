@@ -1,0 +1,43 @@
+meta {
+  name: Add email template
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/hiring/mail/templates
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "name": "Second interview invitation",
+    "category": "INTERVIEW",
+    "subject": "Second interview: {{job.title}}",
+    "body": "Hi {{candidate.firstName}},\n\nWe would like to meet you again on {{interview.date}} at {{interview.time}}.\n\nKind regards,\n{{recruiter.name}}",
+    "locationId": null,
+    "attachments": ["Job description"]
+  }
+}
+
+script:post-response {
+  if (res.status === 201) bru.setEnvVar("mailTemplateId", res.body.id);
+}
+
+docs {
+  Needs Offers → Add and full hiring access. Plain text with {{fields}} (BR-HIR-036): a field the system cannot fill is
+  a 400 mail_template.unknown_fields (details.fields); the name is unique ignoring case (409 mail_template.name_taken —
+  run "Delete email template" before adding it again).
+}
+
+tests {
+  test("added (201) — or 409 when the name exists", function () {
+    expect([201, 400, 403, 409]).to.include(res.status);
+    if (res.status === 201) expect(res.body.builtIn).to.equal(false);
+  });
+}

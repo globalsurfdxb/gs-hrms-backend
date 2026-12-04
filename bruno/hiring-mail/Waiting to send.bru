@@ -1,0 +1,22 @@
+meta {
+  name: Waiting to send
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/hiring/mail/outbox
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Candidates → View (scoped as above). Drafts from stage emails in ASK mode — or AUTO with a missing field — and
+  emails that failed, oldest first (M1). Stage moves make drafts from step 8c on.
+}
+
+tests {
+  test("outbox (200)", function () {
+    expect([200, 403]).to.include(res.status);
+  });
+}

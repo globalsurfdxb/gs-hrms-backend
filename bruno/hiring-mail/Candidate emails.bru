@@ -1,0 +1,22 @@
+meta {
+  name: Candidate emails
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidates/{{candidateId}}/emails
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Candidates → View; full hiring access, or the recruiter / hiring manager of the job (only those applications'
+  emails). The profile's Emails card, newest first. Private links show as markers such as [offer link].
+}
+
+tests {
+  test("emails (200)", function () {
+    expect([200, 403, 404]).to.include(res.status);
+  });
+}
