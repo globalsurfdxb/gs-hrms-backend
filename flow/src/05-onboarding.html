@@ -100,7 +100,9 @@ stateDiagram-v2
       step that fixes it. Nothing is created until it is all right.</li>
     <li>On submit, in one go: the employee is created (status <b>Onboarding</b>, role <b>Employee</b>, next
       <b>GS-</b> code), and the accepted offer is linked to them so it cannot be used twice.</li>
-    <li>The person who submitted (or last sent it again) cannot approve or send back their own onboarding.</li>
+    <li>The person who submitted (or last sent it again) cannot approve or send back their own onboarding, and nobody
+      who filled in any of it can approve it (they can still send it back).</li>
+    <li>The new joiner cannot sign in until the onboarding is approved.</li>
     <li>On approval the employee becomes <b>Active</b> with the requested role. The approver must hold every permission
       that role gives; <b>HR</b> or <b>Super Admin</b> as the role needs a Super Admin to approve.</li>
     <li>After approval the onboarding keeps only its settings (reminders, asset choices); the answers live on the

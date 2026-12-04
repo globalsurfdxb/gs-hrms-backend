@@ -51,7 +51,9 @@ import { statutoryPreview } from '../domain/statutory.js';
 import {
   assertDecidable,
   assertMayGrantRole,
+  assertNotEditor,
   assertNotOwnSubmission,
+  editorsOf,
   assertResubmittable,
   assertSubmittable,
   keptAfterApproval,
@@ -352,6 +354,7 @@ export class OnboardingService implements OnModuleInit {
       );
       roleId = role.id;
     }
+    assertNotEditor(editorsOf(before.events), user.employeeId);
     const actor = actorOf(user);
     const saved = await this.cases.decide(
       before,
@@ -516,6 +519,11 @@ export class OnboardingService implements OnModuleInit {
           c.status === 'PENDING_APPROVAL' &&
           may(PERMISSIONS.employee.onboarding, 'edit') &&
           c.submittedById !== user.employeeId,
+        approve:
+          c.status === 'PENDING_APPROVAL' &&
+          may(PERMISSIONS.employee.onboarding, 'edit') &&
+          c.submittedById !== user.employeeId &&
+          !editorsOf(c.events).has(user.employeeId),
       },
       createdAt: c.createdAt.toISOString(),
     };

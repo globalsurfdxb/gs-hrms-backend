@@ -23017,7 +23017,11 @@
           },
           "decide": {
             "type": "boolean",
-            "description": "May approve or send back (PENDING_APPROVAL; Onboarding → Edit; not the person who submitted it)"
+            "description": "May send back (PENDING_APPROVAL; Onboarding → Edit; not the person who submitted it)"
+          },
+          "approve": {
+            "type": "boolean",
+            "description": "May approve: as decide, and not anyone who saved the case (BR-ONB-014)"
           }
         },
         "required": [
@@ -23027,7 +23031,8 @@
           "discard",
           "submit",
           "resubmit",
-          "decide"
+          "decide",
+          "approve"
         ]
       },
       "OnboardingResponse": {

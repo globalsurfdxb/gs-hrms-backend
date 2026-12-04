@@ -27,7 +27,8 @@ send back, resubmit and the offer link (hiring 9b).
   employee record (secrets revealed only in memory, re-encrypted by the writer).
 - One transaction per submit (D8): `OnboardingRepository.submit` opens it; the employee is created through
   `EmployeesOnboardingWriter.create` and the offer linked through `HiringHandoffService.linkHire`.
-- Decisions: not by the submitter or last resubmitter (BR-ONB-014); the requested role passes BR-IAM-006 and, for
+- Decisions: not by the submitter or last resubmitter, and approval not by anyone who saved the case (BR-ONB-014,
+  `assertNotEditor`); the joiner cannot sign in before approval (`core/auth/sign-in-status.ts`); the requested role passes BR-IAM-006 and, for
   Super Admin or HR, needs a Super Admin approver (BR-ONB-013). Approval activates the employee and reduces the
   draft to its settings (`keptAfterApproval`, D13).
 - The withdraw listener is registered in `OnboardingService.onModuleInit`; it discards the offer's open draft

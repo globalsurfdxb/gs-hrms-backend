@@ -249,6 +249,18 @@ export function assertNotOwnSubmission(submittedById: string | null, deciderId: 
   }
 }
 
+/** The people who typed into the case: everyone with a `saved` event on it. */
+export const editorsOf = (events: readonly { action: string; actorId: string | null }[]): Set<string> =>
+  new Set(events.filter((e) => e.action === 'saved' && e.actorId).map((e) => e.actorId!));
+
+/** BR-ONB-014: nobody approves data they entered themselves — anyone who ever saved the case (security check of
+    O1b, M1). They may still send it back. */
+export function assertNotEditor(editors: ReadonlySet<string>, approverId: string): void {
+  if (editors.has(approverId)) {
+    throw forbidden('onboarding.own_changes', 'Someone who did not fill in this onboarding must approve it');
+  }
+}
+
 /** The system roles that hand out the most access: only a Super Admin approves a joiner for them (D6, BR-ONB-013). */
 export const PRIVILEGED_ROLES = ['Super Admin', 'HR'] as const;
 

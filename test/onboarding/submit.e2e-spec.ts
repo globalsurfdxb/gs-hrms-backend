@@ -1,5 +1,6 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { probationEnd } from '../../src/modules/onboarding/domain/submit.rules.js';
 import { createTestApp, ORIGIN } from '../app.js';
@@ -152,7 +153,15 @@ describe('Onboarding submit and approval API', () => {
         'onboarding.own_submission',
       );
       const seen = (await get('superAdmin', `/${s.id}`).expect(200)).body;
-      expect(seen.viewer.decide).toBe(true);
+      expect(seen.viewer).toMatchObject({ decide: true, approve: true });
+
+      // Security check O1b M2: the joiner cannot sign in until a second person has approved them.
+      const signIn = () =>
+        request(app.getHttpServer())
+          .post('/api/auth/dev/login')
+          .set('Origin', ORIGIN)
+          .send({ employeeCode: s.employee.employeeCode });
+      expect((await signIn().expect(403)).body.code).toBe('auth.no_access');
       const a = (await post('superAdmin', `/${s.id}/approve`, { updatedAt: s.updatedAt, note: 'All good' }).expect(200))
         .body;
       expect(a).toMatchObject({
@@ -166,6 +175,7 @@ describe('Onboarding submit and approval API', () => {
       });
       const row = await w.prisma.onboarding.findUniqueOrThrow({ where: { id: s.id } });
       expect(JSON.stringify(row.draft)).not.toMatch(/v1\.|Zayd/);
+      await signIn().expect(204);
       expect((await post('superAdmin', `/${s.id}/approve`, { updatedAt: a.updatedAt }).expect(409)).body.code).toBe(
         'onboarding.not_pending',
       );
@@ -200,7 +210,12 @@ describe('Onboarding submit and approval API', () => {
       const ib = await w.prisma.employeeIdentityBank.findUniqueOrThrow({ where: { employeeId: s.employee.id } });
       expect(ib.passportNumberEnc).toMatch(/^v1\./);
       await post('officeAdmin', `/${s.id}/approve`, { updatedAt: again.updatedAt }).expect(403);
-      await post('hr', `/${s.id}/approve`, { updatedAt: again.updatedAt }).expect(200);
+      // BR-ONB-014 (security check O1b M1): HR filled the case in, so HR may not approve it — only send it back.
+      expect((await get('hr', `/${s.id}`).expect(200)).body.viewer).toMatchObject({ decide: true, approve: false });
+      expect((await post('hr', `/${s.id}/approve`, { updatedAt: again.updatedAt }).expect(403)).body.code).toBe(
+        'onboarding.own_changes',
+      );
+      await post('superAdmin', `/${s.id}/approve`, { updatedAt: again.updatedAt }).expect(200);
     });
 
     it('the requested role: only someone holding all its permissions; HR or Super Admin only by a Super Admin', async () => {
@@ -220,6 +235,15 @@ describe('Onboarding submit and approval API', () => {
         (await post('hr', `/${hrJoiner.id}/approve`, { updatedAt: hrJoiner.updatedAt }).expect(403)).body.code,
       ).toBe('onboarding.privileged_role');
       await post('superAdmin', `/${hrJoiner.id}/approve`, { updatedAt: hrJoiner.updatedAt }).expect(200);
+    });
+
+    it('an onboarding that does not exist is a 404 on every action', async () => {
+      const id = randomUUID();
+      const updatedAt = new Date().toISOString();
+      for (const action of ['submit', 'approve', 'resubmit']) {
+        await post('superAdmin', `/${id}/${action}`, { updatedAt }).expect(404);
+      }
+      await post('superAdmin', `/${id}/send-back`, { updatedAt, note: 'x' }).expect(404);
     });
 
     it('roles without Onboarding get 403 on every decision', async () => {

@@ -133,9 +133,13 @@ export class OnboardingViewerResponse {
   @ApiProperty({ description: 'May submit (DRAFT; Onboarding → Add)' }) submit: boolean;
   @ApiProperty({ description: 'May resubmit (SENT_BACK; Onboarding → Edit)' }) resubmit: boolean;
   @ApiProperty({
-    description: 'May approve or send back (PENDING_APPROVAL; Onboarding → Edit; not the person who submitted it)',
+    description: 'May send back (PENDING_APPROVAL; Onboarding → Edit; not the person who submitted it)',
   })
   decide: boolean;
+  @ApiProperty({
+    description: 'May approve: as decide, and not anyone who saved the case (BR-ONB-014)',
+  })
+  approve: boolean;
 }
 
 export class OnboardingEmployeeResponse {

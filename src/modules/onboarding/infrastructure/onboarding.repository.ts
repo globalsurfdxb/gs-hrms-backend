@@ -40,7 +40,8 @@ const CASE = {
   requestedRole: { select: { id: true, name: true } },
   events: {
     orderBy: [{ at: 'asc' }, { id: 'asc' }] as Prisma.OnboardingEventOrderByWithRelationInput[],
-    select: { id: true, at: true, actorLabel: true, action: true, note: true },
+    // actorId: who saved the case (BR-ONB-014: they do not approve it); never returned.
+    select: { id: true, at: true, actorId: true, actorLabel: true, action: true, note: true },
   },
 } as const;
 

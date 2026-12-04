@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import type { AuthMethod } from '../../../generated/prisma/client.js';
 import type { Env } from '../../../config/env.js';
 import type { AuthUser } from '../auth-user.js';
+import { maySignIn } from '../sign-in-status.js';
 import { SessionRepository } from './session.repository.js';
 
 const hash = (token: string) => createHash('sha256').update(token).digest('base64url');
@@ -40,8 +41,8 @@ export class SessionService {
     const now = new Date();
     const idleMs = this.config.get('SESSION_IDLE_MINUTES', { infer: true }) * 60_000;
     const expired = s.expiresAt <= now || now.getTime() - s.lastSeenAt.getTime() > idleMs;
-    // An inactive (offboarded) employee loses access immediately, even mid-session.
-    if (expired || s.employee.employmentStatus === 'INACTIVE') {
+    // An inactive (offboarded) employee, or one not (or no longer) approved, loses access immediately, even mid-session.
+    if (expired || !maySignIn(s.employee.employmentStatus)) {
       await this.sessions.revoke(s.id, now);
       return null;
     }

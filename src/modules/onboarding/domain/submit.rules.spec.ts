@@ -3,10 +3,12 @@ import {
   ageOn,
   assertDecidable,
   assertMayGrantRole,
+  assertNotEditor,
   assertNotOwnSubmission,
   assertResubmittable,
   assertSubmittable,
   draftFieldOf,
+  editorsOf,
   keptAfterApproval,
   placed,
   probationEnd,
@@ -139,6 +141,18 @@ describe('case rules (spec §4)', () => {
   it('BR-ONB-014: the submitter does not decide', () => {
     expect(() => assertNotOwnSubmission('a', 'a')).toThrow(/other than/);
     expect(() => assertNotOwnSubmission('a', 'b')).not.toThrow();
+  });
+
+  it('BR-ONB-014: nobody who saved the case approves it', () => {
+    const editors = editorsOf([
+      { action: 'started', actorId: 's' },
+      { action: 'saved', actorId: 'x' },
+      { action: 'submitted', actorId: 'y' },
+      { action: 'saved', actorId: null },
+    ]);
+    expect([...editors]).toEqual(['x']);
+    expect(() => assertNotEditor(editors, 'x')).toThrow(/did not fill in/);
+    expect(() => assertNotEditor(editors, 's')).not.toThrow();
   });
 
   it('BR-ONB-013: Super Admin or HR as the role needs a Super Admin approver', () => {
