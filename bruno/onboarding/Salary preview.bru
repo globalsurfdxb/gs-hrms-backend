@@ -1,0 +1,38 @@
+meta {
+  name: Salary preview
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/salary-preview
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "earnings": [
+      { "label": "Basic Salary", "amount": "9000" },
+      { "label": "Accommodation Allowance", "amount": "3000" }
+    ],
+    "deductions": [],
+    "pfFullWage": false
+  }
+}
+
+docs {
+  Needs Onboarding → View and Salary → View. The statutory deductions and indicative figures for the typed lines at
+  the case's location (BR-ONB-007). Nothing is saved.
+}
+
+tests {
+  test("figures", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.netPay).to.be.a("number");
+  });
+}

@@ -1,133 +1,288 @@
 # Onboarding & offboarding
 
-- Status: Planned
+- Status: Onboarding — decisions D1–D14 approved 2026-12-04 (`docs/ONBOARDING_PLAN.md` §5); **O1a built** (case and
+  drafts: start, save, salary preview, discard, list, tiles); O1b (submit, approval, offer link) next. Offboarding —
+  planned.
 - Phase: 1
 - Source modules: `src/modules/onboarding/`, `src/modules/offboarding/`
+- Frontend checked at `gs-hrms` commit `485b406` (2026-12-03).
 
-## Frontend sources
+# Part A — Onboarding
 
-`app/onboarding/page.tsx` (list, 10-step wizard, drafts, approval drawer, visa tracker), `lib/hiringHandoff.ts`
-(prefill from offer + joining form + pre-offer documents), `lib/onboardingForms.ts` + `app/onboarding/form/[token]`
+## 1. Purpose and scope
 
-- `components/onboarding/JoiningFormActions.tsx` (joining form), `lib/employeeStore.ts` (`addEmployee`,
-  `decideOnboarding`, `resubmitOnboarding`), `lib/payroll.ts` (statutory figures), `lib/workflow.ts`,
-  `context/SeparationContext.tsx`, `app/offboarding/page.tsx`, `app/team/separation`.
+Turns an **accepted offer** (or a hand-started hire) into an **employee**: HR fills a 10-step wizard, optionally
+with the joiner's own answers from a private **joining form**, submits it (the employee is created with status
+`ONBOARDING`), and an approver approves it or sends it back.
 
-## Onboarding
+Not in onboarding: the offer itself and "candidate backed out" (Hiring, `hiring.md` BR-HIR-013/028 — withdraw
+acceptance), the employee profile pages after approval (Employees), payroll set-up, asset requests, document
+renewal reminders (Compliance).
 
-Steps: Personal → Employment → Passport/Visa/EID (India: Passport/Aadhaar/PAN) → Emergency → Experience &
-Education → Family → Bank & PF → Salary → Documents → Assets & Approval. Each step validated; all on submit.
+## 2. Frontend sources
 
-- **List page**: tiles (in the pipeline, awaiting approval, starting in 30 days, average progress), _Accepted offers_
-  waiting to start (hiring "full" access only), _In-progress_ onboardings (drafts + requests) filterable by status
-  (In Progress / Pending Approval / Approved) and search.
-- **Drafts** auto-save as HR types — one per HR user per offer, or per hand-started onboarding
-  (`gsit.onboarding.draft.v1:{viewer}:{offerId | new:<id>}`; several hand-started drafts allowed). Drafts show in
-  _In-progress_ with step N/10 and can be resumed or **discarded** → `onboarding_drafts` table (JSONB, sensitive
-  fields encrypted).
-- **Candidate backed out**: from an accepted offer (or its draft) HR withdraws the offer with a reason → offer
-  `DECLINED`, position reopened, draft deleted (hiring `withdrawAcceptedOffer`, see `hiring.md`).
-- Probation end = joining + 6 months. Suggested email `{firstname}@gs-it.ae`, `{first}.{last}@…` when taken.
-- Prefill from accepted offer: salary line mapping (UAE Housing→Accommodation, Transport→Transportation;
-  India yearly ÷ 12), employment type mapping (Full-time→Permanent, Contract→Contract, Intern→Probation); plus the
-  submitted **joining form** and the **pre-offer documents** (label, files, verified) and background-verification
-  referral collected in Hiring (shown as "Collected before the offer letter").
-- **India fields**: first / middle / last name (required) besides the full name as per passport; name as per
-  Aadhaar and as per PAN (required); passport **optional** for India; branch name (required); PF: already enrolled
-  (Yes/No, required) → UAN (12 digits) + UAN-linked mobile required when Yes, previous PF member ID and EPS
-  eligibility optional; bank account number typed twice (must match), IFSC validated.
-- **Family** rows gain date of birth; experience/education rows can carry an uploaded letter/certificate;
-  documents can carry a free-text detail (passport / Aadhaar details, certificate qualification & institution).
-- **Salary step** computes statutory figures (`lib/payroll.ts`, indicative, payroll to confirm):
-  India — PF on wages (≥ 50 % of gross, ceiling INR 15,000 unless "PF on full wage"), EPS 8.33 %, EDLI, admin 0.5 %,
-  ESI 0.75 % / 3.25 % when gross ≤ INR 21,000, Kerala professional tax by half-year slab, gratuity, monthly CTC;
-  UAE — ILOE (AED 5 / 10 by basic ≤ 16,000), pension for UAE nationals (11 % employee, 15 % employer less 2.5 %
-  government share under AED 20,000, base capped 70,000), gratuity accrual. Employee deductions (EPF, ESI,
-  Professional Tax, Pension 11 %) are **saved as salary deduction lines**; employer figures are display only.
-- **Required documents** (`REQUIRED_DOCS`): UAE — Passport Copy, Signed Offer Letter, Attested Educational
-  Certificate, Labour Card, Residence Visa, Emirates ID, Signed NDA, UAE Driving Licence, Medical Insurance E-Card,
-  Passport Size Photo. India — Signed Offer Letter, Highest Educational Certificate, PAN Card, Aadhaar Card,
-  Passbook / Bank Statement, Signed NDA, Signed Employment Contract, Passport Size Photo.
-- Submit → Employee `ONBOARDING` + onboarding request `PENDING_APPROVAL` + `hiring.completeHire` + "Hired" email;
-  joining form marked imported.
-- **UAE visa tracker**: 20 stages in 5 groups (Preparation, Work Permit/MOHRE, Entry Permit/GDRFA, Medical &
-  Insurance, Emirates ID & Residence). Frontend keeps it only in the draft → persist per employee.
-- Asset pre-provisioning flags; per-hire reminder preferences (days, recipients).
+| File                                                           | What it defines                                                                                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `app/onboarding/page.tsx`                                      | list + tiles, accepted-offers panel, 10-step wizard (fields, validation), drafts, approval drawer, UAE visa tracker |
+| `app/onboarding/form/[token]/page.tsx`                         | public joining form (joiner's own answers, its own validation set)                                                  |
+| `components/onboarding/JoiningFormActions.tsx`                 | send / resend / link-only joining form, email dialog, suggested work email                                          |
+| `lib/onboardingForms.ts`                                       | joining-form store: `sendInvite`, `markOpened`, `saveFormDraft`, `submitForm`, `markImported`                       |
+| `lib/hiringHandoff.ts`                                         | prefill from offer: salary-line and employment-type mapping, prefill problems                                       |
+| `lib/employeeStore.ts`                                         | `addEmployee` (submit), `decideOnboarding`, `resubmitOnboarding`, `employeeOfRequest`                               |
+| `lib/payroll.ts`                                               | statutory figures (India PF/ESI/PT/gratuity/CTC, UAE ILOE/pension/gratuity)                                         |
+| `lib/workflow.ts`, `app/admin/workflow/page.tsx`               | approval chain shown in the drawer (display only)                                                                   |
+| `lib/hiringStore.ts` (`completeHire`, `withdrawAcceptedOffer`) | hiring side of the hand-over                                                                                        |
+| `lib/access.ts`, `lib/nav.ts`, `lib/guard.ts`                  | `employee:ops:onboarding`, route rules; joining form route is public (`components/shell/AppShell.tsx:28`)           |
 
-### Joining form (new joiner self-service)
+The frontend keeps everything in `localStorage`: drafts per HR user **and per browser**, joining forms, new hires,
+decisions. Full field-by-field extraction with file:line references: kept with the build plan
+(`ONBOARDING_PLAN.md`, appendix).
 
-HR sends the joiner a private link (no sign-in; the token is the key) to fill in their own personal, identity,
-bank, emergency, education, experience, family and document details. Their answers prefill the wizard.
+## 3. Entities
 
-- Created from an accepted offer (wizard banner, Offers page, Onboarding list) **or** for a hand-started
-  onboarding (to the personal email). One form per offer/onboarding; resending keeps the same link and answers.
-- Send dialog: to the company mailbox (suggested), copy to personal email, **due date** (today … joining date),
-  email from template `tpl-joining` (Operations → Email templates; subject/body editable, merge fields
-  `onboarding.link`, `onboarding.dueDate`, `onboarding.documents`). "Skip email: just copy the link" creates the
-  link without mailing (`emailed = false`).
-- Statuses `SENT → OPENED` (first open, HR notified) `→ SUBMITTED` (HR, Office Admin, Super Admin notified).
-  Answers auto-save as a draft until submit; after submit the form is read-only ("already submitted").
-- Joiner validation: names, DOB, gender, nationality, mobile, personal email, current address, identity numbers
-  (Aadhaar/PAN + names for India; passport for UAE; passport not expired), bank with account number confirmed,
-  PF for India, first emergency contact, passport-size photo, declaration ticked. Documents already collected
-  before the offer are not asked again.
-- If the form arrives after HR started the wizard, HR can "Fill from their form" into the draft.
-- Every action is logged (sent / sent again / link created / opened / submitted).
+```mermaid
+erDiagram
+  OFFER |o--o| ONBOARDING : "starts (accepted, not yet linked)"
+  ONBOARDING ||--o| EMPLOYEE : "creates on submit"
+  ONBOARDING ||--o{ ONBOARDING_EVENT : history
+  ONBOARDING ||--o| JOINING_FORM : "one per onboarding"
+  ONBOARDING ||--o| VISA_TRACKER : "UAE only"
+```
+
+**Onboarding** (`onboardings`, code `ONB-0001` from a sequence) — the case, from first save to approval. Replaces the
+frontend's per-user draft **and** its `OnboardingRequest` (which had no employee FK, no author, no decision fields).
+
+- `offerId` (nullable, unique — one onboarding per offer; null = hand-started), `employeeId` (null until submit),
+  `locationId`, `status`, `step` (1–10, last step reached), `joiningDate`, candidate name for the list.
+- `draft` JSONB: the wizard state until submit. Sensitive values (passport, Emirates ID, Aadhaar, PAN, UAN, account
+  number) stored only as `FieldCipher` output inside it; salary lines plain (access-protected, as in employees).
+- `requestedRoleId` — the system role the joiner will get (applied on approval, BR-ONB-013).
+- Settings the frontend collects and drops at submit, kept here: asset flags, document-reminder days/recipients,
+  notify-on-upload, PF on full wage (D-list in §10).
+- `submittedById/At`, `decidedById/At`, `decisionNote`, `createdById`, `updatedAt` (optimistic guard).
+
+**OnboardingEvent** (append-only by trigger): created, saved (step), submitted, approved, sent back, resubmitted,
+discarded, joining-form sent/opened/submitted/imported, visa stage changed — actor, time, note. Feeds the drawer
+history; audit rows are written alongside.
+
+**Employee** (owned by Employees) — created at submit with status `ONBOARDING`, role `Employee`, and the profile,
+emergency contacts, experience, education, family, identity & bank (encrypted) and salary components the employees
+module already stores (`prisma/schema/employees.prisma`). Onboarding writes them through the employees module's
+public write service, never its repositories.
+
+**JoiningForm** (`joining_forms`, step O2) — `onboardingId` (unique), token **hash**, `status`
+`SENT | OPENED | SUBMITTED | REVOKED`, `toWork`, `toPersonal`, `dueDate`, `expiresAt`, `emailed`, `sentAt/By`,
+`openedAt`, `submittedAt`, `importedAt`, `answers` JSONB (sensitive values encrypted).
+
+**VisaTracker** (step O4, UAE) — current stage index 0…20 plus a dated row per completed stage (who, when). Stages
+(`app/onboarding/page.tsx:39-55`): _Preparation & Documents_ 0 Visa Request Initiated · 1 Documents Collection &
+Verification · 2 MOHRE Job Offer Creation · 3 Employee Signature; _Work Permit_ 4 Submitted to MOHRE · 5 Approved;
+_Entry Permit_ 6 Submitted to GDRFA · 7 Issued · 8 Shared with Employee · 9 Employee Enters UAE · 10 ILOE
+Completed; _Medical & Insurance_ 11 Medical Fitness Test · 12 Health Insurance Application · 13 Issued; _Emirates ID
+& Residence_ 14 EID Application · 15 Biometrics · 16 MOHRE Employment Contract Submitted · 17 Residence Permit
+Submitted to GDRFA · 18 Residence Permit Issued · 19 Emirates ID Issued. Outputs ready after: Work Permit (5), Entry
+Permit (7), Medical (11), Insurance (13), Residence (18), Emirates ID (19).
+
+### Wizard steps and fields
+
+Personal → Employment → Identity (UAE Passport/Visa/EID · India Passport/Aadhaar/PAN) → Emergency → Experience &
+Education → Family → Bank & PF → Salary → Documents → Assets & Approval. The location template (`uae` | `india`)
+decides the fields. Key rules (all validated again on the server at submit — BR-ONB-008/010):
+
+- **Personal**: full name (UAE "as per passport"; India built from first/middle/last, first + last required),
+  personal mobile (location phone digits), personal email, date of birth (not future; age ≥ 18 — D7), nationality
+  (Other → text), gender, marital status, blood group, current / permanent address.
+- **Employment**: company operating at the location (active only), department of that company at the location,
+  designation of that department, reporting manager (active employee), employment type
+  (Permanent/Contract/Probation), system role, work email (unique, lower-cased), joining date, seating, work phone,
+  extension. Employee code and probation end are computed (BR-ONB-011/012).
+- **Identity**: UAE — passport number (required), Emirates ID `784-NNNN-NNNNNNN-N`, passport / visa / EID / labour
+  card expiries, labour card expiry ≥ issue. India — Aadhaar 12 digits + name (required), PAN `AAAAA9999A` + name
+  (required), passport optional (6–9 letters/digits; expiry required with it).
+- **Emergency**: two groups (UAE local / home country; India primary / alternate), name + relationship + mobile.
+- **Experience / education / family**: rows; a started row needs company / institution / name; end ≥ start.
+- **Bank & PF**: UAE — WPS or bank transfer, bank, holder, IBAN (AE + 21 digits, mod-97). India — bank transfer or
+  cheque, bank, holder, account 9–18 digits typed twice, IFSC `AAAA0XXXXXX`, branch name; PF enrolled Yes/No → UAN
+  (12 digits) + UAN mobile required when Yes, PF member id and EPS eligibility optional.
+- **Salary** (monthly): India Basic (> 0), HRA, Fixed, Other + typed deductions Advance / Other; UAE Basic Salary
+  (> 0), Transportation, Accommodation. Statutory employee deductions computed on the server (BR-ONB-007).
+- **Documents**: location checklist (`REQUIRED_DOCS`), two-sided passport / Aadhaar, expiry per expiring document,
+  free-text details. Files wait for step O3 (§11); until then the names are recorded only.
+- **Assets & approval**: asset flags, review, approval chain.
+
+### Prefill from an accepted offer (`lib/hiringHandoff.ts`)
+
+Name, personal email, phone (country code stripped), location, company, department, designation (title match in the
+department), manager = job's hiring manager, joining date, experience years, employment type (Full-time → Permanent,
+Contract → Contract, Intern → Probation), salary lines (UAE Basic → Basic Salary, Housing → Accommodation Allowance,
+Transport → Transportation Allowance; India yearly ÷ 12 rounded, Basic → Basic, HRA → HRA, Special → Fixed, Other →
+Other; anything else listed as "not mapped"), pre-offer documents (label, verified) and the BGV referral.
+
+### Statutory figures (`lib/payroll.ts`, indicative — payroll confirms)
+
+- **India**: gross = basic + hra + fixed + other; wages = max(basic, 50 % gross); PF wage = min(wages, 15,000) unless
+  "PF on full wage"; EPF employee 12 % (rounded); EPS 8.33 % of min(PF wage, 15,000); employer EPF 12 % − EPS; EDLI
+  0.5 %; admin 0.5 %; ESI 0.75 % / 3.25 % (ceil) when 0 < gross ≤ 21,000; professional tax = Kerala half-year slab of
+  gross × 6 (≥ 125,000 → 1,250; ≥ 100,000 → 1,000; ≥ 45,000 → 750; ≥ 30,000 → 600; ≥ 18,000 → 450; ≥ 12,000 → 320)
+  ÷ 6; gratuity = wages × 15 / 26 / 12; monthly CTC = gross + employer contributions + gratuity.
+- **UAE**: ILOE AED 5 (basic ≤ 16,000) or 10, paid by the employee, not deducted; pension only for UAE nationals:
+  base = min(total, 70,000), employee 11 %, government 2.5 % when base < 20,000, employer 15 % − government share;
+  gratuity accrual basic × 21 / 30 / 12 (first five years), basic / 12 after.
+- Saved as salary deduction lines: EPF Contribution, ESI Contribution, Professional Tax (India), Pension (employee
+  11 %) (UAE nationals), plus typed deductions. Employer figures are returned for display only.
+
+## 4. State machines
 
 ```mermaid
 stateDiagram-v2
-  [*] --> SENT: HR sends (or creates) link
-  SENT --> OPENED: joiner opens link
+  [*] --> DRAFT: start (from accepted offer, or by hand)
+  DRAFT --> DRAFT: save step (autosave)
+  DRAFT --> DISCARDED: discard / candidate backed out (Hiring)
+  DRAFT --> PENDING_APPROVAL: submit (employee created, status ONBOARDING)
+  PENDING_APPROVAL --> APPROVED: approve (not the submitter)
+  PENDING_APPROVAL --> SENT_BACK: send back (note)
+  SENT_BACK --> PENDING_APPROVAL: resubmit (validated again)
+  APPROVED --> [*]: employee ACTIVE (D2), requested role applied
+```
+
+The frontend has no `DRAFT` request status: drafts live in a separate per-user store, and its `In Progress` means
+both "wizard not finished" (seed `onb-2`) and "sent back" — `onb-2` can never be approved. The backend separates
+`DRAFT` and `SENT_BACK`.
+
+Joining form (step O2):
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT: HR sends (or creates the link without email)
+  SENT --> SENT: send again (same link, same answers)
+  SENT --> OPENED: joiner opens the link (first time)
   SENT --> SUBMITTED: joiner submits
   OPENED --> SUBMITTED: joiner submits
-  SUBMITTED --> [*]: HR imports into wizard
+  SENT --> REVOKED: expired / onboarding discarded / offer withdrawn
+  OPENED --> REVOKED: expired / onboarding discarded / offer withdrawn
+  SUBMITTED --> SUBMITTED: HR imports into the wizard (importedAt)
 ```
 
-### Approval
+Employee status: `ONBOARDING` at submit → `ACTIVE` on approval (D2). The directory shows the status as "Managed by
+Onboarding and Offboarding".
 
-HR, Office Admin or Super Admin opens **Review & approve** on a `PENDING_APPROVAL` onboarding (who is joining,
-position, location, joining date, work email, the configured chain from `lib/workflow.ts`) and either:
+## 5. Business rules
 
-- **Approve** (optional note) → request `APPROVED`; HR roles told "payroll can now set up their salary".
-- **Send back** (note required) → request back to `IN_PROGRESS`, flagged _Sent back_; HR fixes and
-  **Send for approval again** → `PENDING_APPROVAL`.
+| Id         | Rule                                                                                                                                                                                                                                                                                                                                                      | Enforced in                                                                                    | Test                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| BR-ONB-001 | Only an `ACCEPTED` offer not yet linked to an employee starts an onboarding, and only one onboarding per offer (frontend allowed one draft per HR user → two employees for one offer)                                                                                                                                                                     | `application/onboarding.service.ts` `start`; partial unique index `onboardings_offer_open_key` | `onboarding.e2e-spec.ts` start                               |
+| BR-ONB-002 | One joining form per onboarding; sending again keeps the link and the saved answers                                                                                                                                                                                                                                                                       | —                                                                                              | —                                                            |
+| BR-ONB-003 | The joining-form token is 256-bit, stored hashed, single-purpose; it expires (D9) and is revoked when the onboarding is discarded or the offer withdrawn; a submitted form cannot change                                                                                                                                                                  | —                                                                                              | —                                                            |
+| BR-ONB-004 | Joining-form due date between today and the joining date (hand-started: no upper bound)                                                                                                                                                                                                                                                                   | —                                                                                              | —                                                            |
+| BR-ONB-005 | Only `PENDING_APPROVAL` can be approved or sent back; send back needs a note                                                                                                                                                                                                                                                                              | —                                                                                              | —                                                            |
+| BR-ONB-006 | Only `SENT_BACK` can be resubmitted; the data is validated again                                                                                                                                                                                                                                                                                          | —                                                                                              | —                                                            |
+| BR-ONB-007 | Statutory deductions are computed on the server from the salary lines (§3), never taken from the client; employer figures are display only                                                                                                                                                                                                                | `domain/statutory.ts`                                                                          | `statutory.spec.ts`, `onboarding.e2e-spec.ts` salary preview |
+| BR-ONB-008 | India: first + last name, Aadhaar + name, PAN + name, branch name, PF enrolled required; UAN + linked mobile when enrolled; account number typed twice and equal                                                                                                                                                                                          | —                                                                                              | —                                                            |
+| BR-ONB-009 | Candidate backed out (Hiring withdraw acceptance) discards the onboarding and revokes its joining form; after submit the employee is closed through Offboarding instead                                                                                                                                                                                   | —                                                                                              | —                                                            |
+| BR-ONB-010 | Submit validates every step server-side (§3 field rules, location template), work email unique among employees, company active and operating at the location, department/designation/manager valid                                                                                                                                                        | —                                                                                              | —                                                            |
+| BR-ONB-011 | Employee code `GS-NNN` from a database sequence at submit (frontend: max + 1 in the browser)                                                                                                                                                                                                                                                              | —                                                                                              | —                                                            |
+| BR-ONB-012 | Probation end = joining date + 6 months, clamped to the month's last day (31 Aug → 28/29 Feb)                                                                                                                                                                                                                                                             | —                                                                                              | —                                                            |
+| BR-ONB-013 | The joiner is created with the `Employee` role; the requested role is applied on approval; Super Admin or HR as requested role needs a Super Admin approver (frontend applied any role at once)                                                                                                                                                           | —                                                                                              | —                                                            |
+| BR-ONB-014 | The approver is not the person who submitted or last resubmitted it (security.md §2)                                                                                                                                                                                                                                                                      | —                                                                                              | —                                                            |
+| BR-ONB-015 | Submit from an offer links the offer to the new employee in the same transaction; an offer already linked → 409, nothing created                                                                                                                                                                                                                          | —                                                                                              | —                                                            |
+| BR-ONB-016 | Prefill from an accepted offer (O1a): name, personal email, local mobile digits, company / department / designation / manager, employment type (Full-time → Permanent, Contract → Contract, Intern → Probation), joining date, experience; salary lines mapped to the location's earnings (India yearly ÷ 12), lines that do not map listed as `unmapped` | `domain/prefill.ts`                                                                            | `onboarding-draft.spec.ts`, `onboarding.e2e-spec.ts` start   |
+| BR-ONB-017 | Draft secrets (passport, Emirates ID, Aadhaar, PAN, account number, UAN, document details) are sealed with `FieldCipher` on save and returned masked; a secret left out of a save keeps its value, `""` clears it; audit rows and events never hold an answer                                                                                             | `domain/onboarding-draft.ts` `mergeSecrets` / `mergeDetails`                                   | `onboarding-draft.spec.ts`, `onboarding.e2e-spec.ts` save    |
 
-Both decisions are audited (module Onboarding, field "Onboarding approval").
+## 6. Access
 
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT
-  DRAFT --> PENDING_APPROVAL: submit wizard (employee ONBOARDING)
-  PENDING_APPROVAL --> APPROVED: HR approves
-  PENDING_APPROVAL --> IN_PROGRESS: HR sends back (note)
-  IN_PROGRESS --> PENDING_APPROVAL: send for approval again
-  APPROVED --> [*]: payroll notified
-```
+| Action                                               | Permission / rule                                                                                                             | Data scope                                   |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| List, view an onboarding, tiles                      | `employee:ops:onboarding` → View                                                                                              | all locations (as the frontend), D5          |
+| Start, save, discard, submit, resubmit, joining form | `employee:ops:onboarding` → Add / Edit (Delete for discard after other people saved it — D5)                                  | shared case: anyone with the permission (D3) |
+| Identity & bank fields in the wizard                 | additionally `employee:sensitive:identity-bank` → Edit; without it those fields are refused/masked                            | —                                            |
+| Salary step                                          | additionally `employee:sensitive:salary` → Edit; without it omitted                                                           | —                                            |
+| Approve / send back                                  | `employee:ops:onboarding` → Edit and not the submitter (BR-ONB-014); Super Admin for a privileged requested role (BR-ONB-013) | —                                            |
+| Accepted offers waiting                              | `employee:ops:onboarding` → View **and** `hiring:recruiting:offers` → View                                                    | —                                            |
+| Joining form page                                    | public, token only, rate-limited                                                                                              | that one form                                |
 
-### Business rules
+Defaults (frontend `lib/access.ts`): Super Admin and HR all actions; Office Admin all but delete; sensitive features
+only HR and Super Admin. The frontend gates approval by role name (`canEditEmployees`) and ignores the sensitive
+features in the wizard — the backend decides by permission.
 
-| Id         | Rule                                                                                                                                               |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BR-ONB-001 | Only an `ACCEPTED` offer not yet linked to an employee can start onboarding                                                                        |
-| BR-ONB-002 | One joining form per offer / onboarding; resending reuses the token and saved answers                                                              |
-| BR-ONB-003 | Joining form token is single-purpose and unauthenticated; a submitted form cannot be changed or submitted again                                    |
-| BR-ONB-004 | Joining form due date is between today and the joining date                                                                                        |
-| BR-ONB-005 | Only `PENDING_APPROVAL` can be approved or sent back; send back needs a note                                                                       |
-| BR-ONB-006 | Only a sent-back (`IN_PROGRESS`) request can be resubmitted                                                                                        |
-| BR-ONB-007 | Statutory deductions are computed server-side from the salary (rules in `lib/payroll.ts`), never trusted from the client                           |
-| BR-ONB-008 | India: first/last name, Aadhaar + name, PAN + name, branch name, PF enrolled required; UAN + linked mobile when enrolled; account number confirmed |
-| BR-ONB-009 | Candidate backed out → offer `DECLINED` with reason, position reopened, draft removed                                                              |
+## 7. Endpoints
 
-**Gaps:**
+All under `/api/onboarding`. Status: the eight O1a routes (list … discard) built 2026-12-04; submit onwards in O1b.
+Built differences: ready offers needs Onboarding → **Add** (it feeds "Start"); salary preview needs Onboarding → View
+and Salary → **View** (it saves nothing); discard takes `?updatedAt=`. Saves are lenient (types and lengths); formats
+and required fields are checked at submit. Bruno: `bruno/onboarding/`.
 
-- The approval stays HR-only; the chain's _Manager review_ step is shown but not enforced, and approving does not
-  move the employee to `ACTIVE` — define with the lead (open decision 5).
-- The joining-form due date is not enforced and the link never expires — backend must expire it (proposal: at
-  due date + grace, or on employee creation) and rate-limit the public endpoint.
-- No check that the approver is not the HR user who submitted the onboarding.
-- Uploads (wizard and joining form) are recorded by file name only.
+| Step | Method  | Path                                  | Access                                | Notes                                                                                 |
+| ---- | ------- | ------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------- |
+| O1   | GET     | `/onboarding`                         | Onboarding → View                     | list (status, location, search), paged; drafts included                               |
+| O1   | GET     | `/onboarding/summary`                 | Onboarding → View                     | tiles: in progress, awaiting approval, starting in 30 days, average progress          |
+| O1   | GET     | `/onboarding/ready-offers`            | Onboarding → View + Offers → View     | accepted offers with no onboarding and no employee                                    |
+| O1   | POST    | `/onboarding`                         | Onboarding → Add                      | `{ offerId }` (prefilled) or `{ locationId, name }` (by hand); BR-ONB-001             |
+| O1   | GET     | `/onboarding/:id`                     | Onboarding → View                     | draft (sensitive masked unless allowed), prefill notes, statutory preview, history    |
+| O1   | PATCH   | `/onboarding/:id`                     | Onboarding → Edit                     | save one or more steps while `DRAFT` / `SENT_BACK`; `updatedAt` guard                 |
+| O1   | POST    | `/onboarding/:id/salary-preview`      | Onboarding → Edit + Salary → Edit     | statutory figures for typed lines (no save)                                           |
+| O1   | DELETE  | `/onboarding/:id`                     | Onboarding → Delete (own draft: Edit) | discard a `DRAFT`                                                                     |
+| O1   | POST    | `/onboarding/:id/submit`              | Onboarding → Add                      | validates all; creates employee + profile lists + identity/bank + salary; links offer |
+| O1   | POST    | `/onboarding/:id/approve`             | Onboarding → Edit, not submitter      | optional note; employee ACTIVE, role applied (D2, BR-ONB-013)                         |
+| O1   | POST    | `/onboarding/:id/send-back`           | Onboarding → Edit, not submitter      | note required                                                                         |
+| O1   | POST    | `/onboarding/:id/resubmit`            | Onboarding → Edit                     | `SENT_BACK` → `PENDING_APPROVAL`, validated again                                     |
+| O2   | POST    | `/onboarding/:id/joining-form`        | Onboarding → Edit                     | create or send again; `emailed: false` = link only (email once `core/mail` exists)    |
+| O2   | POST    | `/onboarding/:id/joining-form/import` | Onboarding → Edit                     | copy the submitted answers into the draft                                             |
+| O2   | GET     | `/public/joining-forms/:token`        | public                                | form definition + the joiner's non-sensitive answers; sensitive ones shown as "saved" |
+| O2   | PUT     | `/public/joining-forms/:token`        | public                                | autosave answers                                                                      |
+| O2   | POST    | `/public/joining-forms/:token/submit` | public                                | joiner validation set; notify HR                                                      |
+| O3   | …       | documents                             | —                                     | files on candidate/employee storage (Blob + scan), required documents check           |
+| O4   | GET/PUT | `/onboarding/:id/visa`                | Onboarding → Edit                     | UAE visa tracker stage with dates                                                     |
 
-## Offboarding
+## 8. Events
+
+Published (once an event bus exists; until then direct calls through public services, D8): `OnboardingSubmitted`
+(employee created — Hiring links the offer), `OnboardingApproved` (payroll / notifications), `OnboardingSentBack`.
+Consumed: Hiring `OfferAcceptanceWithdrawn` (discard the onboarding, revoke the joining form).
+
+## 9. Threat model
+
+Onboarding collects the most sensitive data in one flow — passport, Emirates ID, Aadhaar, PAN, UAN, bank account,
+salary — before the person is even an employee.
+
+- Draft values: sensitive fields encrypted with `FieldCipher` inside the JSONB; returned masked unless the caller
+  has identity-bank Edit; salary omitted without Salary access; never in audit or logs (audit records which steps
+  changed, not values).
+- Privilege escalation: the frontend let anyone with the wizard grant Super Admin at once — the backend creates
+  the employee as `Employee` and applies the requested role only on approval, privileged roles only by a Super Admin
+  (BR-ONB-013); self-approval refused (BR-ONB-014).
+- Double hire: one onboarding per offer (unique), offer link checked in the submit transaction (BR-ONB-015).
+- Joining form (public, token only, accepts identity and bank data): 256-bit token stored hashed, expiry, revoked on
+  discard / withdraw, rate limit + bot check, no echo of saved sensitive values (the frontend reloads Aadhaar / PAN /
+  bank into the page for anyone with the link), file type/size checks and scan, audit of open / save / submit, never
+  reveals whether a person exists.
+- Uploads (O3): identity documents → private Blob, scanned before use, short-lived download links, audited; do not
+  reuse the Dropbox adapter for these files.
+
+## 10. Open questions
+
+Decisions for the lead, with a recommendation each, are in `ONBOARDING_PLAN.md` §5 (D1–D14). Short list:
+
+1. D1 — Server-side drafts as a shared onboarding case (one per offer) instead of private per-user drafts?
+2. D2 — When does the employee become `ACTIVE`: on approval, on the joining date (needs `core/jobs`), or by hand?
+3. D3 — Who may open / continue someone else's draft?
+4. D4 — Is the chain's "Manager review" step enforced? (shown as done today, never happens)
+5. D6 — Is the system role applied only on approval, and privileged roles only by a Super Admin?
+6. D7 — Which validation set wins (wizard vs joining form: age ≥ 18, names without digits, address, passport format)?
+7. D10 — Are required documents a hard rule before submit, before approval, or a warning?
+8. Where do visa tracker, assets, reminder settings and "PF on full wage" live (all dropped at submit today)?
+9. Cancelling after submit (no-show): through Offboarding, or a "cancel onboarding" that deactivates the employee?
+10. Statutory rates: Kerala PT for every India location? UAE pension contribution base = total salary?
+
+## 11. Build plan
+
+| Step | Scope                                                                                                                                                            | Needs                                                                       |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| O1   | Onboarding case: start (offer / by hand), save, discard, prefill, salary preview, submit → employee, approve / send back / resubmit, list, summary, ready offers | employees public write service; hiring public `linkHire` (offer → employee) |
+| O2   | Joining form: link (hashed token, expiry, revoke), public page API, import into the draft; email when `core/mail` exists                                         | rate limiter + bot check on public routes; `core/mail` for the email        |
+| O3   | Documents with files, required-documents check, pre-offer documents carried over (hiring 5a-ii)                                                                  | `core/files` on Azure Blob + scan                                           |
+| O4   | UAE visa tracker with dates, asset flags, reminder settings, notifications (submit → approvers, approved → payroll)                                              | `core/notifications`, Compliance reminders                                  |
+
+# Part B — Offboarding
 
 - Reasons: Resignation, Termination, End of contract, Retirement, Other. Notice 0/15/30/60/90 days; last working
   day = resignation date + notice (overridable).
@@ -147,9 +302,4 @@ stateDiagram-v2
 **Gap:** no employee self-resignation (employee → TL → HR) in the frontend — open decision 5.
 Team Lead view is read-only for direct reports.
 
-## Threat model
-
-Onboarding collects the most sensitive data in one flow — drafts must be encrypted for sensitive fields and
-visible only to their HR author + Super Admin. The joining form is a **public, token-only** endpoint that accepts
-identity and bank data: high-entropy single-use token, expiry, rate limit, no echo of saved sensitive values
-beyond what the joiner typed, file type/size checks, and audit of open/save/submit. Completing offboarding must revoke sessions immediately.
+Threat model: completing offboarding must revoke sessions immediately.

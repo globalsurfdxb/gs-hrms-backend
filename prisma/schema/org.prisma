@@ -39,6 +39,7 @@ model Location {
   letterTemplates     LetterTemplate[]
   letterSettings      LetterSettings?
   mailTemplates       MailTemplate[]
+  onboardings         Onboarding[]
 
   @@map("locations")
 }

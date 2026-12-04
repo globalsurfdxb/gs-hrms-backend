@@ -1,0 +1,23 @@
+meta {
+  name: Ready offers
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/onboarding/ready-offers
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Onboarding → Add and Offers → View (403 onboarding.offers_required). Accepted offers with no employee and
+  no open onboarding — the ones "Start onboarding" can use.
+}
+
+tests {
+  test("offers (200) — or 403 without Offers", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.items).to.be.an("array");
+  });
+}

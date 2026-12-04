@@ -16,6 +16,7 @@ import { RequisitionsController } from './api/requisitions.controller.js';
 import { ApplicationsService } from './application/applications.service.js';
 import { CandidatesService } from './application/candidates.service.js';
 import { DocumentsService } from './application/documents.service.js';
+import { HiringHandoffService } from './application/hiring-handoff.service.js';
 import { HiringReportsService } from './application/hiring-reports.service.js';
 import { InterviewsService } from './application/interviews.service.js';
 import { JobsService } from './application/jobs.service.js';
@@ -28,6 +29,7 @@ import { RequisitionsService } from './application/requisitions.service.js';
 import { ApplicationsRepository } from './infrastructure/applications.repository.js';
 import { CandidatesRepository } from './infrastructure/candidates.repository.js';
 import { DocumentsRepository } from './infrastructure/documents.repository.js';
+import { HandoffRepository } from './infrastructure/handoff.repository.js';
 import { HiringReportsRepository } from './infrastructure/hiring-reports.repository.js';
 import { InterviewsRepository } from './infrastructure/interviews.repository.js';
 import { JobsRepository } from './infrastructure/jobs.repository.js';
@@ -79,6 +81,9 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     MailRepository,
     HiringReportsService,
     HiringReportsRepository,
+    HiringHandoffService,
+    HandoffRepository,
   ],
+  exports: [HiringHandoffService],
 })
 export class HiringModule {}

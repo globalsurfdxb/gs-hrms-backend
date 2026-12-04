@@ -1,0 +1,77 @@
+// Onboarding (docs/modules/onboarding-offboarding.md Part A). Owned by src/modules/onboarding.
+
+enum OnboardingStatus {
+  /// Being filled in (the wizard); nothing created yet.
+  DRAFT
+  /// Submitted: the employee exists with status ONBOARDING (step O1b).
+  PENDING_APPROVAL
+  /// Sent back by the approver with a note; fix and resubmit.
+  SENT_BACK
+  APPROVED
+  /// Discarded before submit (by HR, or the candidate backed out). The draft is wiped.
+  DISCARDED
+
+  @@map("onboarding_status")
+}
+
+/// The onboarding case (D1, decided 2026-12-04): one shared case per accepted offer — or started by hand (D11) —
+/// from the first save to approval. `draft` holds the wizard's answers by step; identity and bank numbers inside it
+/// are FieldCipher output (`v1.…`), never plain (security rule 10).
+model Onboarding {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  code            String           @unique @default(dbgenerated("('ONB-'::text || lpad((nextval('onboarding_code_seq'::regclass))::text, 4, '0'::text))"))
+  /// Null = started by hand. At most one open case per offer (partial unique index, BR-ONB-001).
+  offerId         String?          @map("offer_id") @db.Uuid
+  /// Set on submit (O1b).
+  employeeId      String?          @unique @map("employee_id") @db.Uuid
+  locationId      String           @map("location_id")
+  status          OnboardingStatus @default(DRAFT)
+  /// The furthest wizard step reached (1–10).
+  step            Int              @default(1)
+  /// The joiner's name, for lists (kept in step with the draft).
+  name            String           @db.VarChar(150)
+  joiningDate     DateTime?        @map("joining_date") @db.Date
+  draft           Json             @default("{}")
+  /// The system role the joiner will get — applied only on approval (D6, BR-ONB-013).
+  requestedRoleId String?          @map("requested_role_id") @db.Uuid
+  submittedById   String?          @map("submitted_by_id") @db.Uuid
+  submittedAt     DateTime?        @map("submitted_at") @db.Timestamptz(3)
+  decidedById     String?          @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?        @map("decided_at") @db.Timestamptz(3)
+  decisionNote    String?          @map("decision_note")
+  createdById     String           @map("created_by_id") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  offer         Offer?            @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  employee      Employee?         @relation("OnboardingEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  location      Location          @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  requestedRole Role?             @relation(fields: [requestedRoleId], references: [id], onDelete: Restrict)
+  submittedBy   Employee?         @relation("OnboardingSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  decidedBy     Employee?         @relation("OnboardingDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  createdBy     Employee          @relation("OnboardingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events        OnboardingEvent[]
+
+  @@index([status])
+  @@index([locationId])
+  @@map("onboardings")
+}
+
+/// The case's history (drawer): started, saved (which steps), discarded, submitted, approved, sent back… Append-only
+/// (trigger). Never holds answers — only which steps changed.
+model OnboardingEvent {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  onboardingId String   @map("onboarding_id") @db.Uuid
+  at           DateTime @default(now()) @db.Timestamptz(3)
+  actorId      String?  @map("actor_id") @db.Uuid
+  actorLabel   String   @map("actor_label")
+  /// started | saved | discarded | submitted | approved | sent_back | resubmitted
+  action       String   @db.VarChar(40)
+  note         String?
+
+  onboarding Onboarding @relation(fields: [onboardingId], references: [id], onDelete: Restrict)
+  actor      Employee?  @relation("OnboardingEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([onboardingId])
+  @@map("onboarding_events")
+}

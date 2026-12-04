@@ -1,0 +1,43 @@
+meta {
+  name: Save onboarding
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "{{onboardingUpdatedAt}}",
+    "step": 3,
+    "personal": { "fullName": "Zayd Rahman", "gender": "Male", "nationality": "India" },
+    "identity": { "passportName": "Zayd Rahman", "passportNumber": "P1234567" }
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Onboarding → Edit; a DRAFT or SENT_BACK case. Send the updatedAt you read (409 onboarding.changed).
+  Each section sent replaces the stored one; a secret left out keeps its value, "" clears it, and it comes back
+  masked (BR-ONB-017). Identity, bank and document details need Identity & bank → Edit; salary needs Salary →
+  Edit. Lenient: formats and required fields are checked at submit.
+}
+
+tests {
+  test("saved, passport masked", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.identity.passportNumber).to.match(/4567$/);
+    expect(res.body.identity.passportNumber).to.not.contain("P123");
+  });
+}

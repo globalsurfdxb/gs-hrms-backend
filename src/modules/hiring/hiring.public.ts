@@ -2,3 +2,5 @@
    Export the module, read services and response types — never repositories, domain internals or DTO classes
    meant for this module's own controllers. */
 export { HiringModule } from './hiring.module.js';
+export { HiringHandoffService } from './application/hiring-handoff.service.js';
+export type { HandoffOffer } from './application/hiring-handoff.service.js';

@@ -1,0 +1,23 @@
+meta {
+  name: Onboarding tiles
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/onboarding/summary
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Onboarding → View. In progress (DRAFT or SENT_BACK), awaiting approval, starting in the next 30 days and
+  the average progress of open cases.
+}
+
+tests {
+  test("tiles", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.inProgress).to.be.a("number");
+  });
+}
