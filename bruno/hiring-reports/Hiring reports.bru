@@ -1,0 +1,29 @@
+meta {
+  name: Hiring reports
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/hiring/reports?locationId=Dubai
+  body: none
+  auth: none
+}
+
+params:query {
+  locationId: Dubai
+  ~recruiterId: {{recruiterId}}
+}
+
+docs {
+  Needs Hiring reports → View and full hiring access (Super Admin, HR, Talent Acquisition Manager by default; others
+  403). Recruiters (always everyone), totals, funnel, sources, rejection reasons, time to hire by department, open
+  position ageing, hiring manager workload. Enable recruiterId to see one recruiter's jobs only. All time.
+}
+
+tests {
+  test("report (200) — or 403", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body).to.have.property("funnel").with.lengthOf(6);
+  });
+}

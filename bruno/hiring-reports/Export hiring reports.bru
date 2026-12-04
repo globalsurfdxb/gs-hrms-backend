@@ -1,0 +1,28 @@
+meta {
+  name: Export hiring reports
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/hiring/reports/export?locationId=Dubai
+  body: none
+  auth: none
+}
+
+params:query {
+  locationId: Dubai
+  ~recruiterId: {{recruiterId}}
+}
+
+docs {
+  Same access and filters as "Hiring reports". A CSV file: Section, Item, Count, Detail (as the frontend export).
+  Every export is audited (Hiring · hiring.report_exported); at most 10 a minute (429).
+}
+
+tests {
+  test("CSV (200) — or 403 / 429", function () {
+    expect([200, 403, 429]).to.include(res.status);
+    if (res.status === 200) expect(res.getHeader("content-type")).to.contain("text/csv");
+  });
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Hiring dashboard
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/hiring/dashboard?locationId=Dubai
+  body: none
+  auth: none
+}
+
+params:query {
+  locationId: Dubai
+}
+
+docs {
+  Any hiring permission (403 hiring.no_access without one). Each section needs its page's permission and is null
+  without it: approvals (Requisitions), jobs (Jobs), pipeline (Candidates), interviews (Interviews), offers (Offers).
+  Without full hiring access every figure is over your own jobs only. Sign in as GS-058 (Team Lead) to see only
+  approvals, or GS-156 (Recruiter) to see your own jobs. All time; leave locationId out for every location.
+}
+
+tests {
+  test("dashboard (200) — or 403 without hiring access", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body).to.have.all.keys("approvals", "jobs", "pipeline", "interviews", "offers");
+  });
+}

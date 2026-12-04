@@ -88,6 +88,10 @@ Before each step, check the frontend for changes since the commit noted in the s
   Delivery is the `hiring.mail.send` job (idempotent, keyed by message id). Templates, stage emails and
   settings: Offers + full access (Q3 interim); the log: full access; a candidate's emails, outbox, compose, send,
   skip: candidates permission, scoped through the application. Never log or audit a body.
+- Dashboard and reports (step 9a, BR-HIR-044…046, `domain/hiring-reports.ts`, `infrastructure/hiring-reports.repository.ts`):
+  read-only. The repository loads narrow, scoped facts (never contact details or amounts); the figures are worked out
+  in the domain. Dashboard = `@SignedIn` + a section per permission (D1); reports = Hiring reports + full access (D2);
+  the CSV export goes through `csv.ts`, audited, throttled.
 - Audit module name: `Hiring`. Business rules BR-HIR-001… with unit tests named after the id.
 
 ## Do not

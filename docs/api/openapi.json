@@ -11638,6 +11638,243 @@
           "Hiring · Candidate emails"
         ]
       }
+    },
+    "/api/hiring/dashboard": {
+      "get": {
+        "description": "Any hiring permission (403 hiring.no_access without one). Each section needs the permission of its page and is null without it: approvals (Requisitions → View; the requisitions whose current step you decide), jobs (Jobs), pipeline (Candidates), interviews (Interviews), offers (Offers). Without full hiring access every figure is over your own jobs only (BR-HIR-022). All time; one location or all. BR-HIR-044/045.",
+        "operationId": "HiringReportsController_dashboard",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "One location (the location switch); every location if left out",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Hiring dashboard",
+        "tags": [
+          "Hiring · Dashboard & reports"
+        ]
+      }
+    },
+    "/api/hiring/reports": {
+      "get": {
+        "description": "Needs Hiring reports → View and full hiring access (Jobs → View and Requisitions → View); without full access 403 hiring.full_access_required. The Reports page: recruiters (always every recruiter), totals, funnel, sources, rejection reasons, time to hire by department, open position ageing and hiring manager workload — all time, one location or all, and only the jobs of recruiterId when given. BR-HIR-044/046.",
+        "operationId": "HiringReportsController_report",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "One location (the location switch); every location if left out",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "recruiterId",
+            "required": false,
+            "in": "query",
+            "description": "Only the jobs this recruiter recruits for (the recruiter table still lists everyone)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiringReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Hiring reports",
+        "tags": [
+          "Hiring · Dashboard & reports"
+        ]
+      }
+    },
+    "/api/hiring/reports/export": {
+      "get": {
+        "description": "Needs Hiring reports → View and full hiring access (Jobs → View and Requisitions → View); without full access 403 hiring.full_access_required. Same filters as the report; columns Section, Item, Count, Detail (as the frontend export). Every export is audited (Hiring · hiring.report_exported). At most 10 a minute (429).",
+        "operationId": "HiringReportsController_export",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "One location (the location switch); every location if left out",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "recruiterId",
+            "required": false,
+            "in": "query",
+            "description": "Only the jobs this recruiter recruits for (the recruiter table still lists everyone)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Export hiring reports as CSV",
+        "tags": [
+          "Hiring · Dashboard & reports"
+        ]
+      }
     }
   },
   "info": {
@@ -20057,6 +20294,773 @@
         "required": [
           "subject",
           "body"
+        ]
+      },
+      "DashboardApprovalsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Requisitions whose current step you decide (at most 10)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequisitionResponse"
+            }
+          },
+          "total": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "StageCountResponse": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "SCREENING",
+              "TECHNICAL_INTERVIEW",
+              "HR_INTERVIEW",
+              "OFFER",
+              "HIRED"
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 12
+          }
+        },
+        "required": [
+          "stage",
+          "count"
+        ]
+      },
+      "DashboardOpenJobResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "JOB-0004"
+          },
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ON_HOLD",
+              "CLOSED",
+              "FILLED"
+            ]
+          },
+          "department": {
+            "type": "string",
+            "example": "Cloud & Infra"
+          },
+          "positions": {
+            "type": "number",
+            "example": 2
+          },
+          "filled": {
+            "type": "number",
+            "example": 0
+          },
+          "byStage": {
+            "description": "Candidates in each stage now (closed-out ones left out)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageCountResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "status",
+          "department",
+          "positions",
+          "filled",
+          "byStage"
+        ]
+      },
+      "DashboardJobsResponse": {
+        "type": "object",
+        "properties": {
+          "openJobs": {
+            "type": "number",
+            "example": 3
+          },
+          "openPositions": {
+            "type": "number",
+            "example": 5,
+            "description": "Unfilled places on open jobs"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardOpenJobResponse"
+            }
+          }
+        },
+        "required": [
+          "openJobs",
+          "openPositions",
+          "items"
+        ]
+      },
+      "ReportCandidateResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Priya Nair"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "JobRefResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "JOB-0004"
+          },
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title"
+        ]
+      },
+      "DashboardWaitingResponse": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ReportCandidateResponse"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobRefResponse"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "SCREENING",
+              "TECHNICAL_INTERVIEW",
+              "HR_INTERVIEW",
+              "OFFER",
+              "HIRED"
+            ]
+          }
+        },
+        "required": [
+          "applicationId",
+          "candidate",
+          "job",
+          "stage"
+        ]
+      },
+      "DashboardActivityResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "example": "Hana Hussain"
+          },
+          "from": {
+            "type": "string",
+            "example": "SCREENING"
+          },
+          "to": {
+            "type": "string",
+            "example": "TECHNICAL_INTERVIEW",
+            "description": "A stage, or REJECTED / WITHDRAWN / ON_HOLD"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ReportCandidateResponse"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobRefResponse"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "SCREENING",
+              "TECHNICAL_INTERVIEW",
+              "HR_INTERVIEW",
+              "OFFER",
+              "HIRED"
+            ],
+            "description": "Where the application is now"
+          },
+          "exit": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "REJECTED",
+              "WITHDRAWN",
+              "ON_HOLD"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "by",
+          "from",
+          "to",
+          "applicationId",
+          "candidate",
+          "job",
+          "stage",
+          "exit"
+        ]
+      },
+      "DashboardPipelineResponse": {
+        "type": "object",
+        "properties": {
+          "activeCandidates": {
+            "type": "number",
+            "example": 14,
+            "description": "People with an application still in the pipeline"
+          },
+          "funnel": {
+            "description": "Applications that reached each stage (BR-HIR-044)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageCountResponse"
+            }
+          },
+          "waitingForInterviewTotal": {
+            "type": "number",
+            "example": 4
+          },
+          "waitingForInterview": {
+            "description": "Past screening with no interview booked, furthest along first (at most 6)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardWaitingResponse"
+            }
+          },
+          "activity": {
+            "description": "The 6 latest stage changes",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardActivityResponse"
+            }
+          }
+        },
+        "required": [
+          "activeCandidates",
+          "funnel",
+          "waitingForInterviewTotal",
+          "waitingForInterview",
+          "activity"
+        ]
+      },
+      "DashboardInterviewsResponse": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "number",
+            "example": 1
+          },
+          "thisWeek": {
+            "type": "number",
+            "example": 4,
+            "description": "From now to the end of the 7th day, in each location’s time"
+          },
+          "upcoming": {
+            "description": "The next 5 scheduled interviews",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterviewResponse"
+            }
+          }
+        },
+        "required": [
+          "today",
+          "thisWeek",
+          "upcoming"
+        ]
+      },
+      "DashboardOfferRowResponse": {
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "OFF-0003"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ReportCandidateResponse"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-06",
+            "description": "Expiry date (expiring) or joining date (ready to onboard)"
+          },
+          "daysLeft": {
+            "type": "object",
+            "example": 2,
+            "nullable": true,
+            "description": "Days left until expiry; null for ready to onboard"
+          }
+        },
+        "required": [
+          "offerId",
+          "code",
+          "applicationId",
+          "candidate",
+          "date",
+          "daysLeft"
+        ]
+      },
+      "DashboardOffersResponse": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "number",
+            "example": 3,
+            "description": "DRAFT or SENT"
+          },
+          "answered": {
+            "type": "number",
+            "example": 8,
+            "description": "Accepted, declined, or sent and past expiry (BR-HIR-044)"
+          },
+          "accepted": {
+            "type": "number",
+            "example": 6
+          },
+          "acceptanceRate": {
+            "type": "object",
+            "example": 75,
+            "nullable": true,
+            "description": "Accepted ÷ answered, whole percent"
+          },
+          "averageDaysToHire": {
+            "type": "object",
+            "example": 21,
+            "nullable": true,
+            "description": "Average days from applying to accepting"
+          },
+          "expiring": {
+            "description": "Sent, 3 days or less left (from yesterday on)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardOfferRowResponse"
+            }
+          },
+          "readyToOnboard": {
+            "description": "Accepted, no employee yet (soonest joining first)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardOfferRowResponse"
+            }
+          }
+        },
+        "required": [
+          "pending",
+          "answered",
+          "accepted",
+          "acceptanceRate",
+          "averageDaysToHire",
+          "expiring",
+          "readyToOnboard"
+        ]
+      },
+      "DashboardResponse": {
+        "type": "object",
+        "properties": {
+          "approvals": {
+            "nullable": true,
+            "description": "Needs Requisitions → View; null without it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DashboardApprovalsResponse"
+              }
+            ]
+          },
+          "jobs": {
+            "nullable": true,
+            "description": "Needs Jobs → View",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DashboardJobsResponse"
+              }
+            ]
+          },
+          "pipeline": {
+            "nullable": true,
+            "description": "Needs Candidates → View",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DashboardPipelineResponse"
+              }
+            ]
+          },
+          "interviews": {
+            "nullable": true,
+            "description": "Needs Interviews → View",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DashboardInterviewsResponse"
+              }
+            ]
+          },
+          "offers": {
+            "nullable": true,
+            "description": "Needs Offers → View",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DashboardOffersResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "approvals",
+          "jobs",
+          "pipeline",
+          "interviews",
+          "offers"
+        ]
+      },
+      "ReportJobResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "JOB-0004"
+          },
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ON_HOLD",
+              "CLOSED",
+              "FILLED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "status"
+        ]
+      },
+      "ReportRecruiterResponse": {
+        "type": "object",
+        "properties": {
+          "recruiter": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportJobResponse"
+            }
+          },
+          "openJobs": {
+            "type": "number",
+            "example": 2
+          },
+          "activeCandidates": {
+            "type": "number",
+            "example": 9
+          },
+          "applied": {
+            "type": "number",
+            "example": 30
+          },
+          "interviewed": {
+            "type": "number",
+            "example": 11
+          },
+          "offers": {
+            "type": "number",
+            "example": 4,
+            "description": "Offers sent or answered (drafts left out)"
+          },
+          "hired": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "recruiter",
+          "jobs",
+          "openJobs",
+          "activeCandidates",
+          "applied",
+          "interviewed",
+          "offers",
+          "hired"
+        ]
+      },
+      "ReportTotalsResponse": {
+        "type": "object",
+        "properties": {
+          "applications": {
+            "type": "number",
+            "example": 42
+          },
+          "reachedInterview": {
+            "type": "number",
+            "example": 15
+          },
+          "rejected": {
+            "type": "number",
+            "example": 12
+          },
+          "openOver30Days": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "applications",
+          "reachedInterview",
+          "rejected",
+          "openOver30Days"
+        ]
+      },
+      "ReportSourceResponse": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "LINKEDIN",
+              "NAUKRI",
+              "BAYT",
+              "INDEED",
+              "EMPLOYEE_REFERRAL",
+              "AGENCY",
+              "CAREERS_PAGE",
+              "DIRECT"
+            ]
+          },
+          "applied": {
+            "type": "number",
+            "example": 20
+          },
+          "interviewed": {
+            "type": "number",
+            "example": 8
+          },
+          "hired": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "source",
+          "applied",
+          "interviewed",
+          "hired"
+        ]
+      },
+      "ReportReasonResponse": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Skills mismatch"
+          },
+          "count": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ]
+      },
+      "ReportTimeToHireResponse": {
+        "type": "object",
+        "properties": {
+          "department": {
+            "type": "string",
+            "example": "Cloud & Infra"
+          },
+          "hires": {
+            "type": "number",
+            "example": 3
+          },
+          "averageDays": {
+            "type": "number",
+            "example": 24
+          }
+        },
+        "required": [
+          "department",
+          "hires",
+          "averageDays"
+        ]
+      },
+      "ReportAgeingResponse": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/ReportJobResponse"
+          },
+          "daysOpen": {
+            "type": "number",
+            "example": 41
+          },
+          "activeCandidates": {
+            "type": "number",
+            "example": 6
+          }
+        },
+        "required": [
+          "job",
+          "daysOpen",
+          "activeCandidates"
+        ]
+      },
+      "ReportWorkloadResponse": {
+        "type": "object",
+        "properties": {
+          "hiringManager": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "openJobs": {
+            "type": "number",
+            "example": 2
+          },
+          "activeCandidates": {
+            "type": "number",
+            "example": 9
+          }
+        },
+        "required": [
+          "hiringManager",
+          "openJobs",
+          "activeCandidates"
+        ]
+      },
+      "HiringReportResponse": {
+        "type": "object",
+        "properties": {
+          "recruiters": {
+            "description": "Every recruiter, whatever recruiterId says",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportRecruiterResponse"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReportTotalsResponse"
+          },
+          "funnel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageCountResponse"
+            }
+          },
+          "sources": {
+            "description": "Sources with at least one application",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSourceResponse"
+            }
+          },
+          "rejectionReasons": {
+            "description": "Most frequent first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportReasonResponse"
+            }
+          },
+          "timeToHire": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportTimeToHireResponse"
+            }
+          },
+          "ageing": {
+            "description": "Open and on-hold jobs, longest open first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportAgeingResponse"
+            }
+          },
+          "workload": {
+            "description": "Open jobs per hiring manager",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportWorkloadResponse"
+            }
+          }
+        },
+        "required": [
+          "recruiters",
+          "totals",
+          "funnel",
+          "sources",
+          "rejectionReasons",
+          "timeToHire",
+          "ageing",
+          "workload"
         ]
       }
     }
