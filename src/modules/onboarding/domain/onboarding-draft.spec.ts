@@ -34,6 +34,13 @@ describe('BR-ONB-017 draft secrets: sealed, kept when left out, cleared with ""'
       PAN: 'sealed(x)',
     });
   });
+
+  it('a document named __proto__ is an ordinary key, never the prototype', () => {
+    const incoming = JSON.parse('{"__proto__": "x"}') as Record<string, string>;
+    const out = mergeDetails({}, incoming, seal);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
 });
 
 describe('onboarding case rules', () => {

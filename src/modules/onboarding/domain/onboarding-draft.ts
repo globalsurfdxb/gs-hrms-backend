@@ -201,13 +201,18 @@ export function mergeDetails(
   incoming: Record<string, string>,
   seal: Seal,
 ): Record<string, string> {
-  const out: Record<string, string> = { ...stored };
+  // A Map, then Object.fromEntries: document names come from the client, so they are never used to write onto an
+  // object (no prototype pollution through "__proto__").
+  const out = new Map(Object.entries(stored ?? {}));
   for (const [doc, text] of Object.entries(incoming)) {
-    if (text.trim() === '') delete out[doc];
-    else out[doc] = seal(text.trim());
+    if (text.trim() === '') out.delete(doc);
+    else out.set(doc, seal(text.trim()));
   }
-  return out;
+  return Object.fromEntries(out);
 }
+
+/** Document names that must never become object keys. */
+export const RESERVED_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** The joiner's display name from the personal step (India builds it from the parts). */
 export function nameOf(p: PersonalSection | undefined, template: Template): string | null {

@@ -31,6 +31,7 @@ import {
   mergeSecrets,
   nameOf,
   progressOf,
+  RESERVED_KEYS,
   SECTIONS,
   SENSITIVE,
   type BankSection,
@@ -427,9 +428,11 @@ function stale(c: Pick<CaseRecord, 'updatedAt'>, read: string) {
 
 /** Trimmed copies of the text fields sent (undefined left out). */
 function clean<T extends object>(o: T): T {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(o)) if (typeof v === 'string') out[k] = v.trim();
-  return out as T;
+  return Object.fromEntries(
+    Object.entries(o)
+      .filter(([, v]) => typeof v === 'string')
+      .map(([k, v]) => [k, (v as string).trim()]),
+  ) as T;
 }
 
 function checkDocMap(m: Record<string, unknown>, value?: RegExp) {
@@ -438,7 +441,11 @@ function checkDocMap(m: Record<string, unknown>, value?: RegExp) {
     entries.length > DOC_ENTRIES ||
     entries.some(
       ([k, v]) =>
-        k.length > DOC_KEY || typeof v !== 'string' || v.length > DOC_TEXT || (value && v !== '' && !value.test(v)),
+        k.length > DOC_KEY ||
+        RESERVED_KEYS.has(k) ||
+        typeof v !== 'string' ||
+        v.length > DOC_TEXT ||
+        (value && v !== '' && !value.test(v)),
     );
   if (bad) {
     throw new AppError(

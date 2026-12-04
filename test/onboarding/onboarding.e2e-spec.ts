@@ -264,6 +264,19 @@ describe('Onboarding API', () => {
           }).expect(400)
         ).body.code,
       ).toBe('onboarding.invalid_documents');
+      // A document named "__proto__" (raw JSON, so it is a real key) never reaches the prototype: the request
+      // transformer drops it, and the service would refuse it (RESERVED_KEYS) and never writes keys onto objects.
+      const polluting = await w.as.hr
+        .patch(`/api/onboarding/${c.id}`)
+        .set('Origin', ORIGIN)
+        .set('Content-Type', 'application/json')
+        .send(
+          `{"updatedAt":"${c.updatedAt}","documents":{"expiries":{},"details":{"__proto__":"x"},` +
+            `"notifyEmployee":true,"reminderDays":[30],"reminderTo":["HR"]}}`,
+        );
+      expect([200, 400]).toContain(polluting.status);
+      if (polluting.status === 200) expect(Object.keys(polluting.body.documents.details)).toEqual([]);
+      expect(Object.getPrototypeOf(polluting.body.documents ?? {})).toBe(Object.prototype);
       await write('hr', 'patch', `/${c.id}`, { updatedAt: c.updatedAt, step: 11 }).expect(400);
       await write('hr', 'patch', `/${randomUUID()}`, { updatedAt: c.updatedAt }).expect(404);
       await get('hr', '/not-a-uuid').expect(400);
