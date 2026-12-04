@@ -1,0 +1,43 @@
+meta {
+  name: Change job
+  type: http
+  seq: 13
+}
+
+patch {
+  url: {{baseUrl}}/hiring/jobs/{{jobId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "{{jobUpdatedAt}}",
+    "skills": ["Cisco", "SD-WAN", "Fortinet"],
+    "closingDate": "2027-01-31"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("jobUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Jobs → Edit and full hiring access (403 hiring.full_access_required). Run "Get job" first for the updatedAt
+  (409 job.changed). Fields left out keep their value. Only DRAFT, OPEN or ON_HOLD (409 job.not_editable). Checked
+  like a new job (BR-HIR-005); people added to the panel must be active; the designation belongs to the requisition's
+  department and is fixed once someone was hired (409 job.designation_locked). Title, company, department, location,
+  positions, budget and hiring manager stay with the requisition; the recruiter has its own route. Adds a History
+  line naming what changed (BR-HIR-048).
+}
+
+tests {
+  test("changed (200)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.closingDate).to.equal("2027-01-31");
+  });
+}

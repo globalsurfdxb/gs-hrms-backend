@@ -236,17 +236,22 @@ export class JobsRepository {
     });
   }
 
-  /** Applies a change, appends its History line and its audit row. */
+  /** Applies a change, appends its History line and its audit row. `panelIds`: the new interview panel (BR-HIR-048). */
   change(
     before: JobDetailRecord,
     data: Prisma.JobUncheckedUpdateManyInput,
     history: string,
     audit: { action: string; before: Prisma.InputJsonObject; after: Prisma.InputJsonObject },
     actor: AuditActor,
+    panelIds?: string[],
   ) {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.job.updateMany({ where: { id: before.id, updatedAt: before.updatedAt }, data });
       if (count === 0) throw conflict('job.changed', 'This job was changed by someone else. Reload it and try again.');
+      if (panelIds) {
+        await tx.jobPanelMember.deleteMany({ where: { jobId: before.id } });
+        await tx.jobPanelMember.createMany({ data: panelIds.map((employeeId) => ({ jobId: before.id, employeeId })) });
+      }
       await tx.jobEvent.create({
         data: { jobId: before.id, actorId: actor.id, actorLabel: actor.label, text: history },
       });

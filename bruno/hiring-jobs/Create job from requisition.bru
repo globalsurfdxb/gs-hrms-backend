@@ -29,7 +29,10 @@ body:json {
 }
 
 script:post-response {
-  if (res.status === 201) bru.setEnvVar("jobId", res.body.id);
+  if (res.status === 201) {
+    bru.setEnvVar("jobId", res.body.id);
+    bru.setEnvVar("jobUpdatedAt", res.body.updatedAt);
+  }
 }
 
 docs {

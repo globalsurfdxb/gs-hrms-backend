@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsISO8601,
   IsInt,
   IsOptional,
   IsString,
@@ -82,6 +83,7 @@ export class CreateJobDto {
 
   @ApiProperty({ example: '2026-12-15', description: 'YYYY-MM-DD' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'closingDate must be YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })
   closingDate: string;
 
   @ApiPropertyOptional({ example: true, description: 'true = OPEN now; false/omitted = DRAFT' })

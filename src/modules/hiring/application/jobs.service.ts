@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { actorOf } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
-import { AppError, forbidden, notFound } from '../../../shared/errors/app-error.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
+import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
 import { dateOfDay } from '../../../shared/time/calendar-day.js';
 import type { ChangeRecruiterDto } from '../api/dto/change-recruiter.dto.js';
 import type { CreateJobDto } from '../api/dto/create-job.dto.js';
+import type { UpdateJobDto } from '../api/dto/update-job.dto.js';
 import {
   JobDetailResponse,
   JobListResponse,
@@ -15,7 +17,15 @@ import {
 } from '../api/dto/job.response.js';
 import { person } from '../api/dto/common.response.js';
 import type { ListJobsQuery } from '../api/dto/list-jobs.query.js';
-import { assertCanCreateJob, checkJobInput, jobHistory, jobStatusAfter, type JobAction } from '../domain/job.rules.js';
+import {
+  applyJobEdit,
+  assertCanCreateJob,
+  checkJobInput,
+  jobHistory,
+  jobStatusAfter,
+  type JobAction,
+  type JobEditable,
+} from '../domain/job.rules.js';
 import { canChooseRecruiter, canRecruit, handsOver, type RecruiterActor } from '../domain/recruiter.rules.js';
 import { JobsRepository } from '../infrastructure/jobs.repository.js';
 import { assertFullHiringAccess, hasFullHiringAccess, hiringScopeOf } from './hiring-access.js';
@@ -128,6 +138,57 @@ export class JobsService {
       actorOf(user),
     );
     // The TA Manager is told once core/notifications exists (frontend: "JOB-x needs a recruiter").
+    return JobDetailResponse.fromDetail(job, await this.viewerOf(user));
+  }
+
+  /** BR-HIR-048 (Q14): change a job's details — full hiring access, as creating it. */
+  async update(id: string, dto: UpdateJobDto, user: AuthUser): Promise<JobDetailResponse> {
+    const before = await this.found(id, user);
+    assertFullHiringAccess(user);
+    if (before.updatedAt.getTime() !== Date.parse(dto.updatedAt)) {
+      throw conflict('job.changed', 'This job was changed by someone else. Reload it and try again.');
+    }
+    const was: JobEditable = {
+      designationId: before.designation?.id ?? null,
+      description: before.description,
+      skills: before.skills,
+      expMin: before.expMin,
+      expMax: before.expMax,
+      qualifications: before.qualifications,
+      panelIds: before.panel.map((p) => p.employee.id),
+      referralEligible: before.referralEligible,
+      closingDate: before.closingDate.toISOString().slice(0, 10),
+    };
+    const { updatedAt: _version, ...edit } = dto;
+    const { after, changed, history } = applyJobEdit(before, was, edit);
+    if (!changed.length) return JobDetailResponse.fromDetail(before, await this.viewerOf(user));
+
+    if (changed.includes('designationId') && after.designationId) {
+      const d = await this.jobs.designation(after.designationId);
+      if (d?.departmentId !== before.requisition.department.id) {
+        throw new AppError(
+          'job.designation_mismatch',
+          "The designation does not belong to the requisition's department",
+        );
+      }
+    }
+    const added = after.panelIds.filter((p) => !was.panelIds.includes(p));
+    if (added.length) {
+      const active = await this.jobs.activeEmployees(added);
+      if (added.some((p) => !active.has(p))) {
+        throw new AppError('job.invalid_panel', 'Every interviewer must be an active employee');
+      }
+    }
+    const pick = (v: JobEditable) => Object.fromEntries(changed.map((k) => [k, v[k]])) as Prisma.InputJsonObject;
+    const { panelIds, closingDate, ...columns } = after;
+    const job = await this.jobs.change(
+      before,
+      { ...columns, closingDate: dateOfDay(closingDate) },
+      history,
+      { action: 'job.updated', before: pick(was), after: pick(after) },
+      actorOf(user),
+      changed.includes('panelIds') ? panelIds : undefined,
+    );
     return JobDetailResponse.fromDetail(job, await this.viewerOf(user));
   }
 

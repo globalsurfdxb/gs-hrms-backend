@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService, type AuditActor } from '../../../core/audit/audit.service.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
-import type { ApplicationExit, ApplicationStage, CandidateSource, Prisma } from '../../../generated/prisma/client.js';
+import type {
+  ApplicationExit,
+  ApplicationStage,
+  CandidateSource,
+  MailStatus,
+  Prisma,
+} from '../../../generated/prisma/client.js';
 import { conflict } from '../../../shared/errors/app-error.js';
 import { appliedHistory } from '../domain/application.rules.js';
 import { APPLICATION_SUMMARY, STAGE_HISTORY } from './applications.repository.js';
@@ -33,6 +39,9 @@ export interface CandidateData {
   links: string;
   tags: string[];
 }
+
+/** The columns a correction may change (BR-HIR-047) — never location, currency, consent, tags or the creator. */
+export type CandidateEditData = Omit<CandidateData, 'locationId' | 'currency' | 'tags'>;
 
 export interface CandidateFilter {
   q?: string;
@@ -247,6 +256,74 @@ export class CandidatesRepository {
           entityId: before.id,
           before: { tags: before.tags },
           after: { tags },
+        },
+        tx,
+      );
+      return tx.candidate.findUniqueOrThrow({ where: { id: before.id }, select: detailSelect(scope) });
+    });
+  }
+
+  /** BR-HIR-047: a correction, guarded by updatedAt. Emails not yet sent (outbox drafts, queued, failed) follow a new
+      name or address — except those with a private link, which are skipped when the address changes. The audit row names the fields, never their values (contact details, salary — Q8). */
+  update(
+    before: CandidateDetailRecord,
+    data: CandidateEditData,
+    changed: string[],
+    actor: AuditActor,
+    scope: HiringScope,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.candidate
+        .updateMany({ where: { id: before.id, updatedAt: before.updatedAt }, data })
+        .catch(uniqueEmail);
+      if (count === 0) {
+        throw conflict('candidate.changed', 'This candidate was changed by someone else. Reload and try again.');
+      }
+      const unsent = { candidateId: before.id, status: { in: ['DRAFT', 'QUEUED', 'FAILED'] as MailStatus[] } };
+      // A private link (offer, documents) was made for the person at the old address: it is never sent to a new one
+      // (security check M1 — an edited address must not receive someone's signing link). Those emails are skipped;
+      // HR sends the offer again, which issues a fresh link and ends the old one.
+      let linkEmailsSkipped = 0;
+      if (changed.includes('email')) {
+        const withLinks = await tx.mailMessage.findMany({
+          where: { ...unsent, linksCipher: { not: null } },
+          select: { id: true },
+        });
+        if (withLinks.length) {
+          const ids = withLinks.map((m) => m.id);
+          ({ count: linkEmailsSkipped } = await tx.mailMessage.updateMany({
+            where: { id: { in: ids }, status: { in: ['DRAFT', 'QUEUED', 'FAILED'] } },
+            data: { status: 'SKIPPED', errorCode: 'mail.recipient_changed', linksCipher: null },
+          }));
+          for (const id of ids) {
+            await this.audit.record(
+              {
+                ...AUDIT,
+                entityType: 'mail_message',
+                entityId: id,
+                actor,
+                action: 'mail.superseded',
+                after: { reason: 'recipient_changed', candidateId: before.id },
+              },
+              tx,
+            );
+          }
+        }
+      }
+      let unsentEmails = 0;
+      if (changed.includes('name') || changed.includes('email')) {
+        ({ count: unsentEmails } = await tx.mailMessage.updateMany({
+          where: unsent,
+          data: { toName: data.name, toAddress: data.email },
+        }));
+      }
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          action: 'candidate.updated',
+          entityId: before.id,
+          after: { fields: changed, unsentEmailsRedirected: unsentEmails, linkEmailsSkipped },
         },
         tx,
       );

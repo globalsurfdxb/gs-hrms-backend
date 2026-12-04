@@ -10,6 +10,10 @@ get {
   auth: none
 }
 
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("jobUpdatedAt", res.body.updatedAt);
+}
+
 docs {
   Run "Create job from requisition" first — it fills `jobId`. Includes the History tab and `viewer.actions`
   (the status buttons allowed now).

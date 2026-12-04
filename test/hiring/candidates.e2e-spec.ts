@@ -192,10 +192,147 @@ describe('Candidates API', () => {
     await w.send(who, 'post', `/candidates/${c.id}/applications`, { jobId: openJob.id }).expect(403);
     await w.send(who, 'put', `/candidates/${c.id}/tags`, { tags: ['x'] }).expect(403);
     await w.send(who, 'post', `/candidates/${c.id}/notes`, { text: 'x' }).expect(403);
+    await w.send(who, 'patch', `/candidates/${c.id}`, { updatedAt: c.updatedAt, noticeDays: 1 }).expect(403);
+  });
+
+  describe('correcting a candidate (BR-HIR-047, Q17)', () => {
+    const mail = (
+      candidateId: string,
+      status: 'DRAFT' | 'QUEUED' | 'SENT',
+      to: { name: string; email: string },
+      linksCipher: string | null = null,
+    ) =>
+      w.prisma.mailMessage.create({
+        data: {
+          candidateId,
+          trigger: linksCipher ? 'OFFER_SENT' : 'APPLIED',
+          status,
+          linksCipher,
+          fromName: 'GS Careers',
+          fromAddress: 'careers@example.com',
+          toName: to.name,
+          toAddress: to.email,
+          subject: 'Thank you for applying',
+          body: 'Hello',
+          createdByLabel: 'test',
+        },
+      });
+
+    it('HR fixes contact details and salary; unsent emails follow; the audit names fields only', async () => {
+      const c = (
+        await w
+          .send('hr', 'post', '/candidates', {
+            ...w.candidate({ jobId: openJob.id }),
+            currentSalary: '9000',
+            cvName: 'cv.pdf',
+          })
+          .expect(201)
+      ).body;
+      const draft = await mail(c.id, 'DRAFT', c);
+      const sent = await mail(c.id, 'SENT', c);
+      // An offer email still queued, with the candidate's private link (security check M1).
+      const offerMail = await mail(c.id, 'QUEUED', c, 'v1.sealed-link');
+      const email = `fixed.${randomUUID()}@example.com`;
+      const fixed = (
+        await w
+          .send('hr', 'patch', `/candidates/${c.id}`, {
+            updatedAt: c.updatedAt,
+            name: 'Priya  Nair-Menon',
+            email: email.toUpperCase(),
+            currentSalary: '9500',
+            cvName: null,
+          })
+          .expect(200)
+      ).body;
+      expect(fixed).toMatchObject({
+        name: 'Priya Nair-Menon',
+        email,
+        currentSalary: { amount: '9500.00' },
+        cvName: null,
+        tags: c.tags,
+        location: c.location,
+      });
+      expect(await w.prisma.mailMessage.findUniqueOrThrow({ where: { id: draft.id } })).toMatchObject({
+        toName: 'Priya Nair-Menon',
+        toAddress: email,
+      });
+      expect(await w.prisma.mailMessage.findUniqueOrThrow({ where: { id: sent.id } })).toMatchObject({
+        toAddress: c.email,
+      });
+      // The signing link is never sent to the new address: that email is skipped, its link gone.
+      expect(await w.prisma.mailMessage.findUniqueOrThrow({ where: { id: offerMail.id } })).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: 'mail.recipient_changed',
+        linksCipher: null,
+        toAddress: c.email,
+      });
+      expect(await w.prisma.auditLog.count({ where: { entityId: offerMail.id, action: 'mail.superseded' } })).toBe(1);
+      const audit = await w.prisma.auditLog.findFirstOrThrow({
+        where: { entityId: c.id, action: 'candidate.updated' },
+        select: { before: true, after: true },
+      });
+      expect(audit.after).toEqual({
+        fields: ['name', 'email', 'currentSalary', 'cvName'],
+        unsentEmailsRedirected: 1,
+        linkEmailsSkipped: 1,
+      });
+      // The response showed salary: a salary view is audited, as on GET (security check L1).
+      expect(await w.prisma.auditLog.count({ where: { entityId: c.id, action: 'candidate.salary_viewed' } })).toBe(1);
+      expect(JSON.stringify(audit)).not.toMatch(/9500|fixed\./);
+
+      // The version read is now stale.
+      const stale = await w.send('hr', 'patch', `/candidates/${c.id}`, { updatedAt: c.updatedAt, noticeDays: 10 });
+      expect(stale.status).toBe(409);
+      expect(stale.body.code).toBe('candidate.changed');
+      // Nothing to change: no new audit row.
+      await w.send('hr', 'patch', `/candidates/${c.id}`, { updatedAt: fixed.updatedAt, name: fixed.name }).expect(200);
+      expect(await w.prisma.auditLog.count({ where: { entityId: c.id, action: 'candidate.updated' } })).toBe(1);
+    });
+
+    it('the adding rules apply: duplicates (not themselves), referrer, agency, unknown fields', async () => {
+      const a = (await w.send('hr', 'post', '/candidates', w.candidate({ locationId: 'Dubai' })).expect(201)).body;
+      const b = (await w.send('hr', 'post', '/candidates', w.candidate({ locationId: 'Dubai' })).expect(201)).body;
+      const dup = await w.send('hr', 'patch', `/candidates/${b.id}`, { updatedAt: b.updatedAt, email: a.email });
+      expect(dup.status).toBe(409);
+      expect(dup.body).toMatchObject({ code: 'candidate.duplicate', details: { candidateId: a.id } });
+      await w.send('hr', 'patch', `/candidates/${b.id}`, { updatedAt: b.updatedAt, phone: ` ${b.phone} ` }).expect(200);
+      const now = (await w.as.hr.get(`/api/hiring/candidates/${b.id}`).expect(200)).body;
+      const v = { updatedAt: now.updatedAt };
+      expect(
+        (await w.send('hr', 'patch', `/candidates/${b.id}`, { ...v, source: 'EMPLOYEE_REFERRAL' }).expect(400)).body
+          .code,
+      ).toBe('candidate.referrer_required');
+      expect(
+        (await w.send('hr', 'patch', `/candidates/${b.id}`, { ...v, source: 'AGENCY' }).expect(400)).body.code,
+      ).toBe('candidate.agency_required');
+      await w.send('hr', 'patch', `/candidates/${b.id}`, { ...v, locationId: 'Kochi' }).expect(400);
+      await w.send('hr', 'patch', `/candidates/${b.id}`, { ...v, consent: false }).expect(400);
+      const ref = (
+        await w
+          .send('hr', 'patch', `/candidates/${b.id}`, { ...v, source: 'EMPLOYEE_REFERRAL', referrerId: w.id.employee })
+          .expect(200)
+      ).body;
+      expect(ref).toMatchObject({ source: 'EMPLOYEE_REFERRAL', referrer: { id: w.id.employee } });
+    });
+
+    it('a recruiter corrects only candidates on their own jobs (BR-HIR-022)', async () => {
+      const own = await w.job(true, 'recruiter');
+      const mine = (await w.send('hr', 'post', '/candidates', w.candidate({ jobId: own.id })).expect(201)).body;
+      const other = (await w.send('hr', 'post', '/candidates', w.candidate({ locationId: 'Dubai' })).expect(201)).body;
+      await w
+        .send('recruiter', 'patch', `/candidates/${mine.id}`, { updatedAt: mine.updatedAt, noticeDays: 15 })
+        .expect(200);
+      await w
+        .send('recruiter', 'patch', `/candidates/${other.id}`, { updatedAt: other.updatedAt, noticeDays: 15 })
+        .expect(404);
+    });
   });
 
   it('returns 404 for an unknown candidate', async () => {
     await w.as.hr.get(`/api/hiring/candidates/${randomUUID()}`).expect(404);
+    await w
+      .send('hr', 'patch', `/candidates/${randomUUID()}`, { updatedAt: new Date().toISOString(), noticeDays: 1 })
+      .expect(404);
     await w.send('hr', 'post', `/candidates/${randomUUID()}/notes`, { text: 'x' }).expect(404);
   });
 });

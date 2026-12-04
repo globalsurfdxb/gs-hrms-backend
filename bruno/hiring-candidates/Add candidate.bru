@@ -40,6 +40,7 @@ body:json {
 script:post-response {
   if (res.status === 201) {
     bru.setEnvVar("candidateId", res.body.id);
+    bru.setEnvVar("candidateUpdatedAt", res.body.updatedAt);
     if (res.body.applications.length) bru.setEnvVar("applicationId", res.body.applications[0].id);
   }
 }

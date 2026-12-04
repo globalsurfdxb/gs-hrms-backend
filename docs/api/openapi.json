@@ -5085,6 +5085,101 @@
         "tags": [
           "Hiring · Jobs"
         ]
+      },
+      "patch": {
+        "description": "Needs Jobs → Edit and full hiring access (403 hiring.full_access_required otherwise); another job is 404 as for every job route. Send the updatedAt you read (409 job.changed). Fields left out keep their value. Only a DRAFT, OPEN or ON_HOLD job (409 job.not_editable — reopen a closed one first). Checked like a new job (BR-HIR-005): description, at least one skill, experience minimum ≤ maximum, at least one interviewer; people added to the panel must be active employees; the designation must belong to the requisition’s department and is fixed once someone was hired on the job (409 job.designation_locked). Title, company, department, location, positions, budget and hiring manager stay with the requisition; the recruiter has its own route. Interviews already scheduled keep their panel. Adds a History line naming what changed (BR-HIR-048).",
+        "operationId": "JobsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateJobDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Change a job’s details",
+        "tags": [
+          "Hiring · Jobs"
+        ]
       }
     },
     "/api/hiring/requisitions/{id}/job": {
@@ -6190,6 +6285,101 @@
           }
         ],
         "summary": "Get one candidate",
+        "tags": [
+          "Hiring · Candidates"
+        ]
+      },
+      "patch": {
+        "description": "Needs Candidates → Edit. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any candidate; otherwise only candidates on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022), with only those applications; another candidate is 404. Send the updatedAt you read (409 candidate.changed). Fields left out keep their value; null clears an optional one. The rules of adding apply (BR-HIR-007): a new email or phone that another candidate has is 409 candidate.duplicate (details.candidateId only when the caller may see them); a referral needs an active employee as referrer, an agency source the agency. Location, currency, consent, tags and notes are not changed here. Salary needs salary access for one of the candidate’s jobs (403 candidate.salary_not_allowed). Emails not yet sent follow a new name or address (BR-HIR-047), except one with a private link (the offer link), which is skipped on a new address — send the offer again. Audited with the names of the fields changed, never their values.",
+        "operationId": "CandidatesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCandidateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Correct a candidate",
         "tags": [
           "Hiring · Candidates"
         ]
@@ -16601,6 +16791,75 @@
           "closingDate"
         ]
       },
+      "UpdateJobDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "description": "The updatedAt you read (409 job.changed otherwise)"
+          },
+          "designationId": {
+            "type": "string",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a03",
+            "description": "A designation of the requisition's department; fixed once someone was hired on the job"
+          },
+          "description": {
+            "type": "string",
+            "example": "Design, deploy and support client networks."
+          },
+          "skills": {
+            "example": [
+              "Cisco",
+              "Fortinet",
+              "SD-WAN"
+            ],
+            "description": "At least one; trimmed, de-duplicated",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expMin": {
+            "type": "number",
+            "example": 2,
+            "minimum": 0,
+            "maximum": 50
+          },
+          "expMax": {
+            "type": "number",
+            "example": 6,
+            "minimum": 0,
+            "maximum": 50,
+            "description": "At least expMin"
+          },
+          "qualifications": {
+            "type": "string",
+            "example": "CCNA or higher"
+          },
+          "panelIds": {
+            "example": [
+              "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a05"
+            ],
+            "description": "The whole panel; at least one. People added must be active employees.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "referralEligible": {
+            "type": "boolean",
+            "example": true
+          },
+          "closingDate": {
+            "type": "string",
+            "example": "2027-01-15",
+            "description": "YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "updatedAt"
+        ]
+      },
       "ChangeRecruiterDto": {
         "type": "object",
         "properties": {
@@ -17361,6 +17620,114 @@
           "experienceYears",
           "source",
           "consent"
+        ]
+      },
+      "UpdateCandidateDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "description": "The updatedAt you read (409 candidate.changed otherwise)"
+          },
+          "name": {
+            "type": "string",
+            "example": "Priya Nair"
+          },
+          "email": {
+            "type": "string",
+            "example": "priya.nair@example.com",
+            "description": "Stored lower-case; one candidate per email"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+971 50 123 4567",
+            "description": "With the country code; at least 7 digits"
+          },
+          "currentCity": {
+            "type": "object",
+            "example": "Dubai",
+            "nullable": true
+          },
+          "currentCompany": {
+            "type": "object",
+            "example": "Emirates Networks LLC",
+            "nullable": true
+          },
+          "currentTitle": {
+            "type": "object",
+            "example": "Network Engineer",
+            "nullable": true
+          },
+          "experienceYears": {
+            "type": "number",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Total years; one decimal"
+          },
+          "noticeDays": {
+            "type": "number",
+            "example": 30,
+            "minimum": 0,
+            "maximum": 365
+          },
+          "currentSalary": {
+            "type": "object",
+            "example": "9500",
+            "nullable": true,
+            "description": "UAE per month, India per year; needs salary access (403 otherwise); null clears it"
+          },
+          "expectedSalary": {
+            "type": "object",
+            "example": "12000",
+            "nullable": true,
+            "description": "UAE per month, India per year; needs salary access (403 otherwise); null clears it"
+          },
+          "visaStatus": {
+            "type": "object",
+            "example": "Employment visa (transferable)",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "LINKEDIN",
+              "NAUKRI",
+              "BAYT",
+              "INDEED",
+              "EMPLOYEE_REFERRAL",
+              "AGENCY",
+              "CAREERS_PAGE",
+              "DIRECT"
+            ],
+            "example": "EMPLOYEE_REFERRAL"
+          },
+          "referrerId": {
+            "type": "object",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a04",
+            "nullable": true,
+            "description": "Active employee; required when the source is EMPLOYEE_REFERRAL, dropped for other sources"
+          },
+          "agency": {
+            "type": "object",
+            "example": "TalentHub",
+            "nullable": true,
+            "description": "Required when the source is AGENCY, dropped for other sources"
+          },
+          "cvName": {
+            "type": "object",
+            "example": "Priya_Nair_CV_2026.pdf",
+            "nullable": true,
+            "description": "File name only"
+          },
+          "links": {
+            "type": "object",
+            "example": "linkedin.com/in/priya-nair",
+            "nullable": true
+          }
+        },
+        "required": [
+          "updatedAt"
         ]
       },
       "ApplyToJobDto": {
