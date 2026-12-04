@@ -1,0 +1,38 @@
+meta {
+  name: Accept offer
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/public/offer/accept
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Offer-Token: {{offerToken}}
+}
+
+body:json {
+  {
+    "name": "Priya Nair",
+    "signature": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "agree": true
+  }
+}
+
+docs {
+  Public (BR-HIR-014). Only while OPEN and after "Download letter". `name` must be the candidate's name on the offer
+  (change it to yours) — case and accents aside; else 400 offer_link.name_mismatch with the reason. `signature` is
+  the signature pad's PNG (this one is a 1×1 sample). Accepting hires the candidate (stage HIRED, job filled +1).
+  Careful: this changes the offer in your local database for good.
+}
+
+tests {
+  test("accepted (200) — or 400 / 409", function () {
+    expect([200, 400, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.state).to.equal("ACCEPTED");
+  });
+}

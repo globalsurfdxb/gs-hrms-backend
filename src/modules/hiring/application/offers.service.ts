@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { actorOf } from '../../../core/audit/audit.service.js';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../../config/env.js';
+import { actorOf, type AuditActor } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
 import { dateOfDay, dayOf, todayIn } from '../../../shared/time/calendar-day.js';
+import { wallClockIn } from '../../../shared/time/wall-clock.js';
 import type {
   CreateOfferDto,
   ListOffersQuery,
@@ -15,12 +18,14 @@ import type {
 import {
   OfferDetailResponse,
   OfferResponse,
+  OfferSentResponse,
   type OfferListResponse,
   type OfferSummaryResponse,
 } from '../api/dto/offer.response.js';
 import { docsCleared } from '../domain/document.rules.js';
 import { canSeeSalary, type HiringScope } from '../domain/job-scope.js';
 import { letterValues, renderLetter } from '../domain/offer-letter.js';
+import { withSignature } from '../domain/offer-link.js';
 import {
   afterBackOut,
   afterHire,
@@ -38,8 +43,14 @@ import {
   isOverBudget,
   type JobFill,
 } from '../domain/offer.rules.js';
-import { OffersRepository, type OfferDetailRecord, type OfferRecord } from '../infrastructure/offers.repository.js';
+import {
+  OffersRepository,
+  type OfferChange,
+  type OfferDetailRecord,
+  type OfferRecord,
+} from '../infrastructure/offers.repository.js';
 import { hiringScopeOf } from './hiring-access.js';
+import { hashLinkToken, newLinkToken, offerLinkUrl } from './offer-link.token.js';
 import { clean, LettersService } from './letters.service.js';
 
 /* Use cases for offers (spec docs/modules/hiring.md, step 5, BR-HIR-011…013, 016, 027, 028). No HTTP and no Prisma.
@@ -52,6 +63,7 @@ export class OffersService {
   constructor(
     private readonly offers: OffersRepository,
     private readonly letters: LettersService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async list(query: ListOffersQuery, user: AuthUser): Promise<OfferListResponse> {
@@ -227,31 +239,51 @@ export class OffersService {
       throw forbidden('offer.salary_required', 'Only people who may see this offer’s salary can download the letter');
     }
     if (!o.letterHtml) throw conflict('offer.letter_required', 'Prepare the offer letter first');
-    const setup = await this.letters.forOffer(o.location.id, o.company);
-    const title = `Offer letter ${o.code}`;
-    const pdf = await this.letters.letterPdf(o.letterHtml, setup.letterhead, title);
+    const out = await this.letterFile(o, true);
     await this.offers.recordLetterDownload(o.id, actorOf(user));
-    return { pdf, fileName: `Offer_letter_${o.code}.pdf` };
+    return out;
+  }
+
+  /** The letter as a PDF — with the candidate's e-signature block once they signed on the link (BR-HIR-033/034). Used
+      by HR's download and by the candidate's link; the caller checks who may have it. */
+  async letterFile(o: OfferDetailRecord, signedIfAny: boolean): Promise<{ pdf: Buffer; fileName: string }> {
+    if (!o.letterHtml) throw conflict('offer.letter_required', 'Prepare the offer letter first');
+    const png = signedIfAny && o.signedAt && o.signedName ? await this.offers.signature(o.id) : null;
+    let body = o.letterHtml;
+    if (png && o.signedAt && o.signedName) {
+      const { day, time } = wallClockIn(o.signedAt, o.location.timezone);
+      body = withSignature(body, { png, name: o.signedName, day, time });
+    }
+    const setup = await this.letters.forOffer(o.location.id, o.company);
+    const title = `${png ? 'Signed offer letter' : 'Offer letter'} ${o.code}`;
+    const pdf = await this.letters.letterPdf(body, setup.letterhead, title);
+    return { pdf, fileName: `${png ? 'Signed_offer_letter' : 'Offer_letter'}_${o.code}.pdf` };
   }
 
   /** BR-HIR-012: send (or send again) — the letter is ready and the candidate still at Offer on an open job (D7). */
-  async send(id: string, user: AuthUser): Promise<OfferDetailResponse> {
+  async send(id: string, user: AuthUser): Promise<OfferSentResponse> {
     const scope = hiringScopeOf(user);
     const o = await this.found(id, scope);
     assertOfferable(applicationState(o));
     assertCanSend(o.status, o.letterHtml);
     const again = o.status === 'SENT';
+    // BR-HIR-034: a fresh link each time; only its hash is kept, so the link is shown here once.
+    const token = newLinkToken();
+    const now = new Date();
     const saved = await this.offers.change(
       o,
       {
         to: 'SENT',
-        data: { sentAt: new Date(), sentById: user.employeeId },
-        event: again ? `Sent again by ${user.fullName}` : `Sent to the candidate by ${user.fullName}`,
-        audit: { action: again ? 'offer.sent_again' : 'offer.sent' },
+        data: { sentAt: now, sentById: user.employeeId, linkTokenHash: hashLinkToken(token), linkIssuedAt: now },
+        event: again
+          ? `Sent again with a new link by ${user.fullName} (the earlier link no longer works)`
+          : `Sent to the candidate by ${user.fullName}`,
+        audit: { action: again ? 'offer.sent_again' : 'offer.sent', after: { newLink: true } },
       },
       actorOf(user),
     );
-    return this.detail(saved, scope, user);
+    const link = offerLinkUrl(this.config.get('APP_ORIGIN', { infer: true }), token);
+    return OfferSentResponse.fromSent(this.detail(saved, scope, user), link);
   }
 
   /** BR-HIR-027: SENT → DRAFT, so the letter can change or the candidate can be taken out (BR-HIR-009). */
@@ -261,7 +293,13 @@ export class OffersService {
     if (o.status !== 'SENT') throw conflict('offer.not_sent', 'Only an offer that is out with the candidate');
     const saved = await this.offers.change(
       o,
-      { to: 'DRAFT', data: {}, event: `Link withdrawn by ${user.fullName}`, audit: { action: 'offer.link_withdrawn' } },
+      {
+        to: 'DRAFT',
+        // The link stops working at once; a later send issues a new one (BR-HIR-034).
+        data: { linkTokenHash: null, linkIssuedAt: null, viewedAt: null, downloadedAt: null },
+        event: `Link withdrawn by ${user.fullName}`,
+        audit: { action: 'offer.link_withdrawn' },
+      },
       actorOf(user),
     );
     return this.detail(saved, scope, user);
@@ -273,44 +311,66 @@ export class OffersService {
     const o = await this.found(id, scope);
     assertCanRecordResponse(o.status, dto.decision);
     const note = dto.note?.trim() || null;
-    const answered = { respondedAt: new Date(), respondedVia: 'HR' as const, responseNote: note };
     const word = dto.decision === 'ACCEPTED' ? 'Accepted' : 'Declined';
-    const common = {
-      to: dto.decision,
-      event: `${word} recorded by ${user.fullName}`,
-      audit: {
-        action: dto.decision === 'ACCEPTED' ? 'offer.accepted' : 'offer.declined',
-        after: { via: 'HR', hasNote: note !== null },
+    const saved = await this.answer(
+      o,
+      dto.decision,
+      {
+        data: { respondedVia: 'HR', responseNote: note },
+        reason: dto.reason?.trim() || null,
+        event: `${word} recorded by ${user.fullName}`,
+        audit: { via: 'HR', hasNote: note !== null },
       },
+      actorOf(user),
+    );
+    return this.detail(saved, scope, user);
+  }
+
+  /** BR-HIR-013: an answer on a SENT offer, from HR (BR-HIR-028) or the candidate's link (BR-HIR-014) — the caller has
+      checked who answers and how. Accepting hires (the job must still be open, D7) and fills a position; declining
+      takes the candidate out as WITHDRAWN. One transaction, guarded against a concurrent change. */
+  answer(
+    o: OfferDetailRecord,
+    decision: 'ACCEPTED' | 'DECLINED',
+    a: {
+      data: OfferChange['data'];
+      reason: string | null;
+      event: string;
+      audit: NonNullable<OfferChange['audit']['after']>;
+      ip?: string;
+    },
+    actor: AuditActor,
+  ): Promise<OfferDetailRecord> {
+    const common = {
+      to: decision,
+      event: a.event,
+      audit: { action: decision === 'ACCEPTED' ? 'offer.accepted' : 'offer.declined', after: a.audit, ip: a.ip },
     };
-    let saved: OfferDetailRecord;
-    if (dto.decision === 'ACCEPTED') {
-      // D7: a hire fills a position, so the job must still be open (or on hold).
+    const data = { ...a.data, respondedAt: new Date() };
+    if (decision === 'ACCEPTED') {
       assertOfferable(applicationState(o));
       const before = jobFillOf(o);
       const after = afterHire(before);
-      saved = await this.offers.change(
+      return this.offers.change(
         o,
         {
           ...common,
-          data: answered,
+          data,
           application: { change: hireChange(o.application, o.code), action: 'application.hired' },
           job: { before, after, history: fillHistory('hired', o.application.candidate.name, o.code, before, after) },
         },
-        actorOf(user),
-      );
-    } else {
-      saved = await this.offers.change(
-        o,
-        {
-          ...common,
-          data: { ...answered, declineReason: dto.reason?.trim() || null },
-          application: { change: declineChange(o.application), action: 'application.exited' },
-        },
-        actorOf(user),
+        actor,
       );
     }
-    return this.detail(saved, scope, user);
+    return this.offers.change(
+      o,
+      {
+        ...common,
+        data: { ...data, declineReason: a.reason },
+        application: { change: declineChange(o.application), action: 'application.exited' },
+      },
+      actor,
+    );
   }
 
   /** BR-HIR-013: the candidate backed out after accepting, before an employee exists. */

@@ -28,8 +28,15 @@ import { OrgModule } from './modules/org/org.public.js';
         pinoHttp: {
           level: config.get('LOG_LEVEL', { infer: true }),
           transport: config.get('NODE_ENV', { infer: true }) === 'development' ? { target: 'pino-pretty' } : undefined,
-          // Never log credentials or session tokens.
-          redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
+          // Never log credentials or session tokens. The offer-link token travels in X-Offer-Token, and the Referer of a
+          // call from the candidate's page (/offer/respond/<token>) carries it too (security.md §5).
+          redact: [
+            'req.headers.cookie',
+            'req.headers.authorization',
+            'req.headers["x-offer-token"]',
+            'req.headers.referer',
+            'res.headers["set-cookie"]',
+          ],
           autoLogging: { ignore: (req) => req.url?.startsWith('/api/health') ?? false },
         },
       }),

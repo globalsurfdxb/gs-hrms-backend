@@ -59,12 +59,12 @@ Target: **OWASP ASVS Level 2**. The system stores identity documents, bank and s
 
 ## 5. Public surfaces
 
-| Endpoint                               | Controls                                                                                                |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Careers list / apply                   | rate limit, Cloudflare Turnstile, CV malware scan, no "already applied" disclosure                      |
-| Offer response `/offer/respond/:token` | 256-bit token stored hashed, expires with the offer, single response, rate limit, view/download audited |
-| SSO login/callback                     | strict rate limit, state + nonce + PKCE, same-site relative `returnTo` only                             |
-| Health                                 | no versions or internals                                                                                |
+| Endpoint                                                         | Controls                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Careers list / apply                                             | rate limit, Cloudflare Turnstile, CV malware scan, no "already applied" disclosure                                                                                                                                                                                                                                  |
+| Offer response `/offer/respond/:token` (API `/api/public/offer`) | 256-bit token stored hashed, sent in the `X-Offer-Token` header (not the URL), shown to HR once, new on resend, cleared on withdraw; same 404 for every invalid link; expires with the offer (location timezone); single response; per-IP rate limit; origin check on answers; view/download/answer audited with IP |
+| SSO login/callback                                               | strict rate limit, state + nonce + PKCE, same-site relative `returnTo` only                                                                                                                                                                                                                                         |
+| Health                                                           | no versions or internals                                                                                                                                                                                                                                                                                            |
 
 ## 6. HTTP hardening
 

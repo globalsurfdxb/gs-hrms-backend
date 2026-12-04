@@ -7,7 +7,7 @@
   <div class="meta">
     <b>Used by</b><div><span class="chip c-lead">Team Lead</span> as hiring manager · <span class="chip c-hr">HR</span> <span class="chip c-admin">Office Admin</span> <span class="chip c-admin">Super Admin</span> <span class="chip c-hr">Talent Acquisition Manager</span> run hiring · <span class="chip c-hr">Recruiter</span> runs their own jobs · <span class="chip c-emp">Any employee</span> interviews, refers · <span class="chip c-cand">Candidate</span></div>
     <b>Frontend</b><div><code>/hiring/*</code> (dashboard, requisitions, jobs, candidates, interviews, offers, operations, reports), <code>/careers</code>, <code>/offer/respond/[token]</code>, <code>/offer/documents/[token]</code>, <code>/my/interviews</code>, <code>/my/referrals</code>, <code>lib/hiringStore.ts</code></div>
-    <b>Backend</b><div>Phase 2 — in progress, step by step (requisitions, jobs, candidates and pipeline, interviews built; pre-offer documents request / skip, offers, letter templates and the letter PDF built 3 Dec 2026; document files and the candidate's links to follow)</div>
+    <b>Backend</b><div>Phase 2 — in progress, step by step (requisitions, jobs, candidates and pipeline, interviews built; pre-offer documents request / skip, offers, letter templates, the letter PDF and the candidate's offer link built 3 Dec 2026; document files and the documents link to follow)</div>
   </div>
 
   <h2>In short</h2>
@@ -145,8 +145,8 @@ flowchart TD
   W -- yes --> WN["Warning shown"]:::sys --> L
   W -- no --> L["Prepare letter from the template:<br/>the company's own (where letters are per company, e.g. Dubai)<br/>→ else the location's → else the built-in letter<br/>HR may edit the wording while it is a draft"]:::hr
   L -. "download PDF<br/>(salary access, logged)" .-> PDF["Letter PDF with letterhead and footer"]:::sys
-  L --> SND["Send — candidate gets a private link"]:::hr
-  SND --> V["Candidate opens the link,<br/>reads and downloads the PDF"]:::cand
+  L --> SND["Send — HR gets the candidate's private link once<br/>and emails it (send again = new link, old one stops)"]:::hr
+  SND --> V["Candidate opens the link,<br/>reads and downloads the PDF<br/>(answer unlocks after the download)"]:::cand
   V --> D{"Candidate decides<br/>(before expiry)"}:::cand
   D -- "Accept (draws signature +<br/>types full name)" --> ACC["ACCEPTED → candidate HIRED<br/>job filled +1; job FILLED when full"]:::good
   D -- "Decline (reason)" --> DEC["DECLINED<br/>application → Withdrawn"]:::bad
@@ -165,9 +165,10 @@ flowchart TD
     <li><b>HR records the answer</b> for an offer that is out (e.g. given by phone), with an optional note — also
       after the expiry date. Offers are never moved to "expired" and are not approved, even over budget (decided
       3 Dec 2026).</li>
-    <li><b>Built so far</b> (3 Dec 2026): create, the built-in letter, send / send again / withdraw, HR records the
-      answer, withdraw acceptance, letter templates and the letter PDF. Until the candidate's link exists, "send"
-      marks the offer as out and HR emails the PDF. The candidate's link follows (kept, decided 3 Dec 2026).</li>
+    <li><b>Built so far</b> (3 Dec 2026): create, letter from the template, send / send again / withdraw, the
+      candidate's link (read, download, sign and accept, or decline — until the expiry date), HR records the answer,
+      withdraw acceptance, letter PDF. The signed copy can be downloaded from the link until the joining date; HR can
+      always download it. Until emails are sent by the system, HR copies the link into their email (it is shown once).</li>
     <li><b>Offer letters:</b> each location has one letter template; a location can be set to keep one per company
       (Dubai: GS IT, GS Digital, GS AV, GS Security). Without one, the built-in UAE or India letter is used. Each location
       also sets who signs, the parent company's legal name and the footer lines; every letter carries the GS logo. The

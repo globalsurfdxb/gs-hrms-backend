@@ -46,6 +46,23 @@ export class OfferViewerResponse {
   @ApiProperty({ description: 'Salary fields are included' }) canSeeSalary: boolean;
 }
 
+export class OfferLinkStatusResponse {
+  @ApiProperty({ description: 'The candidate’s link works (SENT, or answered — then it shows the outcome)' })
+  active: boolean;
+  @ApiProperty({ type: String, nullable: true, description: 'When the current link was issued (send / send again)' })
+  issuedAt: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'First time the candidate opened the letter' })
+  viewedAt: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'First time the candidate downloaded the letter' })
+  downloadedAt: string | null;
+}
+
+export class OfferSignedResponse {
+  @ApiProperty({ example: 'Hamza Farouk', description: 'The candidate’s name as on file (the typed name matched it)' })
+  name: string;
+  @ApiProperty() at: string;
+}
+
 export class OfferResponse {
   @ApiProperty() id: string;
   @ApiProperty({ example: 'OFF-0001' }) code: string;
@@ -69,8 +86,16 @@ export class OfferResponse {
   @ApiProperty({ type: String, nullable: true }) letterAt: string | null;
   @ApiProperty({ type: String, nullable: true }) sentAt: string | null;
   @ApiProperty({ type: PersonRefResponse, nullable: true }) sentBy: PersonRefResponse | null;
+  @ApiProperty({ type: OfferLinkStatusResponse, description: 'The candidate’s link (step 6b)' })
+  link: OfferLinkStatusResponse;
+  @ApiProperty({
+    type: OfferSignedResponse,
+    nullable: true,
+    description: 'E-signature when the candidate accepted on the link (BR-HIR-014)',
+  })
+  signed: OfferSignedResponse | null;
   @ApiProperty({ type: String, nullable: true }) respondedAt: string | null;
-  @ApiProperty({ enum: ['LINK', 'HR'], nullable: true, description: 'HR = recorded by HR' })
+  @ApiProperty({ enum: ['LINK', 'HR'], nullable: true, description: 'LINK = the candidate; HR = recorded by HR' })
   respondedVia: 'LINK' | 'HR' | null;
   @ApiProperty({ type: String, nullable: true }) responseNote: string | null;
   @ApiProperty({ type: String, nullable: true }) declineReason: string | null;
@@ -102,6 +127,13 @@ export class OfferResponse {
       letterAt: o.letterAt?.toISOString() ?? null,
       sentAt: o.sentAt?.toISOString() ?? null,
       sentBy: o.sentBy ? person(o.sentBy) : null,
+      link: {
+        active: o.linkIssuedAt !== null,
+        issuedAt: o.linkIssuedAt?.toISOString() ?? null,
+        viewedAt: o.viewedAt?.toISOString() ?? null,
+        downloadedAt: o.downloadedAt?.toISOString() ?? null,
+      },
+      signed: o.signedName && o.signedAt ? { name: o.signedName, at: o.signedAt.toISOString() } : null,
       respondedAt: o.respondedAt?.toISOString() ?? null,
       respondedVia: o.respondedVia,
       responseNote: o.responseNote,
@@ -218,6 +250,21 @@ export class OfferDetailResponse extends OfferResponse {
       ) as unknown as IndiaBreakupResponse;
     }
     return r;
+  }
+}
+
+/** Send / send again (BR-HIR-034): the offer plus the candidate's link — shown this once, only its hash is kept. */
+export class OfferSentResponse extends OfferDetailResponse {
+  @ApiProperty({
+    example: 'https://hrms.example.com/offer/respond/3q2-7wJ_uV0aY9Qb1x4kZcR8tLmN5pOe6sDf0gHiJkA',
+    description:
+      'The candidate’s private link. Shown only in this response — copy it into the email to the candidate. Sending ' +
+      'again issues a new link; the earlier one stops working.',
+  })
+  linkUrl: string;
+
+  static fromSent(this: void, detail: OfferDetailResponse, linkUrl: string): OfferSentResponse {
+    return { ...detail, linkUrl };
   }
 }
 

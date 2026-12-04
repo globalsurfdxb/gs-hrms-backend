@@ -8707,7 +8707,7 @@
     },
     "/api/hiring/offers/{id}/letter.pdf": {
       "get": {
-        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. The prepared letter with the letterhead and footer on every page (A4, real text). It carries the salary table, so it needs salary access (403 offer.salary_required) and every download is audited. 409 offer.letter_required before a letter is prepared; 503 pdf.unavailable when the PDF converter is not reachable.",
+        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. The prepared letter with the letterhead and footer on every page (A4, real text) — with the candidate’s e-signature block once they accepted on the link (BR-HIR-034). It carries the salary table, so it needs salary access (403 offer.salary_required) and every download is audited. 409 offer.letter_required before a letter is prepared; 503 pdf.unavailable when the PDF converter is not reachable.",
         "operationId": "OffersController_letterPdf",
         "parameters": [
           {
@@ -8815,7 +8815,7 @@
     },
     "/api/hiring/offers/{id}/send": {
       "post": {
-        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-012: DRAFT → SENT (or SENT again) with a prepared letter that has no unfilled field; the candidate still at Offer on a job that is not closed or filled. While SENT the candidate cannot be rejected, withdrawn, put on hold or moved out of Offer (BR-HIR-009). Until step 6 HR emails the letter; no candidate link is issued yet.",
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-012: DRAFT → SENT (or SENT again) with a prepared letter that has no unfilled field; the candidate still at Offer on a job that is not closed or filled. While SENT the candidate cannot be rejected, withdrawn, put on hold or moved out of Offer (BR-HIR-009). Returns the candidate’s private link in `linkUrl` — shown only in this response (only its hash is kept); HR emails it until step 8 sends mail. Sending again issues a new link and the earlier one stops working (BR-HIR-034).",
         "operationId": "OffersController_send",
         "parameters": [
           {
@@ -8833,7 +8833,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OfferDetailResponse"
+                  "$ref": "#/components/schemas/OfferSentResponse"
                 }
               }
             }
@@ -8902,7 +8902,7 @@
     },
     "/api/hiring/offers/{id}/withdraw-link": {
       "post": {
-        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-027: SENT → DRAFT, so the letter can be changed or the candidate taken out of the pipeline. Only a SENT offer (409).",
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-027: SENT → DRAFT, so the letter can be changed or the candidate taken out of the pipeline. The candidate’s link stops working at once (BR-HIR-034). Only a SENT offer (409).",
         "operationId": "OffersController_withdrawLink",
         "parameters": [
           {
@@ -9178,6 +9178,339 @@
         "summary": "Withdraw an accepted offer (candidate backed out)",
         "tags": [
           "Hiring · Offers"
+        ]
+      }
+    },
+    "/api/public/offer": {
+      "get": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/respond/<token>) goes in the X-Offer-Token header. An unknown, mistyped or withdrawn link is 404 offer_link.invalid. state OPEN shows the letter (opening is recorded once and audited); EXPIRED after the expiry date in the location’s timezone; ACCEPTED / DECLINED show only the outcome — and, after accepting on the link, until when the signed copy can be downloaded (BR-HIR-034).",
+        "operationId": "OfferLinkController_open",
+        "parameters": [
+          {
+            "name": "X-Offer-Token",
+            "in": "header",
+            "description": "The token from the candidate’s offer link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferLinkResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open the offer (candidate)",
+        "tags": [
+          "Hiring · Offer link (candidate, public)"
+        ]
+      }
+    },
+    "/api/public/offer/letter.pdf": {
+      "get": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/respond/<token>) goes in the X-Offer-Token header. An unknown, mistyped or withdrawn link is 404 offer_link.invalid. While OPEN: the letter as a PDF; the first download unlocks the answer (BR-HIR-014). After accepting on the link: the signed copy, until the joining date (BR-HIR-034). Otherwise 409 offer_link.expired / offer_link.no_copy. Every download is audited.",
+        "operationId": "OfferLinkController_pdf",
+        "parameters": [
+          {
+            "name": "X-Offer-Token",
+            "in": "header",
+            "description": "The token from the candidate’s offer link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download the offer letter (candidate)",
+        "tags": [
+          "Hiring · Offer link (candidate, public)"
+        ]
+      }
+    },
+    "/api/public/offer/accept": {
+      "post": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/respond/<token>) goes in the X-Offer-Token header. An unknown, mistyped or withdrawn link is 404 offer_link.invalid. BR-HIR-014: only while OPEN (409 offer_link.expired / offer_link.answered) and after downloading the letter (409 offer_link.download_first). The typed name must be the name on the offer — letters only, first and last name, case and accents aside (400 offer_link.name_mismatch, with the reason in words); a drawn signature (PNG, checked by content, 400 offer_link.signature_invalid, 413 when too large); `agree` ticked. Accepting hires the candidate and fills a position (BR-HIR-013; 409 offer.job_closed when the job is closed or filled). Audited with the IP address as evidence.",
+        "operationId": "OfferLinkController_accept",
+        "parameters": [
+          {
+            "name": "X-Offer-Token",
+            "in": "header",
+            "description": "The token from the candidate’s offer link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptOfferByLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept the offer with an e-signature (candidate)",
+        "tags": [
+          "Hiring · Offer link (candidate, public)"
+        ]
+      }
+    },
+    "/api/public/offer/decline": {
+      "post": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/respond/<token>) goes in the X-Offer-Token header. An unknown, mistyped or withdrawn link is 404 offer_link.invalid. BR-HIR-014: only while OPEN and after downloading the letter; a reason is required. The candidate is taken out of the pipeline as WITHDRAWN \"Offer declined\". Audited with the IP address.",
+        "operationId": "OfferLinkController_decline",
+        "parameters": [
+          {
+            "name": "X-Offer-Token",
+            "in": "header",
+            "description": "The token from the candidate’s offer link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineOfferByLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Decline the offer (candidate)",
+        "tags": [
+          "Hiring · Offer link (candidate, public)"
         ]
       }
     },
@@ -15705,6 +16038,53 @@
           "exit"
         ]
       },
+      "OfferLinkStatusResponse": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "The candidate’s link works (SENT, or answered — then it shows the outcome)"
+          },
+          "issuedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the current link was issued (send / send again)"
+          },
+          "viewedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "First time the candidate opened the letter"
+          },
+          "downloadedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "First time the candidate downloaded the letter"
+          }
+        },
+        "required": [
+          "active",
+          "issuedAt",
+          "viewedAt",
+          "downloadedAt"
+        ]
+      },
+      "OfferSignedResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Hamza Farouk",
+            "description": "The candidate’s name as on file (the typed name matched it)"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "at"
+        ]
+      },
       "OfferViewerResponse": {
         "type": "object",
         "properties": {
@@ -15842,6 +16222,24 @@
               }
             ]
           },
+          "link": {
+            "description": "The candidate’s link (step 6b)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferLinkStatusResponse"
+              }
+            ]
+          },
+          "signed": {
+            "nullable": true,
+            "description": "E-signature when the candidate accepted on the link (BR-HIR-014)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferSignedResponse"
+              }
+            ]
+          },
           "respondedAt": {
             "type": "string",
             "nullable": true
@@ -15853,7 +16251,7 @@
               "HR"
             ],
             "nullable": true,
-            "description": "HR = recorded by HR"
+            "description": "LINK = the candidate; HR = recorded by HR"
           },
           "responseNote": {
             "type": "string",
@@ -15900,6 +16298,8 @@
           "letterAt",
           "sentAt",
           "sentBy",
+          "link",
+          "signed",
           "respondedAt",
           "respondedVia",
           "responseNote",
@@ -16211,6 +16611,24 @@
               }
             ]
           },
+          "link": {
+            "description": "The candidate’s link (step 6b)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferLinkStatusResponse"
+              }
+            ]
+          },
+          "signed": {
+            "nullable": true,
+            "description": "E-signature when the candidate accepted on the link (BR-HIR-014)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferSignedResponse"
+              }
+            ]
+          },
           "respondedAt": {
             "type": "string",
             "nullable": true
@@ -16222,7 +16640,7 @@
               "HR"
             ],
             "nullable": true,
-            "description": "HR = recorded by HR"
+            "description": "LINK = the candidate; HR = recorded by HR"
           },
           "responseNote": {
             "type": "string",
@@ -16316,6 +16734,8 @@
           "letterAt",
           "sentAt",
           "sentBy",
+          "link",
+          "signed",
           "respondedAt",
           "respondedVia",
           "responseNote",
@@ -16405,6 +16825,263 @@
           }
         }
       },
+      "OfferSentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "OFF-0001"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SENT",
+              "ACCEPTED",
+              "DECLINED"
+            ]
+          },
+          "candidate": {
+            "description": "The candidate (id and name)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "job": {
+            "$ref": "#/components/schemas/OfferJobResponse"
+          },
+          "application": {
+            "$ref": "#/components/schemas/OfferApplicationResponse"
+          },
+          "company": {
+            "description": "The issuing company",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "location": {
+            "description": "id is the location id, e.g. Dubai",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "AED"
+          },
+          "payPeriod": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ],
+            "description": "UAE amounts are per month, India per year (CTC)"
+          },
+          "total": {
+            "description": "Only with salary access",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyResponse"
+              }
+            ]
+          },
+          "overBudget": {
+            "type": "boolean",
+            "description": "Above the requisition’s maximum budget (a flag, Q1). Only with salary access"
+          },
+          "joiningDate": {
+            "type": "string",
+            "example": "2027-01-04"
+          },
+          "probationMonths": {
+            "type": "number",
+            "example": 6
+          },
+          "expiryDate": {
+            "type": "string",
+            "example": "2026-12-10"
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "The expiry date has passed in the location’s timezone"
+          },
+          "letterPrepared": {
+            "type": "boolean",
+            "description": "A letter has been prepared"
+          },
+          "letterAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
+          "link": {
+            "description": "The candidate’s link (step 6b)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferLinkStatusResponse"
+              }
+            ]
+          },
+          "signed": {
+            "nullable": true,
+            "description": "E-signature when the candidate accepted on the link (BR-HIR-014)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferSignedResponse"
+              }
+            ]
+          },
+          "respondedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "respondedVia": {
+            "type": "string",
+            "enum": [
+              "LINK",
+              "HR"
+            ],
+            "nullable": true,
+            "description": "LINK = the candidate; HR = recorded by HR"
+          },
+          "responseNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "declineReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "employeeId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set once onboarding creates the employee (step 9)"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/OfferViewerResponse"
+          },
+          "lines": {
+            "description": "The salary lines, in order. Only with salary access, and only on the detail (not in the list)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferLineResponse"
+            }
+          },
+          "letterHtml": {
+            "type": "string",
+            "nullable": true,
+            "description": "The prepared letter body (HTML rendered by the server; add the letterhead to show it)"
+          },
+          "letterTemplate": {
+            "type": "string",
+            "nullable": true,
+            "example": "BUILT_IN:UAE",
+            "description": "Which template made the letter: BUILT_IN:<country> or TEMPLATE:<version id>"
+          },
+          "letterEdited": {
+            "type": "boolean",
+            "description": "HR changed the merged letter for this candidate (step 6a)"
+          },
+          "letterSignatory": {
+            "nullable": true,
+            "description": "Who signs, as printed when the letter was prepared",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferSignatoryResponse"
+              }
+            ]
+          },
+          "events": {
+            "description": "Timeline, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferEventResponse"
+            }
+          },
+          "indiaBreakup": {
+            "description": "Monthly India breakup (BR-HIR-016); INR offers with salary access only",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IndiaBreakupResponse"
+              }
+            ]
+          },
+          "linkUrl": {
+            "type": "string",
+            "example": "https://hrms.example.com/offer/respond/3q2-7wJ_uV0aY9Qb1x4kZcR8tLmN5pOe6sDf0gHiJkA",
+            "description": "The candidate’s private link. Shown only in this response — copy it into the email to the candidate. Sending again issues a new link; the earlier one stops working."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "candidate",
+          "job",
+          "application",
+          "company",
+          "location",
+          "currency",
+          "payPeriod",
+          "joiningDate",
+          "probationMonths",
+          "expiryDate",
+          "expired",
+          "letterPrepared",
+          "letterAt",
+          "sentAt",
+          "sentBy",
+          "link",
+          "signed",
+          "respondedAt",
+          "respondedVia",
+          "responseNote",
+          "declineReason",
+          "employeeId",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "viewer",
+          "letterHtml",
+          "letterTemplate",
+          "letterEdited",
+          "letterSignatory",
+          "events",
+          "linkUrl"
+        ]
+      },
       "RecordOfferResponseDto": {
         "type": "object",
         "properties": {
@@ -16439,6 +17116,170 @@
           "reason": {
             "type": "string",
             "example": "Took another offer",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "OfferLinkJobResponse": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "department": {
+            "type": "string",
+            "example": "Network Engineering"
+          }
+        },
+        "required": [
+          "title",
+          "department"
+        ]
+      },
+      "OfferLinkLocationResponse": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "UAE",
+              "INDIA"
+            ]
+          }
+        },
+        "required": [
+          "city",
+          "country"
+        ]
+      },
+      "OfferLinkResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "EXPIRED",
+              "ACCEPTED",
+              "DECLINED"
+            ],
+            "description": "OPEN: read, download, then accept or decline. EXPIRED: past the expiry date (location timezone) — contact HR. ACCEPTED / DECLINED: the outcome only"
+          },
+          "code": {
+            "type": "string",
+            "example": "OFF-0001",
+            "description": "To mention when writing to HR"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "Hamza"
+          },
+          "company": {
+            "type": "string",
+            "example": "Global Surf IT LLC",
+            "description": "The issuing company"
+          },
+          "job": {
+            "$ref": "#/components/schemas/OfferLinkJobResponse"
+          },
+          "location": {
+            "$ref": "#/components/schemas/OfferLinkLocationResponse"
+          },
+          "joiningDate": {
+            "type": "string",
+            "example": "2027-01-04"
+          },
+          "expiryDate": {
+            "type": "string",
+            "example": "2026-12-10"
+          },
+          "probationMonths": {
+            "type": "number",
+            "example": 6
+          },
+          "downloaded": {
+            "type": "boolean",
+            "description": "The letter was downloaded on this link — the answer is unlocked"
+          },
+          "letterHtml": {
+            "type": "string",
+            "nullable": true,
+            "description": "The letter body (sanitised HTML; letterhead and footer are added by the PDF). Only while OPEN"
+          },
+          "respondedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "signedName": {
+            "type": "string",
+            "nullable": true,
+            "description": "ACCEPTED on the link: the name it was signed with"
+          },
+          "signedCopyUntil": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-04",
+            "description": "ACCEPTED on the link: the signed PDF can be downloaded from the link until this date (BR-HIR-034)"
+          }
+        },
+        "required": [
+          "state",
+          "code",
+          "firstName",
+          "company",
+          "job",
+          "location",
+          "joiningDate",
+          "expiryDate",
+          "probationMonths",
+          "downloaded",
+          "letterHtml",
+          "respondedAt",
+          "signedName",
+          "signedCopyUntil"
+        ]
+      },
+      "AcceptOfferByLinkDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Hamza Farouk",
+            "maxLength": 200,
+            "description": "Typed full name; must be the name on the offer (case, accents and spacing aside)"
+          },
+          "signature": {
+            "type": "string",
+            "example": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA…",
+            "maxLength": 200030,
+            "description": "The drawn signature as a PNG data URL (signature pad), at most 150 kB and 2000 × 2000 px"
+          },
+          "agree": {
+            "type": "boolean",
+            "example": true,
+            "description": "Ticked \"I have read the offer letter and accept the position and terms\""
+          }
+        },
+        "required": [
+          "name",
+          "signature",
+          "agree"
+        ]
+      },
+      "DeclineOfferByLinkDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "I accepted another offer",
             "maxLength": 500
           }
         },
