@@ -85,3 +85,73 @@ export function checkCandidateInput(i: CandidateInputCheck): CheckedCandidate {
     tags: normaliseTags(i.tags),
   };
 }
+
+/** What can be corrected on a candidate (BR-HIR-047). Amounts are decimal strings ("9000.00"). */
+export interface CandidateEditable {
+  name: string;
+  email: string;
+  phone: string;
+  currentCity: string;
+  currentCompany: string;
+  currentTitle: string;
+  experienceYears: number;
+  noticeDays: number;
+  currentSalary: string | null;
+  expectedSalary: string | null;
+  visaStatus: string;
+  source: CandidateSource;
+  referrerId: string | null;
+  agency: string | null;
+  cvName: string | null;
+  links: string;
+}
+
+export type CandidateEdit = { [K in keyof CandidateEditable]?: CandidateEditable[K] | null };
+
+const money = (v: string | null) => (v === null ? null : Number(v).toFixed(2));
+const text = (v: string | null | undefined, keep: string) => (v === undefined ? keep : (v?.trim() ?? ''));
+
+/** BR-HIR-047 (Q17): the edit laid over the current values — a field left out keeps its value, null clears an
+    optional one — checked with the same rules as adding (BR-HIR-007). Returns the result and the fields that changed. */
+export function applyCandidateEdit(
+  before: CandidateEditable,
+  e: CandidateEdit,
+): { after: CandidateEditable; changed: (keyof CandidateEditable)[]; phoneKey: string } {
+  const source = e.source ?? before.source;
+  const checked = checkCandidateInput({
+    name: e.name ?? before.name,
+    email: e.email ?? before.email,
+    phone: e.phone ?? before.phone,
+    source,
+    // A source switched to referral or agency needs the referrer / agency sent with it (or already stored).
+    referrerId: e.referrerId === undefined ? before.referrerId : e.referrerId,
+    agency: e.agency === undefined ? before.agency : e.agency,
+    consent: true,
+    tags: [],
+  });
+  const after: CandidateEditable = {
+    name: checked.name,
+    email: checked.email,
+    phone: checked.phone,
+    currentCity: text(e.currentCity, before.currentCity),
+    currentCompany: text(e.currentCompany, before.currentCompany),
+    currentTitle: text(e.currentTitle, before.currentTitle),
+    experienceYears: e.experienceYears ?? before.experienceYears,
+    noticeDays: e.noticeDays ?? before.noticeDays,
+    currentSalary: e.currentSalary === undefined ? money(before.currentSalary) : money(e.currentSalary),
+    expectedSalary: e.expectedSalary === undefined ? money(before.expectedSalary) : money(e.expectedSalary),
+    visaStatus: text(e.visaStatus, before.visaStatus),
+    source,
+    referrerId: checked.referrerId,
+    agency: checked.agency,
+    cvName: e.cvName === undefined ? before.cvName : e.cvName,
+    links: text(e.links, before.links),
+  };
+  const was: CandidateEditable = {
+    ...before,
+    currentSalary: money(before.currentSalary),
+    expectedSalary: money(before.expectedSalary),
+  };
+  const changed = (Object.keys(after) as (keyof CandidateEditable)[]).filter((k) => after[k] !== was[k]);
+  return { after, changed, phoneKey: checked.phoneKey };
+}

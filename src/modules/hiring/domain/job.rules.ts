@@ -94,3 +94,73 @@ export const jobHistory = {
     from ? `Recruiter changed from ${from} to ${to}` : `${to} chosen as the recruiter`,
   handedOver: (taManager: string) => `Handed to ${taManager} (Talent Acquisition Manager) to choose the recruiter`,
 };
+
+/** What can be changed on a job after it is created (BR-HIR-048). Title, company, department, location, positions,
+    budget and hiring manager stay with the requisition; the recruiter has its own route, the status its actions. */
+export interface JobEditable {
+  designationId: string | null;
+  description: string;
+  skills: string[];
+  expMin: number;
+  expMax: number;
+  qualifications: string;
+  /** Sorted, so the same people in another order is no change. */
+  panelIds: string[];
+  referralEligible: boolean;
+  /** YYYY-MM-DD */
+  closingDate: string;
+}
+
+export type JobEdit = Partial<JobEditable>;
+
+const JOB_FIELD_LABEL: Record<keyof JobEditable, string> = {
+  designationId: 'designation',
+  description: 'description',
+  skills: 'key skills',
+  expMin: 'experience',
+  expMax: 'experience',
+  qualifications: 'qualifications',
+  panelIds: 'interviewers',
+  referralEligible: 'referral eligibility',
+  closingDate: 'closing date',
+};
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** BR-HIR-048 (Q14): a job is changed while DRAFT, OPEN or ON_HOLD — not once CLOSED or FILLED (reopen first). The
+    edit is laid over the current values (left out = unchanged) and checked like a new job (BR-HIR-005). The
+    designation is fixed once someone was hired on the job (their offer and employee record carry it). */
+export function applyJobEdit(
+  job: { status: JobStatus; filled: number },
+  before: JobEditable,
+  e: JobEdit,
+): { after: JobEditable; changed: (keyof JobEditable)[]; history: string } {
+  if (job.status === 'CLOSED' || job.status === 'FILLED') {
+    throw conflict('job.not_editable', `A ${JOB_STATUS_LABEL[job.status].toLowerCase()} job cannot be changed`);
+  }
+  const checked = checkJobInput({
+    description: e.description ?? before.description,
+    skills: e.skills ?? before.skills,
+    expMin: e.expMin ?? before.expMin,
+    expMax: e.expMax ?? before.expMax,
+    panelIds: e.panelIds ?? before.panelIds,
+  });
+  const after: JobEditable = {
+    designationId: e.designationId === undefined ? before.designationId : e.designationId,
+    description: checked.description,
+    skills: checked.skills,
+    expMin: checked.expMin,
+    expMax: checked.expMax,
+    qualifications: e.qualifications === undefined ? before.qualifications : e.qualifications.trim(),
+    panelIds: [...checked.panelIds].sort(),
+    referralEligible: e.referralEligible ?? before.referralEligible,
+    closingDate: e.closingDate ?? before.closingDate,
+  };
+  const was = { ...before, panelIds: [...before.panelIds].sort() };
+  const changed = (Object.keys(after) as (keyof JobEditable)[]).filter((k) => !same(after[k], was[k]));
+  if (changed.includes('designationId') && job.filled > 0) {
+    throw conflict('job.designation_locked', 'The designation cannot change once someone was hired on this job');
+  }
+  const labels = [...new Set(changed.map((k) => JOB_FIELD_LABEL[k]))];
+  return { after, changed, history: labels.length ? `Details changed: ${labels.join(', ')}` : '' };
+}

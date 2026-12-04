@@ -25,7 +25,7 @@ export async function hiringWorld(app: INestApplication<App>) {
   });
 
   const future = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-  const send = (who: Who, method: 'post' | 'put', path: string, body?: object) =>
+  const send = (who: Who, method: 'post' | 'put' | 'patch', path: string, body?: object) =>
     as[who][method](`/api/hiring${path}`).set('Origin', ORIGIN).send(body);
 
   /** A job from a fully approved requisition; OPEN unless publish is false. Recruited by the Talent Acquisition

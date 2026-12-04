@@ -10,6 +10,10 @@ get {
   auth: none
 }
 
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("candidateUpdatedAt", res.body.updatedAt);
+}
+
 docs {
   Needs Candidates → View. Notes, applications and their stage history. Salary only for HR / Super Admin and the
   hiring manager of one of the candidate's jobs; viewing it is audited.

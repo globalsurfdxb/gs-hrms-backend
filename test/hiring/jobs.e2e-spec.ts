@@ -17,7 +17,7 @@ describe('Jobs API', () => {
   let ref: { companyId: string; departmentId: string; designationId: string; otherDesignationId: string };
 
   const future = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-  const send = (who: Who, method: 'post' | 'put', path: string, body?: object) =>
+  const send = (who: Who, method: 'post' | 'put' | 'patch', path: string, body?: object) =>
     as[who][method](`/api/hiring${path}`).set('Origin', ORIGIN).send(body);
   const jobBody = (patch: Record<string, unknown> = {}) => ({
     description: 'Design, deploy and support client networks.',
@@ -295,6 +295,84 @@ describe('Jobs API', () => {
     }
   });
 
+  describe('changing a job (BR-HIR-048, Q14)', () => {
+    it('HR changes the details and the panel; History names what changed; the audit has before and after', async () => {
+      const req = await approvedRequisition();
+      const job = (await send('hr', 'post', `/requisitions/${req.id}/job`, jobBody({ publish: true })).expect(201))
+        .body;
+      const changed = (
+        await send('hr', 'patch', `/jobs/${job.id}`, {
+          updatedAt: job.updatedAt,
+          skills: ['Cisco', 'SD-WAN', 'Fortinet'],
+          panelIds: [id.teamLead, id.hr],
+          closingDate: future(60),
+          designationId: ref.designationId,
+        }).expect(200)
+      ).body;
+      expect(changed).toMatchObject({
+        status: 'OPEN',
+        skills: ['Cisco', 'SD-WAN', 'Fortinet'],
+        closingDate: future(60),
+      });
+      expect(changed.panel.map((p: { id: string }) => p.id).sort()).toEqual([id.teamLead, id.hr].sort());
+      expect(changed.history.at(-1).text).toBe('Details changed: key skills, interviewers, closing date');
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { entityId: job.id, action: 'job.updated' },
+        select: { before: true, after: true },
+      });
+      expect(audit.before).toMatchObject({ closingDate: future(30), skills: ['Cisco', 'SD-WAN'] });
+      expect(audit.after).toMatchObject({ closingDate: future(60) });
+      expect(Object.keys(audit.after as object).sort()).toEqual(['closingDate', 'panelIds', 'skills']);
+
+      expect(
+        (await send('hr', 'patch', `/jobs/${job.id}`, { updatedAt: job.updatedAt, expMax: 9 }).expect(409)).body.code,
+      ).toBe('job.changed');
+      // Nothing to change: no History line, no audit row.
+      await send('hr', 'patch', `/jobs/${job.id}`, { updatedAt: changed.updatedAt, expMax: 6 }).expect(200);
+      expect(await prisma.jobEvent.count({ where: { jobId: job.id, text: { startsWith: 'Details changed' } } })).toBe(
+        1,
+      );
+    });
+
+    it('checks the edit like a new job, refuses a closed job and a designation from another department', async () => {
+      const req = await approvedRequisition();
+      const job = (await send('hr', 'post', `/requisitions/${req.id}/job`, jobBody({ publish: true })).expect(201))
+        .body;
+      const v = { updatedAt: job.updatedAt };
+      const code = async (body: object, status = 400) =>
+        (await send('hr', 'patch', `/jobs/${job.id}`, { ...v, ...body }).expect(status)).body.code;
+      expect(await code({ expMin: 9 })).toBe('job.invalid_experience');
+      expect(await code({ skills: ['  '] })).toBe('job.skills_required');
+      expect(await code({ panelIds: [randomUUID()] })).toBe('job.invalid_panel');
+      expect(await code({ designationId: ref.otherDesignationId })).toBe('job.designation_mismatch');
+      expect(await code({ recruiterId: id.recruiter })).toBe('request.invalid');
+      expect(await code({ status: 'CLOSED' })).toBe('request.invalid');
+      // A date that does not exist is a 400, not a database error (security check L2) — on create too.
+      expect(await code({ closingDate: '2027-02-30' })).toBe('request.invalid');
+      expect(await code({ closingDate: '2027-13-01' })).toBe('request.invalid');
+      const other = await approvedRequisition();
+      await send('hr', 'post', `/requisitions/${other.id}/job`, jobBody({ closingDate: '2027-13-01' })).expect(400);
+
+      const closed = (await send('hr', 'post', `/jobs/${job.id}/close`).expect(200)).body;
+      const res = await send('hr', 'patch', `/jobs/${job.id}`, { updatedAt: closed.updatedAt, expMax: 9 }).expect(409);
+      expect(res.body.code).toBe('job.not_editable');
+    });
+
+    it('needs full hiring access: the recruiter of the job gets 403; an unknown job is 404', async () => {
+      const req = await approvedRequisition();
+      const job = (await send('hr', 'post', `/requisitions/${req.id}/job`, jobBody({ publish: true })).expect(201))
+        .body;
+      const own = (
+        await send('taManager', 'put', `/jobs/${job.id}/recruiter`, { recruiterId: id.recruiter }).expect(200)
+      ).body;
+      const res = await send('recruiter', 'patch', `/jobs/${job.id}`, { updatedAt: own.updatedAt, expMax: 9 }).expect(
+        403,
+      );
+      expect(res.body.code).toBe('hiring.full_access_required');
+      await send('hr', 'patch', `/jobs/${randomUUID()}`, { updatedAt: own.updatedAt, expMax: 9 }).expect(404);
+    });
+  });
+
   it.each(['teamLead', 'officeAdmin', 'employee'] as Who[])('gives %s no access to jobs', async (who) => {
     const req = await approvedRequisition();
     const job = (await send('hr', 'post', `/requisitions/${req.id}/job`, jobBody()).expect(201)).body;
@@ -302,6 +380,7 @@ describe('Jobs API', () => {
     await as[who].get(`/api/hiring/jobs/${job.id}`).expect(403);
     await send(who, 'post', `/jobs/${job.id}/open`).expect(403);
     await send(who, 'put', `/jobs/${job.id}/recruiter`, { recruiterId: id[who] }).expect(403);
+    await send(who, 'patch', `/jobs/${job.id}`, { updatedAt: job.updatedAt, expMax: 9 }).expect(403);
     const other = await approvedRequisition();
     await send(who, 'post', `/requisitions/${other.id}/job`, jobBody()).expect(403);
   });

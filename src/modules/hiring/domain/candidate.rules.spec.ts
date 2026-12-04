@@ -5,6 +5,8 @@ import {
   normaliseTags,
   phoneKey,
   type CandidateInputCheck,
+  applyCandidateEdit,
+  type CandidateEditable,
 } from './candidate.rules.js';
 
 const code = (fn: () => unknown) => {
@@ -64,5 +66,55 @@ describe('BR-HIR-007 candidate input', () => {
     expect(phoneKey('+91 98765 43210')).toBe('876543210');
     expect(duplicateKeys(' A@B.com ', '050 123 4567')).toEqual({ email: 'a@b.com', phoneKey: '501234567' });
     expect(duplicateKeys('', '12345')).toEqual({ email: null, phoneKey: null });
+  });
+});
+
+describe('BR-HIR-047 correcting a candidate', () => {
+  const before: CandidateEditable = {
+    name: 'Priya Nair',
+    email: 'priya@example.com',
+    phone: '+971 50 123 4567',
+    currentCity: 'Dubai',
+    currentCompany: 'Emirates Networks',
+    currentTitle: 'Network Engineer',
+    experienceYears: 4.5,
+    noticeDays: 30,
+    currentSalary: '9000.00',
+    expectedSalary: null,
+    visaStatus: '',
+    source: 'LINKEDIN',
+    referrerId: null,
+    agency: null,
+    cvName: 'cv.pdf',
+    links: '',
+  };
+
+  it('keeps what is left out, clears what is null, and lists only real changes', () => {
+    const r = applyCandidateEdit(before, {
+      email: ' Priya.Nair@Example.com ',
+      currentSalary: '9000',
+      expectedSalary: '11000.5',
+      cvName: null,
+      currentCity: null,
+    });
+    expect(r.after).toMatchObject({
+      name: 'Priya Nair',
+      email: 'priya.nair@example.com',
+      currentSalary: '9000.00',
+      expectedSalary: '11000.50',
+      cvName: null,
+      currentCity: '',
+    });
+    expect(r.changed).toEqual(['email', 'currentCity', 'expectedSalary', 'cvName']);
+    expect(applyCandidateEdit(before, {}).changed).toEqual([]);
+  });
+
+  it('applies the adding rules: phone digits, referrer for a referral, agency for an agency', () => {
+    expect(() => applyCandidateEdit(before, { phone: '12-34' })).toThrow(/phone/);
+    expect(() => applyCandidateEdit(before, { source: 'EMPLOYEE_REFERRAL' })).toThrow(/referring/);
+    expect(() => applyCandidateEdit(before, { source: 'AGENCY', agency: '  ' })).toThrow(/agency/);
+    const r = applyCandidateEdit({ ...before, source: 'AGENCY', agency: 'TalentHub' }, { source: 'DIRECT' });
+    expect(r.after.agency).toBeNull();
+    expect(r.changed).toEqual(['source', 'agency']);
   });
 });

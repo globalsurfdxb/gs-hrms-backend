@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { actorOf } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
-import { AppError, forbidden, notFound } from '../../../shared/errors/app-error.js';
+import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
 import type { ApplyToJobDto, CandidateNoteDto, CandidateTagsDto } from '../api/dto/candidate-actions.dto.js';
 import type { CandidateSummaryQuery, DuplicatesQuery, ListCandidatesQuery } from '../api/dto/candidate-queries.js';
 import { ApplicationDetailResponse } from '../api/dto/application.response.js';
@@ -14,8 +14,9 @@ import {
   DuplicateCandidateResponse,
 } from '../api/dto/candidate.response.js';
 import type { CreateCandidateDto } from '../api/dto/create-candidate.dto.js';
+import type { UpdateCandidateDto } from '../api/dto/update-candidate.dto.js';
 import { assertCanApply } from '../domain/application.rules.js';
-import { checkCandidateInput, duplicateKeys, normaliseTags } from '../domain/candidate.rules.js';
+import { applyCandidateEdit, checkCandidateInput, duplicateKeys, normaliseTags } from '../domain/candidate.rules.js';
 import { canSeeSalary, type HiringScope, type JobParties } from '../domain/job-scope.js';
 import { ApplicationsRepository } from '../infrastructure/applications.repository.js';
 import { CandidatesRepository, type CandidateDetailRecord } from '../infrastructure/candidates.repository.js';
@@ -58,12 +59,7 @@ export class CandidatesService {
   }
 
   async get(id: string, user: AuthUser): Promise<CandidateDetailResponse> {
-    const c = await this.found(id, user);
-    const viewer = viewerOf(user, c);
-    if (viewer.canSeeSalary && (c.currentSalary || c.expectedSalary)) {
-      await this.candidates.recordSalaryView(c.id, actorOf(user));
-    }
-    return CandidateDetailResponse.fromDetail(c, viewer);
+    return this.detail(await this.found(id, user), user);
   }
 
   /** BR-HIR-007: the form's "already in the system" warning — only candidates the caller may see, so the check
@@ -114,24 +110,7 @@ export class CandidatesService {
     if (checked.referrerId && !(await this.candidates.isActiveEmployee(checked.referrerId))) {
       throw new AppError('candidate.invalid_referrer', 'The referrer must be an active employee');
     }
-    const [dup] = await this.candidates.duplicates(duplicateKeys(checked.email, checked.phone));
-    if (dup && !(await this.candidates.isVisible(dup.id, scope))) {
-      // Someone the caller may not see: say so without naming or pointing at them (BR-HIR-022).
-      throw new AppError(
-        'candidate.duplicate',
-        'Someone with this email or phone number is already in the system. Ask HR or the Talent Acquisition team ' +
-          'to add them to your job.',
-        409,
-      );
-    }
-    if (dup) {
-      throw new AppError(
-        'candidate.duplicate',
-        `${dup.name} is already in the system with the same email or phone number`,
-        409,
-        { candidateId: dup.id },
-      );
-    }
+    await this.assertNoDuplicate(checked.email, checked.phone, scope);
 
     const created = await this.candidates.create(
       {
@@ -156,6 +135,85 @@ export class CandidatesService {
       scope,
     );
     return CandidateDetailResponse.fromDetail(created, viewerOf(user, created));
+  }
+
+  /** BR-HIR-047 (Q17): correct a candidate — the add form's fields except location, consent and tags — with the same
+      rules as adding; salary only with salary access; the duplicate check skips the candidate themselves. */
+  async update(id: string, dto: UpdateCandidateDto, user: AuthUser): Promise<CandidateDetailResponse> {
+    const before = await this.found(id, user);
+    if (before.updatedAt.getTime() !== Date.parse(dto.updatedAt)) {
+      throw conflict('candidate.changed', 'This candidate was changed by someone else. Reload and try again.');
+    }
+    const scope = hiringScopeOf(user);
+    const salaryGiven = dto.currentSalary !== undefined || dto.expectedSalary !== undefined;
+    if (salaryGiven && !viewerOf(user, before).canSeeSalary) {
+      throw forbidden('candidate.salary_not_allowed', 'You cannot enter salary for this candidate');
+    }
+    const { updatedAt: _version, ...edit } = dto;
+    const { after, changed, phoneKey } = applyCandidateEdit(
+      {
+        name: before.name,
+        email: before.email,
+        phone: before.phone,
+        currentCity: before.currentCity,
+        currentCompany: before.currentCompany,
+        currentTitle: before.currentTitle,
+        experienceYears: Number(before.experienceYears),
+        noticeDays: before.noticeDays,
+        currentSalary: before.currentSalary?.toFixed(2) ?? null,
+        expectedSalary: before.expectedSalary?.toFixed(2) ?? null,
+        visaStatus: before.visaStatus,
+        source: before.source,
+        referrerId: before.referrer?.id ?? null,
+        agency: before.agency,
+        cvName: before.cvName,
+        links: before.links,
+      },
+      edit,
+    );
+    if (!changed.length) return this.detail(before, user);
+    if (changed.includes('referrerId') && after.referrerId) {
+      if (!(await this.candidates.isActiveEmployee(after.referrerId))) {
+        throw new AppError('candidate.invalid_referrer', 'The referrer must be an active employee');
+      }
+    }
+    if (changed.includes('email') || changed.includes('phone')) {
+      await this.assertNoDuplicate(after.email, after.phone, scope, before.id);
+    }
+    const saved = await this.candidates.update(before, { ...after, phoneKey }, changed, actorOf(user), scope);
+    return this.detail(saved, user);
+  }
+
+  /** The detail response; showing salary is a salary view (security.md §7), audited as on `get`. */
+  private async detail(c: CandidateDetailRecord, user: AuthUser): Promise<CandidateDetailResponse> {
+    const viewer = viewerOf(user, c);
+    if (viewer.canSeeSalary && (c.currentSalary || c.expectedSalary)) {
+      await this.candidates.recordSalaryView(c.id, actorOf(user));
+    }
+    return CandidateDetailResponse.fromDetail(c, viewer);
+  }
+
+  /** BR-HIR-007: 409 candidate.duplicate for the same email or phone — naming the other candidate only when the caller
+      may see them (BR-HIR-022). `exceptId`: the candidate being corrected. */
+  private async assertNoDuplicate(email: string, phone: string, scope: HiringScope, exceptId?: string) {
+    const [dup] = (await this.candidates.duplicates(duplicateKeys(email, phone))).filter((d) => d.id !== exceptId);
+    if (dup && !(await this.candidates.isVisible(dup.id, scope))) {
+      // Someone the caller may not see: say so without naming or pointing at them (BR-HIR-022).
+      throw new AppError(
+        'candidate.duplicate',
+        'Someone with this email or phone number is already in the system. Ask HR or the Talent Acquisition team ' +
+          'to add them to your job.',
+        409,
+      );
+    }
+    if (dup) {
+      throw new AppError(
+        'candidate.duplicate',
+        `${dup.name} is already in the system with the same email or phone number`,
+        409,
+        { candidateId: dup.id },
+      );
+    }
   }
 
   /** BR-HIR-008: add an existing candidate to an open job. */

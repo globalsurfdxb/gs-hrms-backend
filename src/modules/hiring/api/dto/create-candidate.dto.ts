@@ -20,7 +20,7 @@ import { CANDIDATE_SOURCES } from '../../domain/candidate.rules.js';
 import { AMOUNT } from './create-requisition.dto.js';
 
 /** A plain file name (no folders) ending in .pdf, .doc or .docx. Only the name is stored until file storage exists. */
-const CV_NAME = /^[^\\/:*?"<>|\p{Cc}]{1,250}\.(pdf|docx?)$/iu;
+export const CV_NAME = /^[^\\/:*?"<>|\p{Cc}]{1,250}\.(pdf|docx?)$/iu;
 
 /* Location, currency, phone key, consent time and history are set by the server. Salary may only be sent by callers
    who may see it (403 otherwise). */

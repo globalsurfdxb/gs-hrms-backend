@@ -34,7 +34,8 @@ Before each step, check the frontend for changes since the commit noted in the s
   `onAcceptanceWithdrawn` through `OffersRepository.change({ also })`, inside the withdraw transaction — Hiring
   never imports Onboarding.
 - Jobs (step 2): only Jobs permission holders reach them; without full access only their own jobs (recruiter or
-  hiring manager). Create and status need full access. Recruiter hand-over (BR-HIR-021, `domain/recruiter.rules.ts`):
+  hiring manager). Create, status and changing the details (BR-HIR-048, `applyJobEdit`: DRAFT / OPEN / ON_HOLD only,
+  designation fixed once someone was hired) need full access. Recruiter hand-over (BR-HIR-021, `domain/recruiter.rules.ts`):
   the TA Manager and the TA team are found by **designation title**, as the frontend does (Q21) — a job created by
   anyone but the TA Manager or a Super Admin is saved with `taManagerId` and no recruiter; only Super Admin / a TA
   Manager (or full access on a job with no TA Manager) chooses. Title, company,
@@ -46,6 +47,10 @@ Before each step, check the frontend for changes since the commit noted in the s
   see that candidate. Applications only to OPEN jobs. Pipeline
   rules live in `domain/application.rules.ts`; a SENT offer blocks exits and leaving OFFER (`offerSent`, counts SENT
   offers). Notes and stage history are append-only by trigger.
+- Correcting a candidate (BR-HIR-047, `PATCH /hiring/candidates/:id`): `applyCandidateEdit` re-runs the adding rules;
+  location, currency, consent, tags and notes never change there; the duplicate check skips the candidate; unsent
+  emails (DRAFT / QUEUED / FAILED) follow a new name or address, but one with a private link is **skipped** on a new
+  address (never send a signing link to an edited address); audit lists field names, never values.
 - Interviews (step 4, BR-HIR-010, `domain/interview.rules.ts`): typed in the location's local time, stored as
   instants (`shared/time/wall-clock.ts`); scoped through the application (BR-HIR-022); scheduling moves the candidate
   forward in the same transaction (`ApplicationsRepository.applyChange`); a panel clash is a warning, never a refusal,

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { CurrentUser } from '../../../core/auth/current-user.decorator.js';
@@ -16,6 +16,7 @@ import {
   DuplicateCandidateResponse,
 } from './dto/candidate.response.js';
 import { CreateCandidateDto } from './dto/create-candidate.dto.js';
+import { UpdateCandidateDto } from './dto/update-candidate.dto.js';
 
 const FEATURE = PERMISSIONS.hiring.candidates;
 const SALARY =
@@ -105,6 +106,26 @@ export class CandidatesController {
   @ApiErrors(400, 401, 403, 404, 409)
   create(@Body() dto: CreateCandidateDto, @CurrentUser() user: AuthUser) {
     return this.candidates.create(dto, user);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
+  @Patch(':id')
+  @ApiOperation({
+    summary: 'Correct a candidate',
+    description:
+      `Needs Candidates → Edit. ${SCOPE} Send the updatedAt you read (409 candidate.changed). Fields left out keep ` +
+      'their value; null clears an optional one. The rules of adding apply (BR-HIR-007): a new email or phone that ' +
+      'another candidate has is 409 candidate.duplicate (details.candidateId only when the caller may see them); a ' +
+      'referral needs an active employee as referrer, an agency source the agency. Location, currency, consent, tags ' +
+      'and notes are not changed here. Salary needs salary access for one of the candidate’s jobs (403 ' +
+      'candidate.salary_not_allowed). Emails not yet sent follow a new name or address (BR-HIR-047), except one with ' +
+      'a private link (the offer link), which is skipped on a new address — send the offer again. Audited with the ' +
+      'names of the fields changed, never their values.',
+  })
+  @ApiOkResponse({ type: CandidateDetailResponse })
+  @ApiErrors(400, 401, 403, 404, 409)
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCandidateDto, @CurrentUser() user: AuthUser) {
+    return this.candidates.update(id, dto, user);
   }
 
   @RequirePermission(FEATURE, 'add')

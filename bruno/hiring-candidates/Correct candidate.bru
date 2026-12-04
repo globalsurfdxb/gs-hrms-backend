@@ -1,0 +1,45 @@
+meta {
+  name: Correct candidate
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/hiring/candidates/{{candidateId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "{{candidateUpdatedAt}}",
+    "phone": "+971 50 765 4321",
+    "currentTitle": "Senior Network Engineer",
+    "noticeDays": 45
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("candidateUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Candidates → Edit, on a candidate you may see (full hiring access, or one on your own jobs — 404 otherwise).
+  Send the updatedAt you read (409 candidate.changed). Fields left out keep their value; null clears an optional one.
+  The adding rules apply (BR-HIR-007): a new email or phone another candidate has is 409 candidate.duplicate; a
+  referral needs an active employee, an agency source the agency name. Location, consent, tags and notes cannot be
+  changed here (400 for unknown fields). Salary needs salary access (403 candidate.salary_not_allowed). Unsent emails
+  follow a new name or address (BR-HIR-047), except one with a private link (offer link), which is skipped on a new
+  address — send the offer again. The audit row lists the fields changed, never their values.
+}
+
+tests {
+  test("corrected (200)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.noticeDays).to.equal(45);
+  });
+}

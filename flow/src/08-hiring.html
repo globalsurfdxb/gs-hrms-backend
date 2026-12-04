@@ -100,10 +100,18 @@ flowchart TD
       are retried for a few minutes if the mail server does not answer; one that still fails can be sent again.</li>
     <li><b>Job status:</b> Draft → Open ⇄ On hold → Closed; a closed job can be reopened while positions are left to
       fill. <b>Filled</b> is set automatically when the last position is filled. Every change, and every recruiter
-      change, is kept in the job's History tab. A job cannot be edited after it is created (frontend).</li>
+      change, is kept in the job's History tab. <b>Changing a job</b> (built 4 Dec 2026, backend): HR and the Talent
+      Acquisition team can change the description, skills, experience, qualifications, interviewers, referral
+      setting and closing date of a Draft, Open or On-hold job; the History tab says what changed. Title, company,
+      department, location, positions, budget and hiring manager stay as the requisition approved them; the
+      designation is fixed once someone was hired. (The frontend has no edit screen yet.)</li>
     <li>No candidate can be moved while the job is <b>Closed</b> or <b>Filled</b>.</li>
     <li>A candidate is added once (same email or phone = already on file) and applies only to an <b>Open</b> job,
       once per job.</li>
+    <li><b>Correcting a candidate</b> (built 4 Dec 2026, backend): a typo in the name, email or phone — or any other
+      detail from the add form except the location — can be fixed, with the same checks as adding (an email or
+      phone another candidate has is refused). Emails not sent yet go to the corrected address. (The frontend has
+      no edit screen yet.)</li>
     <li><b>Own jobs:</b> a Recruiter and a Team Lead work only with jobs where they are the recruiter or the hiring
       manager — that pipeline, those candidates, and their salary. A candidate they add goes straight onto one of
       those jobs, and the "already on file" check never shows them someone else's candidate. Opening, holding or

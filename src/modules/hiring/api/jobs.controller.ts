@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { CurrentUser } from '../../../core/auth/current-user.decorator.js';
@@ -15,6 +15,7 @@ import {
   RecruiterPoolResponse,
 } from './dto/job.response.js';
 import { ListJobsQuery } from './dto/list-jobs.query.js';
+import { UpdateJobDto } from './dto/update-job.dto.js';
 
 const FEATURE = PERMISSIONS.hiring.jobs;
 const STATUS_NOTE =
@@ -172,6 +173,26 @@ export class JobsController {
   @ApiErrors(400, 401, 403, 404, 409)
   reopen(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.jobs.changeStatus(id, 'reopen', user);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
+  @Patch('jobs/:id')
+  @ApiOperation({
+    summary: 'Change a job’s details',
+    description:
+      'Needs Jobs → Edit and full hiring access (403 hiring.full_access_required otherwise); another job is 404 as ' +
+      'for every job route. Send the updatedAt you read (409 job.changed). Fields left out keep their value. Only a ' +
+      'DRAFT, OPEN or ON_HOLD job (409 job.not_editable — reopen a closed one first). Checked like a new job ' +
+      '(BR-HIR-005): description, at least one skill, experience minimum ≤ maximum, at least one interviewer; people ' +
+      'added to the panel must be active employees; the designation must belong to the requisition’s department and ' +
+      'is fixed once someone was hired on the job (409 job.designation_locked). Title, company, department, location, ' +
+      'positions, budget and hiring manager stay with the requisition; the recruiter has its own route. Interviews ' +
+      'already scheduled keep their panel. Adds a History line naming what changed (BR-HIR-048).',
+  })
+  @ApiOkResponse({ type: JobDetailResponse })
+  @ApiErrors(400, 401, 403, 404, 409)
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateJobDto, @CurrentUser() user: AuthUser) {
+    return this.jobs.update(id, dto, user);
   }
 
   @RequirePermission(FEATURE, 'edit')
