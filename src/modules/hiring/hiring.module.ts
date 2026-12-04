@@ -6,6 +6,8 @@ import { DocumentsController } from './api/documents.controller.js';
 import { InterviewsController } from './api/interviews.controller.js';
 import { JobsController } from './api/jobs.controller.js';
 import { LettersController } from './api/letters.controller.js';
+import { MailSettingsController } from './api/mail-settings.controller.js';
+import { MailController } from './api/mail.controller.js';
 import { MyHiringController } from './api/my-hiring.controller.js';
 import { OfferLinkController } from './api/offer-link.controller.js';
 import { OffersController } from './api/offers.controller.js';
@@ -16,6 +18,8 @@ import { DocumentsService } from './application/documents.service.js';
 import { InterviewsService } from './application/interviews.service.js';
 import { JobsService } from './application/jobs.service.js';
 import { LettersService } from './application/letters.service.js';
+import { MailOutboxService } from './application/mail-outbox.service.js';
+import { MailTemplatesService } from './application/mail-templates.service.js';
 import { OfferLinkService } from './application/offer-link.service.js';
 import { OffersService } from './application/offers.service.js';
 import { RequisitionsService } from './application/requisitions.service.js';
@@ -26,10 +30,11 @@ import { InterviewsRepository } from './infrastructure/interviews.repository.js'
 import { JobsRepository } from './infrastructure/jobs.repository.js';
 import { LetterFileConverter } from './infrastructure/letter-file.converter.js';
 import { LettersRepository } from './infrastructure/letters.repository.js';
+import { MailRepository } from './infrastructure/mail.repository.js';
 import { OffersRepository } from './infrastructure/offers.repository.js';
 import { RequisitionsRepository } from './infrastructure/requisitions.repository.js';
 
-// Built step by step — see docs/modules/hiring.md §11. Step 1: requisitions. Step 2: jobs. Step 3: candidates and pipeline. Step 4: interviews. Step 5a-i: pre-offer documents (request, waive, reopen). Step 5: offers. Step 6a: letter templates, settings, PDF. Step 6b: the candidate’s offer link and e-signature.
+// Built step by step — see docs/modules/hiring.md §11. Step 1: requisitions. Step 2: jobs. Step 3: candidates and pipeline. Step 4: interviews. Step 5a-i: pre-offer documents (request, waive, reopen). Step 5: offers. Step 6a: letter templates, settings, PDF. Step 6b: the candidate’s offer link and e-signature. Step 8b: candidate email (templates, stage rules, settings, outbox, log).
 @Module({
   imports: [OrgModule],
   controllers: [
@@ -43,6 +48,8 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     OffersController,
     OfferLinkController,
     LettersController,
+    MailSettingsController,
+    MailController,
   ],
   providers: [
     RequisitionsService,
@@ -63,6 +70,9 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     LettersService,
     LettersRepository,
     LetterFileConverter,
+    MailTemplatesService,
+    MailOutboxService,
+    MailRepository,
   ],
 })
 export class HiringModule {}

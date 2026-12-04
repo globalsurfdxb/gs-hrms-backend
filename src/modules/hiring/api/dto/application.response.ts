@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EXITS, STAGES, type Exit, type Stage } from '../../domain/application.rules.js';
 import { CANDIDATE_SOURCES, type CandidateSource } from '../../domain/candidate.rules.js';
 import { INTERVIEW_ROUNDS } from '../../domain/interview.rules.js';
@@ -9,6 +9,7 @@ import type {
   APPLICATION_SUMMARY,
 } from '../../infrastructure/applications.repository.js';
 import type { Prisma } from '../../../../generated/prisma/client.js';
+import { StageMailResponse } from './mail.response.js';
 
 /* Explicit response shapes for applications. Never return Prisma records directly. No salary here. */
 
@@ -123,6 +124,13 @@ export class ApplicationResponse extends ApplicationSummaryResponse {
 
 export class ApplicationDetailResponse extends ApplicationResponse {
   @ApiProperty({ type: [StageChangeResponse], description: 'Oldest first' }) history: StageChangeResponse[];
+  @ApiPropertyOptional({
+    type: StageMailResponse,
+    nullable: true,
+    description:
+      'On an action only: the email it made (step 8c) — a DRAFT to send / edit / skip, or one already queued',
+  })
+  mail?: StageMailResponse | null;
 
   static fromDetail(this: void, a: ApplicationDetailRecord, viewer: ApplicationViewer): ApplicationDetailResponse {
     return { ...ApplicationResponse.fromRow(a, viewer), history: a.history.map(stageChange) };

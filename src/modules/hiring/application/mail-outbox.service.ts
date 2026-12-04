@@ -1,0 +1,391 @@
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { actorOf, type AuditActor } from '../../../core/audit/audit.service.js';
+import type { AuthUser } from '../../../core/auth/auth-user.js';
+import { JobsService as BackgroundJobs } from '../../../core/jobs/jobs.service.js';
+import { MailService } from '../../../core/mail/mail.service.js';
+import { FieldCipher } from '../../../shared/crypto/field-cipher.js';
+import { AppError, conflict, notFound } from '../../../shared/errors/app-error.js';
+import type { ComposeMailDto, ListMailQuery, SendDraftDto, SkipDraftDto } from '../api/dto/mail.dto.js';
+import type { MailMessageListResponse, MailMessageResponse, StageMailResponse } from '../api/dto/mail.response.js';
+import { person } from '../api/dto/common.response.js';
+import {
+  mailHtml,
+  mailText,
+  renderMail,
+  retentionCutoff,
+  unfilledFields,
+  unknownFields,
+  type RuleKey,
+} from '../domain/mail-templates.js';
+import { mailValues, type MailContextData } from '../domain/mail-values.js';
+import { MailRepository, type MailMessageRecord } from '../infrastructure/mail.repository.js';
+import { hasFullHiringAccess, hiringScopeOf } from './hiring-access.js';
+import { effective, MailTemplatesService } from './mail-templates.service.js';
+
+/* Candidate email: compose, the outbox ("waiting to send", M1), the log (M2) and delivery (hiring step 8b,
+   BR-HIR-039…042). No HTTP and no Prisma.
+
+   - The server fills every email from a template or from HR's text — it never sends text the browser filled in.
+   - Delivery is a background job per message (`hiring.mail.send`, keyed by the message id, so it is sent once);
+     the request only queues it. Private links are kept encrypted on the message until it has left.
+   - Who: the full log needs full hiring access (M2). One message, a candidate's emails, the outbox, compose, send and
+     skip: full hiring access, or the job's recruiter / hiring manager for that job's applications (BR-HIR-022);
+     interviewers never. Anything else is a 404. */
+
+export const SEND_QUEUE = 'hiring.mail.send';
+export const RETENTION_QUEUE = 'hiring.mail.retention';
+/** Attempts after the first before a message is FAILED (with backoff: about 30 s, 1, 2 and 4 minutes). */
+const RETRIES = 4;
+/** Errors no retry can fix. */
+const PERMANENT = new Set(['mail.not_configured', 'mail.no_recipient']);
+
+/** What an event (8c) asks for: one email for one application, from the rule for that event. */
+export interface RuleMailRequest {
+  key: RuleKey;
+  applicationId: string;
+  /** Who caused it; the system for unattended events. */
+  actor: AuditActor;
+  /** The interview the event is about (otherwise the next scheduled one is used). */
+  interview?: MailContextData['interview'];
+  /** Private links the event issued (the offer link when an offer is sent). */
+  links?: MailContextData['links'];
+}
+
+@Injectable()
+export class MailOutboxService implements OnModuleInit {
+  private readonly log = new Logger(MailOutboxService.name);
+
+  constructor(
+    private readonly mail: MailRepository,
+    private readonly templates: MailTemplatesService,
+    private readonly sender: MailService,
+    private readonly jobs: BackgroundJobs,
+    private readonly cipher: FieldCipher,
+  ) {}
+
+  onModuleInit(): void {
+    this.jobs.register<{ messageId: string }>(SEND_QUEUE, (d) => this.deliver(d.messageId), { retryLimit: RETRIES });
+    this.jobs.register(RETENTION_QUEUE, () => this.purge().then(() => undefined), { retryLimit: 2 });
+    this.jobs.scheduleDaily(RETENTION_QUEUE, '30 2 * * *');
+  }
+
+  /* ---------------------------------------------------------------- reads */
+
+  /** M2: the whole mail log — full hiring access only. */
+  async list(q: ListMailQuery, user: AuthUser): Promise<MailMessageListResponse> {
+    if (!hasFullHiringAccess(user)) {
+      throw new AppError(
+        'hiring.full_access_required',
+        'Only HR or the Talent Acquisition team can see the mail log',
+        403,
+      );
+    }
+    const page = q.page ?? 1;
+    const pageSize = q.pageSize ?? 50;
+    const { items, total } = await this.mail.messages(
+      { q: q.q, status: q.status ? [q.status] : undefined, trigger: q.trigger, candidateId: q.candidateId },
+      page,
+      pageSize,
+    );
+    return { items: items.map(messageResponse), total, page, pageSize };
+  }
+
+  async message(id: string, user: AuthUser): Promise<MailMessageResponse> {
+    const m = await this.mail.message(id, hiringScopeOf(user));
+    if (!m) throw notFound('mail');
+    return messageResponse(m);
+  }
+
+  /** The candidate profile's Emails card: messages of applications the caller works on. */
+  async forCandidate(candidateId: string, user: AuthUser): Promise<MailMessageResponse[]> {
+    const scope = hiringScopeOf(user);
+    if (!(await this.mail.candidate(candidateId, scope))) throw notFound('candidate');
+    return (await this.mail.forCandidate(candidateId, scope)).map(messageResponse);
+  }
+
+  /** M1: drafts waiting for a decision, and emails that failed, oldest first. */
+  async outbox(user: AuthUser): Promise<MailMessageResponse[]> {
+    return (await this.mail.outbox(hiringScopeOf(user))).map(messageResponse);
+  }
+
+  /* ---------------------------------------------------------------- compose (manual) */
+
+  /** BR-HIR-039: an email HR writes on the profile. Its {{fields}} are filled by the server; any it cannot fill is a
+      400 (the frontend blocks Send the same way). Sent at once (queued). */
+  async compose(candidateId: string, dto: ComposeMailDto, user: AuthUser): Promise<MailMessageResponse> {
+    const scope = hiringScopeOf(user);
+    const candidate = await this.mail.candidate(candidateId, scope);
+    if (!candidate) throw notFound('candidate');
+    const own = candidate.applications.map((a) => a.id);
+    let applicationId = dto.applicationId ?? null;
+    if (applicationId && !own.includes(applicationId)) {
+      throw new AppError('mail.invalid_application', 'Choose one of this candidate’s applications');
+    }
+    if (!applicationId && own.length > 1) {
+      throw new AppError('mail.application_required', 'Choose which application this email is about');
+    }
+    applicationId ??= own[0] ?? null;
+
+    const unknown = unknownFields(`${dto.subject}\n${dto.body}`);
+    if (unknown.length) throw missingError('mail.unknown_fields', unknown);
+    const template = dto.templateId ? await this.mailTemplate(dto.templateId) : null;
+    const values = (applicationId ? await this.values(applicationId) : null) ?? {
+      'candidate.firstName': first(candidate.name),
+      'candidate.fullName': candidate.name.trim(),
+    };
+    const r = renderMail({ subject: dto.subject, body: dto.body }, values);
+    if (r.missing.length) throw missingError('mail.missing_fields', r.missing);
+
+    const settings = await this.templates.senderSettings();
+    const saved = await this.mail.createMessage(
+      {
+        candidateId,
+        applicationId,
+        templateId: template?.id ?? null,
+        templateName: template?.name ?? null,
+        trigger: 'MANUAL',
+        status: 'QUEUED',
+        fromName: settings.fromName,
+        fromAddress: settings.fromAddress,
+        toName: candidate.name,
+        toAddress: candidate.email,
+        cc: dto.cc ?? [],
+        bcc: dto.bcc ?? [],
+        subject: r.subject,
+        body: r.body,
+        missing: [],
+        linksCipher: this.sealLinks(r.links),
+      },
+      actorOf(user),
+    );
+    await this.queue(saved.id);
+    return messageResponse((await this.mail.message(saved.id, scope)) ?? saved);
+  }
+
+  /* ---------------------------------------------------------------- from a stage rule (used by 8c) */
+
+  /** BR-HIR-040: the email an event's rule asks for. OFF (or no template) → nothing. ASK → a DRAFT for HR. AUTO →
+      queued at once, unless a field could not be filled: then it waits as a DRAFT too, rather than being dropped
+      silently or sent with {{…}} in it (the frontend dropped it). Each candidate of a bulk action is checked on its own. */
+  async fromRule(req: RuleMailRequest): Promise<MailMessageRecord | null> {
+    const rule = await this.mail.rule(req.key);
+    if (!rule || rule.mode === 'OFF' || !rule.templateId) return null;
+    const row = await this.mail.template(rule.templateId);
+    const ctx = await this.mail.context(req.applicationId);
+    if (!row || !ctx) return null;
+    const t = effective(row);
+    const settings = await this.templates.senderSettings();
+    const r = renderMail(t, mailValues(contextData(ctx, req)), settings.signature);
+    const status = rule.mode === 'AUTO' && r.missing.length === 0 ? 'QUEUED' : 'DRAFT';
+    const saved = await this.mail.createMessage(
+      {
+        candidateId: ctx.candidate.id,
+        applicationId: ctx.id,
+        templateId: t.id,
+        templateName: t.name,
+        trigger: req.key,
+        status,
+        fromName: settings.fromName,
+        fromAddress: settings.fromAddress,
+        toName: ctx.candidate.name,
+        toAddress: ctx.candidate.email,
+        cc: [],
+        bcc: [],
+        subject: r.subject,
+        body: r.body,
+        missing: r.missing,
+        linksCipher: this.sealLinks(r.links),
+      },
+      req.actor,
+    );
+    if (status === 'QUEUED') await this.queue(saved.id);
+    return saved;
+  }
+
+  /** 8c: called by a hiring action **after its transaction has committed**. Never fails the action: a problem making
+      the email is logged and the action's response simply has no email. Returns what the screen needs to offer
+      Send / Edit / Skip at once (M1). */
+  async forEvent(req: RuleMailRequest): Promise<StageMailResponse | null> {
+    try {
+      if (req.key === 'OFFER_SENT') await this.mail.supersede(req.applicationId, 'OFFER_SENT', req.actor);
+      const m = await this.fromRule(req);
+      if (!m) return null;
+      // A queued email may already be sent (inline jobs) — report what it is now.
+      const now = (await this.mail.message(m.id, { all: true, employeeId: '' })) ?? m;
+      return { id: now.id, key: req.key, status: now.status, missing: now.missing };
+    } catch (err) {
+      this.log.error({ err, key: req.key, applicationId: req.applicationId }, 'Stage email could not be made');
+      return null;
+    }
+  }
+
+  /** The offer link was withdrawn: offer emails still waiting would carry a dead link. */
+  async offerLinkWithdrawn(applicationId: string, actor: AuditActor): Promise<void> {
+    try {
+      await this.mail.supersede(applicationId, 'OFFER_SENT', actor);
+    } catch (err) {
+      this.log.error({ err, applicationId }, 'Waiting offer emails could not be skipped');
+    }
+  }
+
+  /* ---------------------------------------------------------------- decide */
+
+  /** M1: send a draft — as made, or with HR's edits — or send a FAILED email again. */
+  async send(id: string, dto: SendDraftDto, user: AuthUser): Promise<MailMessageResponse> {
+    const scope = hiringScopeOf(user);
+    const before = await this.mail.message(id, scope);
+    if (!before) throw notFound('mail');
+    if (before.status !== 'DRAFT' && before.status !== 'FAILED') {
+      throw conflict('mail.not_waiting', 'This email is not waiting to be sent');
+    }
+    stale(before, dto.updatedAt);
+    const subject = dto.subject !== undefined ? dto.subject.replace(/[\r\n\t]+/g, ' ').trim() : undefined;
+    const body = dto.body !== undefined ? dto.body.replace(/\r\n?/g, '\n') : undefined;
+    const left = unfilledFields(`${subject ?? before.subject}\n${body ?? before.body}`);
+    if (left.length) throw missingError('mail.missing_fields', left);
+    const saved = await this.mail.decide(
+      before,
+      { status: 'QUEUED', subject, body, cc: dto.cc, bcc: dto.bcc, missing: [] },
+      actorOf(user),
+    );
+    await this.queue(saved.id);
+    return messageResponse((await this.mail.message(id, scope)) ?? saved);
+  }
+
+  /** M1: skip a draft — nothing is sent; it stays in the log as SKIPPED. */
+  async skip(id: string, dto: SkipDraftDto, user: AuthUser): Promise<MailMessageResponse> {
+    const before = await this.mail.message(id, hiringScopeOf(user));
+    if (!before) throw notFound('mail');
+    if (before.status !== 'DRAFT') throw conflict('mail.not_waiting', 'Only a draft can be skipped');
+    stale(before, dto.updatedAt);
+    return messageResponse(await this.mail.decide(before, { status: 'SKIPPED' }, actorOf(user)));
+  }
+
+  /* ---------------------------------------------------------------- jobs */
+
+  /** The send job. Idempotent: does nothing unless the message is still QUEUED. A retryable failure is thrown so the
+      queue tries again; after the last try, or for an error no retry can fix, the message becomes FAILED. */
+  async deliver(messageId: string): Promise<void> {
+    const m = await this.mail.toSend(messageId);
+    if (!m) return;
+    let providerId: string | null;
+    try {
+      const links = m.linksCipher ? (JSON.parse(this.cipher.decrypt(m.linksCipher)) as Record<string, string>) : {};
+      ({ providerId } = await this.sender.send({
+        from: { name: m.fromName, address: m.fromAddress },
+        to: [{ name: m.toName, address: m.toAddress }],
+        cc: m.cc.map((address) => ({ address })),
+        bcc: m.bcc.map((address) => ({ address })),
+        subject: m.subject,
+        html: mailHtml(m.body, links),
+        text: mailText(m.body, links),
+        reference: m.id,
+      }));
+    } catch (err) {
+      const code = err instanceof AppError ? err.code : 'mail.error';
+      const final = PERMANENT.has(code) || m.attempts + 1 > RETRIES;
+      await this.mail.markFailed(m.id, code, final);
+      this.log.warn({ messageId: m.id, code, final }, 'Candidate email not sent');
+      if (!final) throw err;
+      return;
+    }
+    // Outside the try: once the server accepted the email, a database hiccup here must not send it a second time.
+    await this.mail.markSent(m.id, providerId);
+  }
+
+  /** M3: the nightly retention job. */
+  async purge(now = new Date()): Promise<number> {
+    const count = await this.mail.purgeBefore(retentionCutoff(now));
+    if (count) this.log.log({ count }, 'Old candidate emails deleted (24-month retention)');
+    return count;
+  }
+
+  /* ---------------------------------------------------------------- helpers */
+
+  private async queue(id: string) {
+    await this.jobs.send(SEND_QUEUE, { messageId: id }, { key: id });
+  }
+
+  private async mailTemplate(id: string) {
+    const row = await this.mail.template(id);
+    if (!row) throw new AppError('mail.invalid_template', 'That template does not exist');
+    return effective(row);
+  }
+
+  private async values(applicationId: string) {
+    const ctx = await this.mail.context(applicationId);
+    return ctx ? mailValues(contextData(ctx, null)) : null;
+  }
+
+  private sealLinks(links: Record<string, string>): string | null {
+    return Object.keys(links).length ? this.cipher.encrypt(JSON.stringify(links)) : null;
+  }
+}
+
+type Context = NonNullable<Awaited<ReturnType<MailRepository['context']>>>;
+
+function contextData(ctx: Context, req: Pick<RuleMailRequest, 'interview' | 'links'> | null): MailContextData {
+  const r = ctx.job.requisition;
+  const iv = ctx.interviews[0];
+  const offer = ctx.offer && ctx.offer.status !== 'DECLINED' ? ctx.offer : null;
+  return {
+    candidate: { name: ctx.candidate.name },
+    job: {
+      title: r.title,
+      department: r.department.name,
+      city: r.location.city,
+      country: r.location.name,
+      company: r.company.name,
+      recruiter: ctx.job.recruiter?.fullName ?? null,
+    },
+    interview:
+      req?.interview ??
+      (iv ? { round: iv.round, startsAt: iv.startsAt, timezone: iv.timezone, mode: iv.mode, link: iv.link } : null),
+    offer: offer ? { joiningDate: offer.joiningDate, expiryDate: offer.expiryDate, company: offer.company.name } : null,
+    links: req?.links,
+  };
+}
+
+const first = (name: string) => name.trim().split(/\s+/)[0] ?? '';
+
+function stale(m: MailMessageRecord, read: string) {
+  if (m.updatedAt.getTime() !== new Date(read).getTime()) {
+    throw conflict('mail.changed', 'This email was changed or sent just now. Reload it.');
+  }
+}
+
+function missingError(code: string, fields: string[]) {
+  return new AppError(
+    code,
+    `The system cannot fill ${fields.map((f) => `{{${f}}}`).join(', ')}. Replace them with text before sending.`,
+    400,
+    { fields },
+  );
+}
+
+export function messageResponse(m: MailMessageRecord): MailMessageResponse {
+  return {
+    id: m.id,
+    candidate: { id: m.candidate.id, name: m.candidate.name },
+    application: m.application
+      ? { id: m.application.id, jobCode: m.application.job.code, jobTitle: m.application.job.requisition.title }
+      : null,
+    template: m.templateId || m.templateName ? { id: m.templateId ?? '', name: m.templateName ?? '' } : null,
+    trigger: m.trigger,
+    status: m.status,
+    from: { name: m.fromName, address: m.fromAddress },
+    to: { name: m.toName, address: m.toAddress },
+    cc: m.cc,
+    bcc: m.bcc,
+    subject: m.subject,
+    body: m.body,
+    missing: m.missing,
+    attempts: m.attempts,
+    errorCode: m.errorCode,
+    createdBy: { id: m.createdById, name: m.createdByLabel },
+    createdAt: m.createdAt.toISOString(),
+    decidedBy: m.decidedBy ? person(m.decidedBy) : null,
+    sentAt: m.sentAt?.toISOString() ?? null,
+    updatedAt: m.updatedAt.toISOString(),
+  };
+}

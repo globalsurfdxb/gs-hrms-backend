@@ -272,6 +272,7 @@ model Candidate {
   createdBy    Employee        @relation("CandidateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   notes        CandidateNote[]
   applications Application[]
+  mails        MailMessage[]
 
   @@index([phoneKey])
   @@index([locationId])
@@ -316,6 +317,7 @@ model Application {
   interviews Interview[]
   docRequest DocRequest?
   offer      Offer?
+  mails      MailMessage[]
 
   @@unique([candidateId, jobId])
   @@index([jobId, stage])
@@ -664,4 +666,178 @@ model LetterSettings {
   updatedBy Employee @relation("LetterSettingsUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
 
   @@map("letter_settings")
+}
+
+// Candidate email (step 8b, spec §3 "Mail", BR-HIR-035…042). Frontend lib/hiringMail.ts, app/hiring/operations/**.
+
+enum MailTemplateCategory {
+  APPLICATION
+  SCREENING
+  INTERVIEW
+  REJECTION
+  OFFER
+  DOCUMENTS
+  ONBOARDING
+  OTHER
+
+  @@map("mail_template_category")
+}
+
+/// An email template. Bodies are plain text with {{fields}} — the server makes the HTML (escaped), so no HTML from a
+/// person is ever sent. Built-in templates have fixed ids (`tpl-received`…, as the frontend) and their text in code
+/// (domain/mail-templates.ts) while `name` is null: never edited, they follow the code; edited, the row holds the text;
+/// reset clears it again. Built-ins cannot be deleted.
+model MailTemplate {
+  /// `tpl-<key>` for built-ins, `tpl-<uuid>` for templates people add.
+  id          String                @id @db.VarChar(60)
+  builtIn     Boolean               @map("built_in")
+  /// null = a built-in that follows its default text (the four text columns are null together; CHECK).
+  name        String?               @db.VarChar(80)
+  category    MailTemplateCategory?
+  subject     String?               @db.VarChar(200)
+  body        String?
+  /// null = every location ("Both").
+  locationId  String?               @map("location_id")
+  /// Labels only, as the frontend: nothing is attached yet.
+  attachments String[]              @default([])
+  updatedById String?               @map("updated_by_id") @db.Uuid
+  /// null = a built-in nobody has touched.
+  updatedAt   DateTime?             @map("updated_at") @db.Timestamptz(3)
+
+  location  Location?       @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  updatedBy Employee?       @relation("MailTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  rules     MailStageRule[]
+  messages  MailMessage[]
+
+  @@map("mail_templates")
+}
+
+enum MailRuleKey {
+  APPLIED
+  SCREENING
+  TECHNICAL_INTERVIEW
+  HR_INTERVIEW
+  OFFER
+  OFFER_SENT
+  HIRED
+  REJECTED
+  INTERVIEW_SCHEDULED
+  INTERVIEW_RESCHEDULED
+
+  @@map("mail_rule_key")
+}
+
+enum MailRuleMode {
+  /// HR is asked first: a draft waits in the outbox (M1).
+  ASK
+  AUTO
+  OFF
+
+  @@map("mail_rule_mode")
+}
+
+/// Which template an event sends, and how. Exactly one row per key (inserted by the migration).
+model MailStageRule {
+  key         MailRuleKey  @id
+  templateId  String?      @map("template_id") @db.VarChar(60)
+  mode        MailRuleMode
+  updatedById String?      @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime?    @map("updated_at") @db.Timestamptz(3)
+
+  template  MailTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  updatedBy Employee?     @relation("MailStageRuleUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@map("mail_stage_rules")
+}
+
+/// The sender and signature (one row, id 1; no row = the defaults). Which mailbox actually sends is server
+/// configuration (M4), never stored here.
+model MailSettings {
+  id          Int      @id @default(1) @db.SmallInt
+  fromName    String   @map("from_name") @db.VarChar(100)
+  fromAddress String   @map("from_address") @db.VarChar(254)
+  /// Plain text, added under every templated email.
+  signature   String   @db.VarChar(1000)
+  updatedById String   @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Employee @relation("MailSettingsUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@map("mail_settings")
+}
+
+enum MailTrigger {
+  APPLIED
+  SCREENING
+  TECHNICAL_INTERVIEW
+  HR_INTERVIEW
+  OFFER
+  OFFER_SENT
+  HIRED
+  REJECTED
+  INTERVIEW_SCHEDULED
+  INTERVIEW_RESCHEDULED
+  MANUAL
+
+  @@map("mail_trigger")
+}
+
+enum MailStatus {
+  /// Waiting in the outbox for HR: send, edit and send, or skip (M1).
+  DRAFT
+  /// Handed to the background job.
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED
+
+  @@map("mail_status")
+}
+
+/// One email to a candidate: the outbox and the mail log (M2). Subject and body are what was (or will be) sent, with
+/// private links masked (`[offer link]`); the real links sit encrypted in `linksCipher` only until the email has left,
+/// then are cleared. Deleted 24 months after creation by the nightly retention job (M3).
+model MailMessage {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  candidateId    String      @map("candidate_id") @db.Uuid
+  applicationId  String?     @map("application_id") @db.Uuid
+  templateId     String?     @map("template_id") @db.VarChar(60)
+  /// The template's name when the email was made; null = written by hand.
+  templateName   String?     @map("template_name") @db.VarChar(80)
+  trigger        MailTrigger
+  status         MailStatus
+  fromName       String      @map("from_name") @db.VarChar(100)
+  fromAddress    String      @map("from_address") @db.VarChar(254)
+  toName         String      @map("to_name") @db.VarChar(200)
+  toAddress      String      @map("to_address") @db.VarChar(254)
+  cc             String[]    @default([])
+  bcc            String[]    @default([])
+  subject        String      @db.VarChar(300)
+  body           String
+  /// Fields the template could not fill; a draft cannot be sent while its text still has {{…}}.
+  missing        String[]    @default([])
+  /// FieldCipher-encrypted JSON {"[offer link]": "https://…"}; null once sent or skipped.
+  linksCipher    String?     @map("links_cipher")
+  attempts       Int         @default(0)
+  /// The transport's message id (SENT) or the error code (FAILED) — never the message.
+  providerId     String?     @map("provider_id") @db.VarChar(300)
+  errorCode      String?     @map("error_code") @db.VarChar(60)
+  createdById    String?     @map("created_by_id") @db.Uuid
+  createdByLabel String      @map("created_by_label") @db.VarChar(200)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Who pressed Send or Skip on a draft.
+  decidedById    String?     @map("decided_by_id") @db.Uuid
+  sentAt         DateTime?   @map("sent_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  candidate   Candidate     @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  application Application?  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  template    MailTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdBy   Employee?     @relation("MailMessageCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy   Employee?     @relation("MailMessageDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([candidateId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("mail_messages")
 }

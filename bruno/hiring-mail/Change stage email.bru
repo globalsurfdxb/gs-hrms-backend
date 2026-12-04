@@ -1,0 +1,35 @@
+meta {
+  name: Change stage email
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/hiring/mail/rules/SCREENING
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "templateId": "tpl-shortlisted",
+    "mode": "ASK"
+  }
+}
+
+docs {
+  Needs Offers → Edit and full hiring access. Keys: APPLIED, SCREENING, TECHNICAL_INTERVIEW, HR_INTERVIEW, OFFER,
+  OFFER_SENT, HIRED, REJECTED, INTERVIEW_SCHEDULED, INTERVIEW_RESCHEDULED. ASK or AUTO needs a template (400
+  mail_rule.template_required). warnings = the template needs values the event does not have.
+  This body is the default for Screening.
+}
+
+tests {
+  test("changed (200)", function () {
+    expect([200, 400, 403, 409]).to.include(res.status);
+  });
+}

@@ -9,6 +9,8 @@ import { setupSwagger } from './core/http/swagger.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
+  // Lets background job workers (core/jobs) finish and disconnect on SIGTERM.
+  app.enableShutdownHooks();
   configureApp(app);
 
   const config = app.get(ConfigService<Env, true>);

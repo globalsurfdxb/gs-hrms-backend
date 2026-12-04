@@ -1,0 +1,26 @@
+meta {
+  name: Delete email template
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/hiring/mail/templates/{{mailTemplateId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Offers → Delete and full hiring access (the TA Manager has no delete). Built-ins: 409 mail_template.built_in.
+  A template a stage email sends: 409 mail_template.in_use with details.rules.
+}
+
+tests {
+  test("deleted (204)", function () {
+    expect([204, 403, 404, 409]).to.include(res.status);
+  });
+}

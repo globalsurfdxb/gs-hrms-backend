@@ -1,0 +1,24 @@
+meta {
+  name: Get email template
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/hiring/mail/templates/tpl-offer
+  body: none
+  auth: none
+}
+
+docs {
+  One template. Built-ins have fixed ids (tpl-received, tpl-shortlisted, tpl-interview, tpl-resched, tpl-reminder,
+  tpl-assignment, tpl-reject, tpl-discuss, tpl-docs-request, tpl-docs-fix, tpl-docs-verified, tpl-offer,
+  tpl-offer-rem, tpl-joining, tpl-welcome); edited = someone changed a built-in.
+}
+
+tests {
+  test("template (200)", function () {
+    expect([200, 403, 404]).to.include(res.status);
+    if (res.status === 200) expect(res.body.id).to.equal("tpl-offer");
+  });
+}

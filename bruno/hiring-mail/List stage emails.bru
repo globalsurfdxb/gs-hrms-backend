@@ -1,0 +1,23 @@
+meta {
+  name: List stage emails
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/hiring/mail/rules
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View and full hiring access. The 10 events that can email the candidate, each with its template and
+  mode: ASK (a draft waits in the outbox), AUTO (sent at once; a draft if a field is missing) or OFF.
+}
+
+tests {
+  test("rules (200)", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.length).to.equal(10);
+  });
+}

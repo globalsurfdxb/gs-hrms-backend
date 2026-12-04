@@ -1,0 +1,32 @@
+meta {
+  name: Skip draft
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/hiring/mail/messages/{{mailId}}/skip
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "2026-12-04T09:00:00.000Z"
+  }
+}
+
+docs {
+  Needs Candidates → Edit (scoped). Nothing is sent; the draft stays in the log as SKIPPED. Only a DRAFT (409
+  mail.not_waiting otherwise). Paste the email's updatedAt from "Get email".
+}
+
+tests {
+  test("skipped (200) — 409 when not a draft", function () {
+    expect([200, 400, 403, 404, 409]).to.include(res.status);
+  });
+}

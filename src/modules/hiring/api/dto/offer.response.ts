@@ -4,6 +4,7 @@ import { indiaBreakup } from '../../domain/india-breakup.js';
 import { OFFER_STATUSES } from '../../domain/offer.rules.js';
 import type { OfferDetailRecord, OfferRecord } from '../../infrastructure/offers.repository.js';
 import { MoneyResponse, PersonRefResponse, person, RefResponse } from './common.response.js';
+import { StageMailResponse } from './mail.response.js';
 
 /* Explicit response shapes for offers (step 5). Enums are returned as stored (UPPER_SNAKE). Salary — the lines, the
    total, the over-budget flag and the India breakup — is OMITTED (not nulled) for callers without salary access
@@ -258,13 +259,26 @@ export class OfferSentResponse extends OfferDetailResponse {
   @ApiProperty({
     example: 'https://hrms.example.com/offer/respond/3q2-7wJ_uV0aY9Qb1x4kZcR8tLmN5pOe6sDf0gHiJkA',
     description:
-      'The candidate’s private link. Shown only in this response — copy it into the email to the candidate. Sending ' +
-      'again issues a new link; the earlier one stops working.',
+      'The candidate’s private link, shown only in this response. The Offer sent stage email carries it (see mail); ' +
+      'with that email off, copy it into your own email. Sending again issues a new link; the earlier one stops ' +
+      'working and offer emails still waiting are skipped.',
   })
   linkUrl: string;
 
-  static fromSent(this: void, detail: OfferDetailResponse, linkUrl: string): OfferSentResponse {
-    return { ...detail, linkUrl };
+  @ApiProperty({
+    type: StageMailResponse,
+    nullable: true,
+    description: 'The Offer sent email (step 8c): a DRAFT to send / edit / skip, or one already queued; null when off',
+  })
+  mail: StageMailResponse | null;
+
+  static fromSent(
+    this: void,
+    detail: OfferDetailResponse,
+    linkUrl: string,
+    mail: StageMailResponse | null,
+  ): OfferSentResponse {
+    return { ...detail, linkUrl, mail };
   }
 }
 

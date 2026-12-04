@@ -40,6 +40,7 @@ import {
   type SchedulingApplication,
 } from '../infrastructure/interviews.repository.js';
 import { hiringScopeOf } from './hiring-access.js';
+import { MailOutboxService } from './mail-outbox.service.js';
 
 /** How a round reads in the stage history. */
 const ROUND_LABEL: Record<InterviewRound, string> = {
@@ -54,7 +55,10 @@ const ROUND_LABEL: Record<InterviewRound, string> = {
    Panelists see their own interviews through /me/interviews, whatever their permissions. */
 @Injectable()
 export class InterviewsService {
-  constructor(private readonly interviews: InterviewsRepository) {}
+  constructor(
+    private readonly interviews: InterviewsRepository,
+    private readonly mail: MailOutboxService,
+  ) {}
 
   async list(query: ListInterviewsQuery, user: AuthUser): Promise<InterviewListResponse> {
     const page = query.page ?? 1;
@@ -110,7 +114,11 @@ export class InterviewsService {
       move,
       actorOf(user),
     );
-    return InterviewResponse.from(saved, viewerOf(user));
+    // Step 8c: the invitation (one email — the stage move scheduling caused sends none, as the frontend).
+    return {
+      ...InterviewResponse.from(saved, viewerOf(user)),
+      mail: await this.invite('INTERVIEW_SCHEDULED', saved, user),
+    };
   }
 
   /** New time and, optionally, duration, mode, panel and link. Only a SCHEDULED interview of an active candidate. */
@@ -135,10 +143,16 @@ export class InterviewsService {
       panelIds,
     );
     if (unchanged(before, data, panelIds)) return InterviewResponse.from(before, viewerOf(user));
-    return InterviewResponse.from(
-      await this.interviews.reschedule(before, data, panelIds, actorOf(user)),
-      viewerOf(user),
-    );
+    const saved = await this.interviews.reschedule(before, data, panelIds, actorOf(user));
+    // Step 8c: only when the candidate's time, mode or link changed — a panel change alone is not news for them.
+    const forCandidate =
+      saved.startsAt.getTime() !== before.startsAt.getTime() ||
+      saved.mode !== before.mode ||
+      saved.link !== before.link;
+    return {
+      ...InterviewResponse.from(saved, viewerOf(user)),
+      mail: forCandidate ? await this.invite('INTERVIEW_RESCHEDULED', saved, user) : null,
+    };
   }
 
   async complete(id: string, user: AuthUser): Promise<InterviewResponse> {
@@ -216,6 +230,16 @@ export class InterviewsService {
     const before = await this.found(id, user);
     assertScheduled(before.status);
     return InterviewResponse.from(await this.interviews.setStatus(before, status, actorOf(user)), viewerOf(user));
+  }
+
+  /** The interview's stage email (BR-HIR-043), filled with this interview's details. */
+  private invite(key: 'INTERVIEW_SCHEDULED' | 'INTERVIEW_RESCHEDULED', i: InterviewRecord, user: AuthUser) {
+    return this.mail.forEvent({
+      key,
+      applicationId: i.application.id,
+      actor: actorOf(user),
+      interview: { round: i.round, startsAt: i.startsAt, timezone: i.timezone, mode: i.mode, link: i.link },
+    });
   }
 
   private async found(id: string, user: AuthUser): Promise<InterviewRecord> {

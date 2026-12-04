@@ -1,0 +1,34 @@
+meta {
+  name: Save email settings
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/hiring/mail/settings
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "fromName": "Global Surf IT Careers",
+    "fromAddress": "careers@globalsurf.ae",
+    "signature": ""
+  }
+}
+
+docs {
+  Needs Offers → Edit and full hiring access. The address must be one the mail account may send from. Add "updatedAt"
+  as read to be protected from a concurrent change (409 mail_settings.changed). This body is the default.
+}
+
+tests {
+  test("saved (200)", function () {
+    expect([200, 400, 403, 409]).to.include(res.status);
+  });
+}

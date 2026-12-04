@@ -1,0 +1,27 @@
+meta {
+  name: Reset built-in template
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/hiring/mail/templates/tpl-assignment/reset
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Offers → Edit and full hiring access. A built-in back to its default text. 409 mail_template.not_edited when it
+  already has it; mail_template.not_built_in for your own templates.
+}
+
+tests {
+  test("reset (200) — or 409 when not edited", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.edited).to.equal(false);
+  });
+}

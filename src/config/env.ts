@@ -48,7 +48,10 @@ export const envSchema = z
     DROPBOX_APP_KEY: z.string().optional(),
     DROPBOX_APP_SECRET: z.string().optional(),
     DROPBOX_REFRESH_TOKEN: z.string().optional(),
+    /** Outgoing mail (core/mail). Locally Mailpit: smtp://localhost:1025. Not set = sending is off (mail.not_configured). */
     SMTP_URL: z.string().optional(),
+    /** Background jobs: pg-boss (default) or inline — run at once inside the request; e2e tests only. */
+    JOBS_MODE: z.enum(['pgboss', 'inline']).default('pgboss'),
     GOTENBERG_URL: z.string().optional(),
   })
   .transform((e) => ({

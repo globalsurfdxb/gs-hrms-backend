@@ -1,0 +1,32 @@
+meta {
+  name: Mail log
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/hiring/mail/messages?page=1&pageSize=50
+  body: none
+  auth: none
+}
+
+params:query {
+  page: 1
+  pageSize: 50
+  ~q: offer
+  ~status: SENT
+  ~trigger: MANUAL
+  ~candidateId: {{candidateId}}
+}
+
+docs {
+  Needs Candidates → View and full hiring access (a Recruiter gets 403 hiring.full_access_required, M2). Every email,
+  newest first. Kept 24 months (M3).
+}
+
+tests {
+  test("log (200) — or 403", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body).to.have.property("total");
+  });
+}

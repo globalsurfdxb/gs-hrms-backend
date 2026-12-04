@@ -160,7 +160,27 @@ is ever granted):
 
 To do: view-access logging for sensitive records (salary, identity documents).
 
-## Jobs, files, mail, PDF — to do
+## Jobs, mail, events, PDF
 
-pg-boss ([ADR-0007](../adr/0007-pg-boss-jobs.md)); Blob with user-delegation SAS and Defender scan gate;
-SMTP locally / Microsoft Graph in Azure with mail log; Gotenberg PDF with JS disabled.
+**Jobs — done (8a, 2026-12-04).** `core/jobs/JobsService` on pg-boss ([ADR-0007](../adr/0007-pg-boss-jobs.md)) in
+its own schema `pgboss`, which pg-boss creates and migrates on start (not part of the Prisma migrations). A module
+registers a handler per queue (`<module>.<what>`) in `onModuleInit`; workers start after bootstrap and stop on
+shutdown (`enableShutdownHooks`). Defaults: 5 retries with exponential backoff from 30 s, 5-minute expiry, finished
+jobs kept 14 days. `send(queue, data, { key })` keeps one queued / active job per key. Job data holds ids only — no
+personal data or secrets. `scheduleDaily(queue, cron, tz)` for nightly work. `JOBS_MODE=inline` (e2e only) runs the
+handler inside `send`.
+
+**Mail — done (8a).** `core/mail/MailService.send()` over SMTP: Mailpit locally (`SMTP_URL=smtp://localhost:1025`,
+inbox at http://localhost:8025), Microsoft Graph in Azure as a second transport once the app registration exists —
+the account is server configuration, not a screen (hiring decision M4). Header values lose CR/LF (no header
+injection), a text part is derived from the HTML, `X-HRMS-Reference` carries the caller's log id, no file or URL
+access for attachments, and message content is never logged. Not configured → 503 `mail.not_configured`; refused by
+the server → 502 `mail.send_failed` (the job retries). Callers send from a job and keep their own log (hiring:
+`mail_messages`, step 8b).
+
+**Events — done (8a).** `@nestjs/event-emitter` (`EventEmitterModule.forRoot()`), decision D8: a module publishes a
+typed event from its `*.public.ts`, others listen with `@OnEvent`, without importing each other's internals. Emit
+after the transaction commits.
+
+**Files — to do.** Blob with user-delegation SAS and Defender scan gate. **PDF — done** (hiring 6a): Gotenberg with
+JavaScript disabled and no network.

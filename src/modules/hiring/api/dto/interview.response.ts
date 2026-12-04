@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { wallClockIn } from '../../../../shared/time/wall-clock.js';
 import { INTERVIEW_DURATIONS, INTERVIEW_MODES, INTERVIEW_ROUNDS } from '../../domain/interview.rules.js';
 import type { InterviewRecord } from '../../infrastructure/interviews.repository.js';
 import { PersonRefResponse, person, RefResponse } from './common.response.js';
+import { StageMailResponse } from './mail.response.js';
 
 /* Explicit response shapes for interviews. Enums are returned as stored (UPPER_SNAKE). Times come both as the
    location's local date and time (what people read and type) and as instants (startsAt/endsAt, ISO). */
@@ -37,6 +38,13 @@ export class InterviewViewerResponse {
 
 export class InterviewResponse extends InterviewTimesResponse {
   @ApiProperty() id: string;
+  @ApiPropertyOptional({
+    type: StageMailResponse,
+    nullable: true,
+    description:
+      'On an action only: the email it made (step 8c) — a DRAFT to send / edit / skip, or one already queued',
+  })
+  mail?: StageMailResponse | null;
   @ApiProperty({ type: InterviewApplicationResponse }) application: InterviewApplicationResponse;
   @ApiProperty({ type: RefResponse, description: 'The candidate (id and name)' }) candidate: RefResponse;
   @ApiProperty({ type: InterviewJobResponse }) job: InterviewJobResponse;

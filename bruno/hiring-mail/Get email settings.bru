@@ -1,0 +1,23 @@
+meta {
+  name: Get email settings
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/hiring/mail/settings
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View and full hiring access. Sender name and address, the signature under templated emails, and
+  sending: whether a mail account is set up on the server (SMTP to Mailpit locally — open http://localhost:8025).
+}
+
+tests {
+  test("settings (200)", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.sending).to.have.property("configured");
+  });
+}

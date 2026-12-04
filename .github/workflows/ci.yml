@@ -63,6 +63,13 @@ jobs:
             gotenberg --chromium-disable-javascript=true '--chromium-allow-list=^file:///tmp/.*'
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3002/health >/dev/null && break; sleep 2; done
           echo "GOTENBERG_URL=http://127.0.0.1:3002" >> "$GITHUB_ENV"
+      # Outgoing mail (core/mail) is caught by Mailpit, as locally; the platform e2e reads it back through its API.
+      - name: Start the mail catcher (Mailpit)
+        run: |
+          docker run -d --name mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8025/api/v1/info >/dev/null && break; sleep 2; done
+          echo "SMTP_URL=smtp://127.0.0.1:1025" >> "$GITHUB_ENV"
+          echo "MAILPIT_API=http://127.0.0.1:8025" >> "$GITHUB_ENV"
       - run: npm run test:e2e
 
       - name: OpenAPI contract is up to date

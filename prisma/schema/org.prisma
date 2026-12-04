@@ -38,6 +38,7 @@ model Location {
   offers              Offer[]
   letterTemplates     LetterTemplate[]
   letterSettings      LetterSettings?
+  mailTemplates       MailTemplate[]
 
   @@map("locations")
 }
