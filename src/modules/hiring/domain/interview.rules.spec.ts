@@ -3,6 +3,7 @@ import {
   assertCanInterview,
   assertScheduled,
   checkInterviewInput,
+  countWindows,
   endOf,
   overlaps,
   PANEL_MAX,
@@ -67,5 +68,22 @@ describe('BR-HIR-010 interviews', () => {
     expect(overlaps(a, { start: endOf(later, 30), end: endOf(later, 90) })).toBe(true);
     expect(overlaps(a, { start: endOf(later, 60), end: endOf(later, 120) })).toBe(false);
     expect(overlaps(a, { start: new Date(later.getTime() - 30 * 60_000), end: later })).toBe(false);
+  });
+
+  it('counts today and this week by the location’s calendar, not UTC', () => {
+    // 21:30 UTC on 23 Nov is already 24 Nov in Dubai (UTC+4) and 03:00 on 24 Nov in Kochi (UTC+5:30).
+    const late = new Date('2026-11-23T21:30:00Z');
+    expect(countWindows('Asia/Dubai', late)).toEqual({
+      dayEnd: new Date('2026-11-24T20:00:00Z'),
+      weekEnd: new Date('2026-11-30T20:00:00Z'),
+    });
+    expect(countWindows('Asia/Kolkata', late)).toEqual({
+      dayEnd: new Date('2026-11-24T18:30:00Z'),
+      weekEnd: new Date('2026-11-30T18:30:00Z'),
+    });
+    // Across a month end.
+    expect(countWindows('Asia/Dubai', new Date('2026-12-28T08:00:00Z')).weekEnd).toEqual(
+      new Date('2027-01-03T20:00:00Z'),
+    );
   });
 });

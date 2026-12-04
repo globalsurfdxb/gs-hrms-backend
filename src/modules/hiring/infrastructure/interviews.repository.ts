@@ -73,6 +73,12 @@ export interface InterviewFilter {
 
 const AUDIT = { module: 'Hiring', entityType: 'interview' } as const;
 
+/** Scheduled and not yet over: the "upcoming" list. */
+const upcomingAt = (now: Date): Prisma.InterviewWhereInput => ({ status: 'SCHEDULED', endsAt: { gte: now } });
+const inLocation = (locationId: string): Prisma.InterviewWhereInput => ({
+  application: { job: { requisition: { locationId } } },
+});
+
 /* The only place the hiring module touches Prisma for interviews. Reads go through the BR-HIR-022 scope of the
    application behind the interview; writes run in a transaction with their audit row (and, when scheduling moves the
    candidate forward, the stage change), guarded against concurrent edits (409). */
@@ -85,14 +91,14 @@ export class InterviewsRepository {
   ) {}
 
   async list(scope: HiringScope, f: InterviewFilter, page: number, pageSize: number, now = new Date()) {
-    const upcoming: Prisma.InterviewWhereInput = { status: 'SCHEDULED', endsAt: { gte: now } };
+    const upcoming = upcomingAt(now);
     const where: Prisma.InterviewWhereInput = {
       AND: [
         { application: applicationInScope(scope) },
         f.when === 'upcoming' ? upcoming : f.when === 'past' ? { NOT: upcoming } : {},
         f.applicationId ? { applicationId: f.applicationId } : {},
         f.jobId ? { application: { jobId: f.jobId } } : {},
-        f.locationId ? { application: { job: { requisition: { locationId: f.locationId } } } } : {},
+        f.locationId ? inLocation(f.locationId) : {},
       ],
     };
     const [items, total] = await this.prisma.$transaction([
@@ -106,6 +112,32 @@ export class InterviewsRepository {
       this.prisma.interview.count({ where }),
     ]);
     return { items, total };
+  }
+
+  /** The Interviews page counts over the interviews the caller may see (BR-HIR-022). "Today" and "this week" end at
+      each timezone's own local midnight (`windows`), so the timezones present come first. */
+  async summary(
+    scope: HiringScope,
+    locationId: string | undefined,
+    now: Date,
+    windows: (timezone: string) => { dayEnd: Date; weekEnd: Date },
+  ) {
+    const visible: Prisma.InterviewWhereInput = {
+      AND: [{ application: applicationInScope(scope) }, locationId ? inLocation(locationId) : {}],
+    };
+    const zones = await this.prisma.interview.groupBy({ by: ['timezone'], where: visible });
+    const upcoming: Prisma.InterviewWhereInput = { AND: [visible, upcomingAt(now)] };
+    // An empty OR matches nothing, which is right: no timezone means no interviews.
+    const startsBefore = (end: 'dayEnd' | 'weekEnd'): Prisma.InterviewWhereInput => ({
+      AND: [upcoming, { OR: zones.map(({ timezone }) => ({ timezone, startsAt: { lt: windows(timezone)[end] } })) }],
+    });
+    const [today, thisWeek, upcomingCount, completed] = await this.prisma.$transaction([
+      this.prisma.interview.count({ where: startsBefore('dayEnd') }),
+      this.prisma.interview.count({ where: startsBefore('weekEnd') }),
+      this.prisma.interview.count({ where: upcoming }),
+      this.prisma.interview.count({ where: { AND: [visible, { status: 'COMPLETED' }] } }),
+    ]);
+    return { today, thisWeek, upcoming: upcomingCount, completed };
   }
 
   findVisible(id: string, scope: HiringScope) {

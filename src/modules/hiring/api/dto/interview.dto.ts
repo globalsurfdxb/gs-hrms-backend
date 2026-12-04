@@ -156,6 +156,15 @@ export class ListInterviewsQuery {
   pageSize?: number;
 }
 
+/** The counts at the top of the Interviews page. */
+export class InterviewSummaryQuery {
+  @ApiPropertyOptional({ example: 'Dubai', description: 'One location; all the caller may see when left out' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  locationId?: string;
+}
+
 /** The form's clash warning: which of these panelists already have an interview overlapping this time. */
 export class InterviewClashesQuery {
   @ApiProperty({ description: 'The application being scheduled (its location gives the timezone)' })

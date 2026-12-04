@@ -7,6 +7,7 @@ import { dayOf, todayIn } from '../../../shared/time/calendar-day.js';
 import { instantIn } from '../../../shared/time/wall-clock.js';
 import type {
   InterviewClashesQuery,
+  InterviewSummaryQuery,
   ListInterviewsQuery,
   RescheduleInterviewDto,
   ScheduleInterviewDto,
@@ -15,6 +16,7 @@ import {
   InterviewClashesResponse,
   InterviewListResponse,
   InterviewResponse,
+  type InterviewSummaryResponse,
   MyInterviewResponse,
   type MyInterviewsResponse,
   type MyReferralsResponse,
@@ -26,6 +28,7 @@ import {
   assertCanInterview,
   assertScheduled,
   checkInterviewInput,
+  countWindows,
   endOf,
   stageAfterScheduling,
   type InterviewRound,
@@ -69,6 +72,12 @@ export class InterviewsService {
     );
     const viewer = viewerOf(user);
     return { items: items.map((i) => InterviewResponse.from(i, viewer)), total, page, pageSize };
+  }
+
+  /** The Interviews page counts, over the same interviews as the list. */
+  async summary(query: InterviewSummaryQuery, user: AuthUser, now = new Date()): Promise<InterviewSummaryResponse> {
+    const s = await this.interviews.summary(hiringScopeOf(user), query.locationId, now, (tz) => countWindows(tz, now));
+    return { today: s.today, thisWeek: s.thisWeek, upcoming: s.upcoming, completed: s.completed };
   }
 
   async get(id: string, user: AuthUser): Promise<InterviewResponse> {

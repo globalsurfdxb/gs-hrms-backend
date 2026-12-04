@@ -1,4 +1,6 @@
 import { AppError, conflict } from '../../../shared/errors/app-error.js';
+import { dateOfDay, dayOf, todayIn } from '../../../shared/time/calendar-day.js';
+import { instantIn } from '../../../shared/time/wall-clock.js';
 import { STAGES, type Exit, type Stage } from './application.rules.js';
 
 /* Pure business rules for interviews (BR-HIR-010) — no Nest, no Prisma. Unit-tested in interview.rules.spec.ts.
@@ -78,3 +80,11 @@ export const overlaps = (a: { start: Date; end: Date }, b: { start: Date; end: D
   a.start.getTime() < b.end.getTime() && b.start.getTime() < a.end.getTime();
 
 export const endOf = (startsAt: Date, durationMin: number): Date => new Date(startsAt.getTime() + durationMin * 60_000);
+
+/** The Interviews page counts "today" and "this week" (today and the next six days) by the location's own calendar:
+    they end at local midnight after today and after the sixth day (frontend: date === today, date <= today + 6). */
+export function countWindows(timezone: string, now: Date): { dayEnd: Date; weekEnd: Date } {
+  const today = dateOfDay(todayIn(timezone, now)).getTime();
+  const midnightAfter = (days: number) => instantIn(dayOf(new Date(today + days * 86_400_000)), '00:00', timezone);
+  return { dayEnd: midnightAfter(1), weekEnd: midnightAfter(7) };
+}
