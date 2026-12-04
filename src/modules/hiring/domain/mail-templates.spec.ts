@@ -109,7 +109,7 @@ describe('BR-HIR-041 the email HTML', () => {
     expect(html).toContain(
       'Date: 1 Dec<br>Link: <a href="https://teams.example.com/x?a=1&amp;b=2">https://teams.example.com/x?a=1&amp;b=2</a>.',
     );
-    expect(html).not.toMatch(/<b>|<script/);
+    expect(html).not.toMatch(/<b>|<script/i);
   });
 
   it('turns a private-link marker into its link only when the address is given', () => {
