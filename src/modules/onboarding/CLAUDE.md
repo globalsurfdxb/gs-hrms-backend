@@ -10,7 +10,8 @@ approval and the offer link (hiring 9b).
 
 - Permission: Onboarding (`PERMISSIONS.employee.onboarding`), every location (D5). Identity, bank and document
   details also need Identity & bank (View to read masked, Edit to change); salary needs Salary. Starting from an
-  offer and the ready-offers list also need Offers → View.
+  offer and the ready-offers list also need Offers → View and full hiring access (Jobs and Requisitions → View).
+  Changing the work location needs Edit on whatever sensitive section the move would clear.
 - One open case per offer: partial unique index `onboardings_offer_open_key` (BR-ONB-001).
 - The draft is one JSON column. Saves are lenient (types and lengths only); formats and required fields are
   checked at submit (O1b) with the employees module's rules.

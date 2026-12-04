@@ -4,7 +4,7 @@ import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { FieldCipher, mask } from '../../../shared/crypto/field-cipher.js';
 import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
-import { HiringHandoffService } from '../../hiring/hiring.public.js';
+import { hasFullHiringAccess, HiringHandoffService } from '../../hiring/hiring.public.js';
 import { LocationsService } from '../../org/org.public.js';
 import type {
   DiscardOnboardingQuery,
@@ -176,9 +176,19 @@ export class OnboardingService {
         throw conflict('onboarding.location_from_offer', 'The work location comes from the offer');
       }
       const loc = await this.location(dto.locationId);
+      const moved = afterLocationChange(draft);
+      // A move clears identity, bank, document details and salary: only someone who may change them may do that.
+      if (
+        differs(draft.identity, moved.identity) ||
+        differs(draft.bank, moved.bank) ||
+        Object.keys(draft.documents?.details ?? {}).length
+      ) {
+        assertSection('identity', user, 'edit');
+      }
+      if (draft.salary?.earnings.length || draft.salary?.deductions.length) assertSection('salary', user, 'edit');
       locationId = loc.id;
       template = loc.template;
-      draft = afterLocationChange(draft);
+      draft = moved;
     }
 
     const seal = (plain: string) => this.cipher.encrypt(plain);
@@ -394,10 +404,22 @@ function preview(
   });
 }
 
+/** Accepted offers cross every job, so they need Offers → View and full hiring access (Jobs and Requisitions →
+    View): someone limited to their own jobs (BR-HIR-022) must not see or start other jobs' offers. */
 function assertOffers(user: AuthUser) {
-  if (!hasPermission(user.permissions, PERMISSIONS.hiring.offers)) {
-    throw forbidden('onboarding.offers_required', 'Accepted offers need Offers → View');
+  if (!hasPermission(user.permissions, PERMISSIONS.hiring.offers) || !hasFullHiringAccess(user)) {
+    throw forbidden(
+      'onboarding.offers_required',
+      'Accepted offers need Offers → View and full hiring access (Jobs and Requisitions → View)',
+    );
   }
+}
+
+/** Whether a section's filled-in values differ (empty values ignored). */
+function differs(a: object | undefined, b: object | undefined) {
+  const filled = (o: object | undefined) =>
+    JSON.stringify(Object.entries(o ?? {}).filter(([, v]) => v !== undefined && v !== ''));
+  return filled(a) !== filled(b);
 }
 
 function assertSection(s: Section, user: AuthUser, action: 'view' | 'edit') {

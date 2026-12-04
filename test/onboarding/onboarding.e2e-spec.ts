@@ -1,8 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
-import { ORIGIN } from '../app.js';
-import { createTestApp } from '../app.js';
+import { createTestApp, ORIGIN, signInAs } from '../app.js';
 import { hiringWorld, type Who } from '../hiring/hiring-fixtures.js';
 
 /* Onboarding cases O1a (spec onboarding-offboarding.md Part A, D1–D14): start from an accepted offer (prefilled,
@@ -128,6 +127,52 @@ describe('Onboarding API', () => {
     });
   });
 
+  it('a role limited to its own jobs (no full hiring access) cannot see or start accepted offers', async () => {
+    // A throwaway employee and custom role (never the seeded personas): Onboarding View/Add and Offers View, but no
+    // Jobs / Requisitions, so hiring would narrow it to its own jobs (BR-HIR-022).
+    const tag = randomBytes(3).toString('hex');
+    const iam = (method: 'post' | 'put' | 'delete', path: string, body?: object) =>
+      w.as.superAdmin[method](`/api/iam${path}`).set('Origin', ORIGIN).send(body);
+    const roles = (await w.as.superAdmin.get('/api/iam/roles').expect(200)).body as { id: string; name: string }[];
+    const employeeRole = roles.find((r) => r.name === 'Employee')!;
+    const role = (
+      await iam('post', '/roles', {
+        name: `Onboarding Clerk ${tag}`,
+        permissions: ['employee:ops:onboarding', 'employee:ops:onboarding#add', 'hiring:recruiting:offers'],
+      }).expect(201)
+    ).body;
+    const company = await w.prisma.company.findUniqueOrThrow({ where: { shortCode: 'GSIT' } });
+    const code = `GS-9${randomInt(100_000, 1_000_000)}`;
+    const e = await w.prisma.employee.create({
+      data: {
+        employeeCode: code,
+        email: `onb-${tag}@hrms.local`,
+        fullName: `Onboarding Tester ${tag}`,
+        locationId: 'Dubai',
+        companyId: company.id,
+        roleId: employeeRole.id,
+        employmentStatus: 'ACTIVE',
+        employmentType: 'PERMANENT',
+        dateOfJoining: new Date('2024-01-01'),
+      },
+    });
+    try {
+      await iam('put', `/employees/${e.id}/role`, { roleId: role.id }).expect(200);
+      const clerk = await signInAs(app, code);
+      expect((await clerk.get('/api/onboarding/ready-offers').expect(403)).body.code).toBe(
+        'onboarding.offers_required',
+      );
+      const start = await clerk.post('/api/onboarding').set('Origin', ORIGIN).send({ offerId: randomUUID() });
+      expect(start.status).toBe(403);
+      expect(start.body.code).toBe('onboarding.offers_required');
+      await clerk.get('/api/onboarding/summary').expect(200);
+    } finally {
+      await iam('put', `/employees/${e.id}/role`, { roleId: employeeRole.id });
+      await iam('delete', `/roles/${role.id}`);
+      await w.prisma.employee.delete({ where: { id: e.id } }).catch(() => undefined);
+    }
+  });
+
   describe('save (BR-ONB-017)', () => {
     it('seals secrets, returns them masked, keeps one left out and clears one sent as ""', async () => {
       const c = await byHand();
@@ -217,6 +262,39 @@ describe('Onboarding API', () => {
         `/${c.id}`,
         body({ personal: { fullName: 'Zayd Rahman', gender: 'Male' } }),
       ).expect(200);
+
+      // Moving the case would clear the identity and salary it cannot change: refused, nothing lost.
+      const now = (await get('officeAdmin', `/${c.id}`).expect(200)).body;
+      expect(
+        (await write('officeAdmin', 'patch', `/${c.id}`, { updatedAt: now.updatedAt, locationId: 'Kochi' }).expect(403))
+          .body.code,
+      ).toBe('onboarding.salary_required');
+      const kept = (await get('hr', `/${c.id}`).expect(200)).body;
+      expect(kept).toMatchObject({ locationId: 'Dubai', identity: { passportNumber: expect.stringMatching(/4321$/) } });
+      expect(kept.salary.earnings).toHaveLength(1);
+
+      // A case with nothing sensitive in it may be moved.
+      const plain = await byHand('officeAdmin', 'Plain Move');
+      await write('officeAdmin', 'patch', `/${plain.id}`, { updatedAt: plain.updatedAt, locationId: 'Kochi' }).expect(
+        200,
+      );
+
+      // Identity a move would clear (the Emirates ID) needs Identity & bank → Edit.
+      const eid = await byHand();
+      const withEid = (
+        await write('hr', 'patch', `/${eid.id}`, {
+          updatedAt: eid.updatedAt,
+          identity: { emiratesId: '784-1990-1234567-1' },
+        }).expect(200)
+      ).body;
+      expect(
+        (
+          await write('officeAdmin', 'patch', `/${eid.id}`, {
+            updatedAt: withEid.updatedAt,
+            locationId: 'Kochi',
+          }).expect(403)
+        ).body.code,
+      ).toBe('onboarding.identity_bank_required');
     });
 
     it('a by-hand case may move location (what depends on it is cleared); an offer case may not', async () => {

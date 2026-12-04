@@ -70,7 +70,7 @@ export class OnboardingController {
   @ApiOperation({
     summary: 'Accepted offers ready to onboard',
     description:
-      'Needs Onboarding → Add and Offers → View (403 onboarding.offers_required). Accepted offers with no employee ' +
+      'Needs Onboarding → Add, Offers → View and full hiring access (403 onboarding.offers_required). Accepted offers with no employee ' +
       'and no open onboarding.',
   })
   @ApiOkResponse({ type: ReadyOffersResponse })
@@ -84,7 +84,7 @@ export class OnboardingController {
   @ApiOperation({
     summary: 'Start an onboarding',
     description:
-      'Needs Onboarding → Add. From an accepted offer (also needs Offers → View; prefilled, BR-ONB-016) — 404 ' +
+      'Needs Onboarding → Add. From an accepted offer (also needs Offers → View and full hiring access; prefilled, BR-ONB-016) — 404 ' +
       'offer.not_found, 409 onboarding.offer_not_accepted / offer_linked / exists (details.onboardingId) — or by ' +
       'hand with a work location and a name (D11; 400 onboarding.start_invalid / invalid_location).',
   })
@@ -115,7 +115,8 @@ export class OnboardingController {
       'last read (409 onboarding.changed). Each section sent replaces the stored one; a secret left out keeps its ' +
       'value, "" clears it (BR-ONB-017). Identity, bank and document details need Identity & bank → Edit, salary ' +
       'needs Salary → Edit (403). Formats and required fields are checked at submit, not here. A new work location ' +
-      '(by-hand cases only, 409 onboarding.location_from_offer) clears what depends on it.',
+      '(by-hand cases only, 409 onboarding.location_from_offer) clears what depends on it — and needs Edit on any ' +
+      'identity, bank, document or salary data it would clear (403).',
   })
   @ApiOkResponse({ type: OnboardingResponse })
   @ApiErrors(400, 401, 403, 404, 409)

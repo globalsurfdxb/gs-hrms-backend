@@ -244,9 +244,14 @@ Consumed: Hiring `OfferAcceptanceWithdrawn` (discard the onboarding, revoke the 
 Onboarding collects the most sensitive data in one flow — passport, Emirates ID, Aadhaar, PAN, UAN, bank account,
 salary — before the person is even an employee.
 
-- Draft values: sensitive fields encrypted with `FieldCipher` inside the JSONB; returned masked unless the caller
-  has identity-bank Edit; salary omitted without Salary access; never in audit or logs (audit records which steps
-  changed, not values).
+- Draft values: the secret fields (passport no., Emirates ID, Aadhaar, PAN, account number, UAN, document details)
+  are separate `FieldCipher` strings inside the JSONB; the other answers (names, date of birth, addresses, family)
+  are plain, as in the employee tables. Identity, bank and document details are returned masked with Identity &
+  bank → View and null without it; salary is null without Salary → View; changing them needs Edit — including a work
+  location change that would clear them (security check 2026-12-04, M1). Never in audit or logs (audit records which
+  steps changed, not values).
+- Accepted offers (ready offers, start from an offer) need Offers → View and full hiring access, so a role limited
+  to its own jobs (BR-HIR-022) does not see other jobs' offers (security check 2026-12-04, L2).
 - Privilege escalation: the frontend let anyone with the wizard grant Super Admin at once — the backend creates
   the employee as `Employee` and applies the requested role only on approval, privileged roles only by a Super Admin
   (BR-ONB-013); self-approval refused (BR-ONB-014).
