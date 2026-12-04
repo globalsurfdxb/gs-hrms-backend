@@ -135,6 +135,7 @@ export class MailOutboxService implements OnModuleInit {
     };
     const r = renderMail({ subject: dto.subject, body: dto.body }, values);
     if (r.missing.length) throw missingError('mail.missing_fields', r.missing);
+    if (Object.keys(r.links).length && (dto.cc?.length || dto.bcc?.length)) throw privateLinkCopies();
 
     const settings = await this.templates.senderSettings();
     const saved = await this.mail.createMessage(
@@ -214,7 +215,10 @@ export class MailOutboxService implements OnModuleInit {
       const now = (await this.mail.message(m.id, { all: true, employeeId: '' })) ?? m;
       return { id: now.id, key: req.key, status: now.status, missing: now.missing };
     } catch (err) {
-      this.log.error({ err, key: req.key, applicationId: req.applicationId }, 'Stage email could not be made');
+      this.log.error(
+        { ...errorInfo(err), key: req.key, applicationId: req.applicationId },
+        'Stage email could not be made',
+      );
       return null;
     }
   }
@@ -224,7 +228,7 @@ export class MailOutboxService implements OnModuleInit {
     try {
       await this.mail.supersede(applicationId, 'OFFER_SENT', actor);
     } catch (err) {
-      this.log.error({ err, applicationId }, 'Waiting offer emails could not be skipped');
+      this.log.error({ ...errorInfo(err), applicationId }, 'Waiting offer emails could not be skipped');
     }
   }
 
@@ -239,6 +243,8 @@ export class MailOutboxService implements OnModuleInit {
       throw conflict('mail.not_waiting', 'This email is not waiting to be sent');
     }
     stale(before, dto.updatedAt);
+    const copies = (dto.cc ?? before.cc).length + (dto.bcc ?? before.bcc).length;
+    if (copies && (await this.mail.hasPrivateLinks(id))) throw privateLinkCopies();
     const subject = dto.subject !== undefined ? dto.subject.replace(/[\r\n\t]+/g, ' ').trim() : undefined;
     const body = dto.body !== undefined ? dto.body.replace(/\r\n?/g, '\n') : undefined;
     const left = unfilledFields(`${subject ?? before.subject}\n${body ?? before.body}`);
@@ -352,6 +358,21 @@ function stale(m: MailMessageRecord, read: string) {
   if (m.updatedAt.getTime() !== new Date(read).getTime()) {
     throw conflict('mail.changed', 'This email was changed or sent just now. Reload it.');
   }
+}
+
+/** A private link (offer, documents, joining form) lets whoever holds it answer as the candidate: it goes to the
+    candidate alone, never to a CC / BCC copy. */
+function privateLinkCopies() {
+  return new AppError(
+    'mail.private_link_copies',
+    'This email carries the candidate’s private link, so it cannot be copied to anyone else. Remove CC and BCC.',
+  );
+}
+
+/** What may be logged about an error: its kind, never its message (a database error can repeat the data it got). */
+function errorInfo(err: unknown) {
+  const e = err as { name?: string; code?: string };
+  return { error: e?.name ?? 'Error', code: e?.code ?? null };
 }
 
 function missingError(code: string, fields: string[]) {

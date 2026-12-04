@@ -512,6 +512,12 @@ export class MailRepository {
     });
   }
 
+  /** True when the message still carries a private link (offer, documents, joining form) for the candidate alone. */
+  async hasPrivateLinks(id: string): Promise<boolean> {
+    const m = await this.prisma.mailMessage.findUnique({ where: { id }, select: { linksCipher: true } });
+    return !!m?.linksCipher;
+  }
+
   markSent(id: string, providerId: string | null) {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.mailMessage.updateMany({
@@ -620,6 +626,9 @@ const messageAudit = (m: MailMessageRecord) => ({
   trigger: m.trigger,
   status: m.status,
   recipients: 1 + m.cc.length + m.bcc.length,
+  // Who else got a copy (staff or agency addresses) — so a copy sent somewhere it should not go can be traced.
+  cc: m.cc,
+  bcc: m.bcc,
 });
 
 const nameTaken = (e: unknown): never => {

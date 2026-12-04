@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { CurrentUser } from '../../../core/auth/current-user.decorator.js';
@@ -10,6 +11,8 @@ import { ComposeMailDto, ListMailQuery, SendDraftDto, SkipDraftDto } from './dto
 import { MailMessageListResponse, MailMessageResponse, MailMessagesResponse } from './dto/mail.response.js';
 
 const FEATURE = PERMISSIONS.hiring.candidates;
+/** Emails leave the building: a person sends at most 30 a minute (the app-wide limit is 300 requests). */
+const SENDING = { default: { limit: 30, ttl: 60_000 } };
 const SCOPED =
   'Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications ' +
   '(BR-HIR-022) — another is a 404. Interviewers do not see candidate emails.';
@@ -62,16 +65,18 @@ export class MailController {
 
   @RequirePermission(FEATURE, 'edit')
   @Post('mail/messages/:id/send')
+  @Throttle(SENDING)
   @HttpCode(200)
   @ApiOperation({
     summary: 'Send a waiting email',
     description:
       `Needs Candidates → Edit. ${SCOPED} Sends a DRAFT — as made, or with your subject / body / CC / BCC (at most 5 ` +
       'each) — or a FAILED email again. Text still holding {{…}} is a 400 mail.missing_fields. Keep markers such as ' +
-      '[offer link] where the link should go. 409 mail.not_waiting / mail.changed.',
+      '[offer link] where the link should go; an email with a private link goes to the candidate alone — CC / BCC on it is ' +
+      'a 400 mail.private_link_copies. 409 mail.not_waiting / mail.changed. At most 30 sends a minute (429).',
   })
   @ApiOkResponse({ type: MailMessageResponse })
-  @ApiErrors(400, 401, 403, 404, 409)
+  @ApiErrors(400, 401, 403, 404, 409, 429)
   send(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SendDraftDto, @CurrentUser() user: AuthUser) {
     return this.outbox.send(id, dto, user);
   }
@@ -106,16 +111,17 @@ export class MailController {
 
   @RequirePermission(FEATURE, 'edit')
   @Post('candidates/:id/emails')
+  @Throttle(SENDING)
   @ApiOperation({
     summary: 'Email a candidate',
     description:
       `Needs Candidates → Edit. ${SCOPED} To the candidate’s address; CC / BCC at most 5 each. The {{fields}} in your ` +
       'subject and body are filled by the server from the application (applicationId — needed when you can see more ' +
       'than one); one it cannot fill is a 400 mail.missing_fields. Queued at once, from the sender in the email ' +
-      'settings (the signature is not added: write it in the body, as the frontend prefills it).',
+      'settings (the signature is not added: write it in the body, as the frontend prefills it). At most 30 a minute (429).',
   })
   @ApiCreatedResponse({ type: MailMessageResponse })
-  @ApiErrors(400, 401, 403, 404)
+  @ApiErrors(400, 401, 403, 404, 429)
   compose(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ComposeMailDto, @CurrentUser() user: AuthUser) {
     return this.outbox.compose(id, dto, user);
   }
