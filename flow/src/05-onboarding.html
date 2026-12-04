@@ -82,16 +82,30 @@ flowchart LR
     <pre class="mermaid">
 stateDiagram-v2
   [*] --> Draft
-  Draft --> PendingApproval: HR submits the wizard
-  PendingApproval --> Approved: HR approves
-  PendingApproval --> SentBack: HR sends back with a note
+  Draft --> PendingApproval: HR submits the wizard (employee created)
+  Draft --> Discarded: discarded, or the candidate backs out
+  PendingApproval --> Approved: someone else approves (employee Active)
+  PendingApproval --> SentBack: someone else sends back with a note
   SentBack --> PendingApproval: HR sends for approval again
   Approved --> [*]: payroll told
+  Discarded --> [*]
     </pre>
   </figure>
   <p>HR, Office Admin or Super Admin opens <b>Review &amp; approve</b>, sees who is joining (code, role, position,
   location, joining date, work email) and approves — or sends it back, which needs a note on what to fix. Both
   decisions are recorded in the audit log.</p>
+  <ul>
+    <li><b>Built 4 Dec 2026 (backend).</b> Submit checks every step at once — required fields and the same rules as
+      the employee pages (phones, emails, IDs, IBAN, salary, company and department) — and lists what is missing on the
+      step that fixes it. Nothing is created until it is all right.</li>
+    <li>On submit, in one go: the employee is created (status <b>Onboarding</b>, role <b>Employee</b>, next
+      <b>GS-</b> code), and the accepted offer is linked to them so it cannot be used twice.</li>
+    <li>The person who submitted (or last sent it again) cannot approve or send back their own onboarding.</li>
+    <li>On approval the employee becomes <b>Active</b> with the requested role. The approver must hold every permission
+      that role gives; <b>HR</b> or <b>Super Admin</b> as the role needs a Super Admin to approve.</li>
+    <li>After approval the onboarding keeps only its settings (reminders, asset choices); the answers live on the
+      employee record.</li>
+  </ul>
 
   <h2>UAE visa tracker (Dubai hires)</h2>
   <p>While the visa is being processed, HR ticks off <b>20 stages in 5 groups</b>:
@@ -104,14 +118,15 @@ stateDiagram-v2
     <li>Employment type: Full-time → Permanent, Contract → Contract, Intern → Probation.</li>
     <li>The offer must be <b>Accepted</b> and not already used for an employee.</li>
     <li>Documents collected and verified before the offer letter, and the background-verification referral, are shown so nobody asks for them again.</li>
-    <li>If the candidate backs out after accepting, HR closes the offer as declined with a reason; the position reopens.</li>
+    <li>If the candidate backs out after accepting, HR closes the offer as declined with a reason; the position reopens
+      and an onboarding not yet submitted is discarded at the same time. Once submitted, the offer is linked to the
+      employee and can no longer be withdrawn — the employee leaves through Offboarding.</li>
   </ul>
 
   <div class="callout gap">
     <h3>Not in the frontend yet — decisions needed</h3>
     <ul>
-      <li>Approval is a single HR step. The <i>Manager review</i> in the configured chain is shown but not enforced, and approval does not move the joiner from <b>Onboarding</b> to <b>Active</b>. The lead must confirm the chain.</li>
-      <li>Nothing stops the HR user who submitted an onboarding from approving it.</li>
+      <li>Approval is a single step (decided: D2). The <i>Manager review</i> in the configured chain is shown but not enforced. The backend now moves the joiner to <b>Active</b> on approval and refuses self-approval; the page must show the new errors.</li>
       <li>The joining-form link never expires and the due date is not enforced — the backend must expire it.</li>
       <li>Statutory salary figures are indicative; payroll must confirm the rates before the first pay run.</li>
       <li>The visa tracker, asset choices and reminder settings live only in the draft and are never saved to the employee.</li>

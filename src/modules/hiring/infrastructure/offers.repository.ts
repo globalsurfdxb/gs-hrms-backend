@@ -146,6 +146,8 @@ export interface OfferChange {
   audit: { action: string; after?: Prisma.InputJsonObject; ip?: string };
   application?: { change: PipelineChange; action: string };
   job?: { before: JobFill; after: JobFill; history: { byActor: string; bySystem: string | null } };
+  /** More work in the same transaction (withdraw acceptance: other modules' listeners, BR-ONB-009). */
+  also?: (tx: Prisma.TransactionClient) => Promise<void>;
 }
 
 const AUDIT = { module: 'Hiring', entityType: 'offer' } as const;
@@ -364,6 +366,7 @@ export class OffersRepository {
         await this.applications.applyChange(tx, before.application, c.application.change, c.application.action, actor);
       }
       if (c.job) await this.fill(tx, before.application.job, c.job, actor);
+      if (c.also) await c.also(tx);
       return tx.offer.findUniqueOrThrow({ where: { id: before.id }, select: OFFER_DETAIL });
     });
   }

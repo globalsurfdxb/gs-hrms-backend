@@ -1,13 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { actorOf } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
+import { assertCanAssign } from '../../../core/iam/role.rules.js';
 import { FieldCipher, mask } from '../../../shared/crypto/field-cipher.js';
 import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
+import { todayIn } from '../../../shared/time/calendar-day.js';
+import { EmployeesOnboardingWriter } from '../../employees/employees.public.js';
 import { hasFullHiringAccess, HiringHandoffService } from '../../hiring/hiring.public.js';
 import { LocationsService } from '../../org/org.public.js';
 import type {
+  ApproveOnboardingDto,
   DiscardOnboardingQuery,
+  OnboardingVersionDto,
+  SendBackOnboardingDto,
   ListOnboardingQuery,
   SalaryPreviewDto,
   SaveOnboardingDto,
@@ -42,6 +48,18 @@ import {
 } from '../domain/onboarding-draft.js';
 import { prefillDraft } from '../domain/prefill.js';
 import { statutoryPreview } from '../domain/statutory.js';
+import {
+  assertDecidable,
+  assertMayGrantRole,
+  assertNotOwnSubmission,
+  assertResubmittable,
+  assertSubmittable,
+  keptAfterApproval,
+  placed,
+  requiredProblems,
+  type SubmitProblem,
+} from '../domain/submit.rules.js';
+import { toNewEmployee } from './new-employee.mapper.js';
 import { OnboardingRepository, type CaseRecord } from '../infrastructure/onboarding.repository.js';
 
 /* Onboarding cases, O1a (spec onboarding-offboarding.md Part A; decided 2026-12-04 D1–D14): start (from an accepted
@@ -57,13 +75,19 @@ const DOC_TEXT = 500;
 const DOC_ENTRIES = 30;
 
 @Injectable()
-export class OnboardingService {
+export class OnboardingService implements OnModuleInit {
   constructor(
     private readonly cases: OnboardingRepository,
     private readonly hiring: HiringHandoffService,
     private readonly locations: LocationsService,
     private readonly cipher: FieldCipher,
+    private readonly employees: EmployeesOnboardingWriter,
   ) {}
+
+  /** BR-ONB-009: when Hiring withdraws an acceptance, the offer's draft is discarded in Hiring's transaction. */
+  onModuleInit() {
+    this.hiring.onAcceptanceWithdrawn((offerId, actor, tx) => this.cases.discardForOffer(tx, offerId, actor));
+  }
 
   async list(q: ListOnboardingQuery): Promise<OnboardingListResponse> {
     const page = q.page ?? 1;
@@ -271,7 +295,123 @@ export class OnboardingService {
     await this.cases.discard(before, null, actorOf(user));
   }
 
+  /** BR-ONB-010/011/012/015: every step checked; the employee (ONBOARDING, role Employee, GS-NNN) is created with
+      everything the wizard holds and the offer linked to it, in one transaction. 400 onboarding.incomplete lists the
+      problems by step. */
+  async submit(id: string, dto: OnboardingVersionDto, user: AuthUser): Promise<OnboardingResponse> {
+    const before = await this.found(id);
+    assertSubmittable(before.status);
+    stale(before, dto.updatedAt);
+    const employee = await this.checked(before);
+    const actor = actorOf(user);
+    const saved = await this.cases.submit(
+      before,
+      async (tx) => {
+        const e = await this.employees.create(employee, actor, tx);
+        if (before.offerId) {
+          await this.hiring.linkHire(before.offerId, { id: e.id, code: e.employeeCode }, actor, tx);
+        }
+        return { id: e.id, code: e.employeeCode };
+      },
+      actor,
+    );
+    return this.response(saved, user);
+  }
+
+  /** BR-ONB-006: a sent-back case, corrected: checked again and written over the employee's record. */
+  async resubmit(id: string, dto: OnboardingVersionDto, user: AuthUser): Promise<OnboardingResponse> {
+    const before = await this.found(id);
+    assertResubmittable(before.status);
+    stale(before, dto.updatedAt);
+    const employee = await this.checked(before, before.employeeId!);
+    const actor = actorOf(user);
+    const saved = await this.cases.resubmit(
+      before,
+      (tx) => this.employees.replace(before.employeeId!, employee, actor, tx),
+      actor,
+    );
+    return this.response(saved, user);
+  }
+
+  /** D2 / D6 / BR-ONB-005/013/014: the employee becomes ACTIVE with the requested role. Not by the submitter; a role
+      only by someone who holds all its permissions (BR-IAM-006), Super Admin / HR only by a Super Admin. */
+  async approve(id: string, dto: ApproveOnboardingDto, user: AuthUser): Promise<OnboardingResponse> {
+    const before = await this.found(id);
+    assertDecidable(before.status);
+    stale(before, dto.updatedAt);
+    assertNotOwnSubmission(before.submittedById, user.employeeId);
+    let roleId = await this.employees.employeeRoleId();
+    if (before.requestedRoleId && before.requestedRoleId !== roleId) {
+      const role = await this.cases.role(before.requestedRoleId);
+      if (!role) throw conflict('onboarding.invalid_role', 'The requested role no longer exists. Send it back.');
+      assertMayGrantRole(role, user);
+      assertCanAssign(
+        user.permissions,
+        [],
+        role.permissions.map((g) => g.key),
+      );
+      roleId = role.id;
+    }
+    const actor = actorOf(user);
+    const saved = await this.cases.decide(
+      before,
+      {
+        to: 'APPROVED',
+        note: dto.note?.trim() || null,
+        draft: keptAfterApproval(before.draft as Draft),
+        also: (tx) => this.employees.activate(before.employeeId!, roleId, actor, tx),
+      },
+      actor,
+    );
+    return this.response(saved, user);
+  }
+
+  /** BR-ONB-005/014: back to the person filling it in, with a note. The employee stays ONBOARDING. */
+  async sendBack(id: string, dto: SendBackOnboardingDto, user: AuthUser): Promise<OnboardingResponse> {
+    const before = await this.found(id);
+    assertDecidable(before.status);
+    stale(before, dto.updatedAt);
+    assertNotOwnSubmission(before.submittedById, user.employeeId);
+    const note = dto.note.trim();
+    if (!note) throw new AppError('onboarding.note_required', 'Say what needs to change');
+    const saved = await this.cases.decide(before, { to: 'SENT_BACK', note }, actorOf(user));
+    return this.response(saved, user);
+  }
+
   /* ---------------------------------------------------------------- helpers */
+
+  /** The employee record the case would create, or 400 onboarding.incomplete with every problem by wizard step. */
+  private async checked(c: CaseRecord, employeeId?: string) {
+    const loc = await this.location(c.locationId);
+    const draft = c.draft as Draft;
+    const problems: SubmitProblem[] = requiredProblems(draft, {
+      template: loc.template,
+      phoneDigits: loc.phoneDigits,
+      today: todayIn(loc.timezone),
+    });
+    const roleId = draft.employment?.roleId;
+    if (roleId && !(await this.cases.roleExists(roleId))) {
+      problems.push({ step: 2, field: 'employment.roleId', message: 'The requested role does not exist' });
+    }
+    const employee = toNewEmployee(draft, {
+      template: loc.template,
+      locationId: loc.id,
+      phoneCode: loc.phoneCode,
+      reveal: (cipherText) => this.cipher.decrypt(cipherText),
+    });
+    const seen = new Set(problems.map((x) => x.field));
+    for (const x of (await this.employees.problems(employee, employeeId)).map(placed)) {
+      if (!seen.has(x.field)) problems.push(x);
+      seen.add(x.field);
+    }
+    if (problems.length) {
+      problems.sort((a, b) => a.step - b.step);
+      throw new AppError('onboarding.incomplete', 'Some steps need attention before this can be submitted', 400, {
+        problems,
+      });
+    }
+    return employee;
+  }
 
   private async found(id: string): Promise<CaseRecord> {
     const c = await this.cases.find(id);
@@ -313,6 +453,15 @@ export class OnboardingService {
         phoneDigits: c.location.phoneDigits,
       },
       employeeId: c.employeeId,
+      employee: c.employee
+        ? { id: c.employee.id, employeeCode: c.employee.employeeCode, status: c.employee.employmentStatus }
+        : null,
+      requestedRole: c.requestedRole ? { id: c.requestedRole.id, name: c.requestedRole.name } : null,
+      submittedBy: person(c.submittedBy),
+      submittedAt: c.submittedAt?.toISOString() ?? null,
+      decidedBy: person(c.decidedBy),
+      decidedAt: c.decidedAt?.toISOString() ?? null,
+      decisionNote: c.decisionNote,
       personal: { ...d.personal },
       employment: { ...d.employment },
       identity: idView ? masked(d.identity, IDENTITY_SECRETS) : null,
@@ -361,11 +510,20 @@ export class OnboardingService {
         editSalary: may(PERMISSIONS.employee.salary, 'edit'),
         edit: may(PERMISSIONS.employee.onboarding, 'edit') && (c.status === 'DRAFT' || c.status === 'SENT_BACK'),
         discard: c.status === 'DRAFT' && mayDiscard(c, user),
+        submit: c.status === 'DRAFT' && hasPermission(user.permissions, PERMISSIONS.employee.onboarding, 'add'),
+        resubmit: c.status === 'SENT_BACK' && may(PERMISSIONS.employee.onboarding, 'edit'),
+        decide:
+          c.status === 'PENDING_APPROVAL' &&
+          may(PERMISSIONS.employee.onboarding, 'edit') &&
+          c.submittedById !== user.employeeId,
       },
       createdAt: c.createdAt.toISOString(),
     };
   }
 }
+
+const person = (x: { id: string; employeeCode: string; fullName: string } | null) =>
+  x ? { id: x.id, employeeCode: x.employeeCode, name: x.fullName } : null;
 
 function row(
   c: Pick<

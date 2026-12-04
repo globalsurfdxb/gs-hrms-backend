@@ -1,0 +1,42 @@
+meta {
+  name: Approve onboarding
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/approve
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "{{onboardingUpdatedAt}}",
+    "note": "All documents seen"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Onboarding → Edit; a PENDING_APPROVAL case. Sign in as someone other than the submitter or last
+  resubmitter (403 onboarding.own_submission, BR-ONB-014). The requested role must be one the approver may grant
+  (403 role.assign_exceeds_own, BR-IAM-006); Super Admin or HR as the role needs a Super Admin approver
+  (403 onboarding.privileged_role, BR-ONB-013). The employee becomes ACTIVE with the role and the draft keeps
+  only its settings (D13).
+}
+
+tests {
+  test("approved, employee active", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("APPROVED");
+    expect(res.body.employee.employmentStatus).to.equal("ACTIVE");
+  });
+}

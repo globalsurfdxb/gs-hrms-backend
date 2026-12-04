@@ -28,6 +28,11 @@ Before each step, check the frontend for changes since the commit noted in the s
   proposed instead. On the last approval the title joins the department through org's public
   `DesignationsService.ensureForApprovedRequisition`, **inside the approval transaction** — the one direct
   cross-module write, decided 2026-11-23 because there is no event bus yet. Move it to an event once one exists.
+- Hand-over to Onboarding (step 9, D8): `HiringHandoffService` (hiring.public) is the only way in. Onboarding calls
+  `linkHire` inside its submit transaction (accepted, unlinked offer only — else 409 `onboarding.offer_linked`;
+  offer event + audit `offer.hire_linked`). Withdraw acceptance calls the listeners registered with
+  `onAcceptanceWithdrawn` through `OffersRepository.change({ also })`, inside the withdraw transaction — Hiring
+  never imports Onboarding.
 - Jobs (step 2): only Jobs permission holders reach them; without full access only their own jobs (recruiter or
   hiring manager). Create and status need full access. Recruiter hand-over (BR-HIR-021, `domain/recruiter.rules.ts`):
   the TA Manager and the TA team are found by **designation title**, as the frontend does (Q21) — a job created by
@@ -98,4 +103,4 @@ Before each step, check the frontend for changes since the commit noted in the s
 
 - Set an application to HIRED except through an accepted offer (BR-HIR-013).
 - Let a client set `FILLED` on a job — the system sets it from `filled` vs `positions`.
-- Import onboarding/employees internals: hand-over goes through domain events.
+- Import onboarding/employees: Onboarding calls in through `HiringHandoffService`, never the other way.

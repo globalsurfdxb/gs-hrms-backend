@@ -37,6 +37,7 @@ export type PlacementLookup = PlacementFacts & {
     location?: string;
     template?: 'UAE' | 'INDIA';
     seating?: string[];
+    timezone?: string;
     company?: string;
     department?: string;
     designation?: string;
@@ -82,7 +83,7 @@ export class EmploymentRepository {
     const [location, company, department, designation, manager] = await Promise.all([
       this.prisma.location.findUnique({
         where: { id: ids.locationId },
-        select: { id: true, name: true, template: true, seating: true },
+        select: { id: true, name: true, template: true, seating: true, timezone: true },
       }),
       this.prisma.company.findUnique({
         where: { id: ids.companyId },
@@ -125,6 +126,7 @@ export class EmploymentRepository {
         location: location?.name,
         template: location?.template,
         seating: location?.seating,
+        timezone: location?.timezone,
         company: company?.name,
         department: department?.name,
         designation: designation?.title,

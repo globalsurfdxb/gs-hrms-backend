@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { AuditService, type AuditActor } from '../../../core/audit/audit.service.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
+import { conflict } from '../../../shared/errors/app-error.js';
 
 /* What onboarding reads about an accepted offer (hiring step 9b, onboarding O1a): the joiner, the job and the offer
    lines for the wizard's prefill (frontend `lib/hiringHandoff.ts`). Read-only. */
@@ -38,7 +41,10 @@ const HANDOFF = {
 
 @Injectable()
 export class HandoffRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   offer(id: string) {
     return this.prisma.offer.findUnique({ where: { id }, select: HANDOFF });
@@ -52,5 +58,36 @@ export class HandoffRepository {
       take: 200,
       select: HANDOFF,
     });
+  }
+
+  /** Step 9b / BR-ONB-015: links the accepted offer to the employee onboarding created, inside the caller's
+      transaction. Guarded: an offer no longer ACCEPTED, or already linked, refuses (409) and nothing is created. */
+  async link(tx: Prisma.TransactionClient, offerId: string, employee: { id: string; code: string }, actor: AuditActor) {
+    const { count } = await tx.offer.updateMany({
+      where: { id: offerId, status: 'ACCEPTED', employeeId: null },
+      data: { employeeId: employee.id },
+    });
+    if (count === 0) {
+      throw conflict('onboarding.offer_linked', 'This offer is no longer accepted, or already has an employee');
+    }
+    await tx.offerEvent.create({
+      data: {
+        offerId,
+        actorId: actor.id,
+        actorLabel: actor.label,
+        text: `Hired as ${employee.code} (onboarding submitted)`,
+      },
+    });
+    await this.audit.record(
+      {
+        module: 'Hiring',
+        entityType: 'offer',
+        actor,
+        action: 'offer.hire_linked',
+        entityId: offerId,
+        after: { employeeId: employee.id, employeeCode: employee.code },
+      },
+      tx,
+    );
   }
 }

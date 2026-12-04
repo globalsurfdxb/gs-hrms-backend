@@ -3,8 +3,8 @@
 Spec: `docs/modules/onboarding-offboarding.md` (Part A) and `docs/ONBOARDING_PLAN.md` (decisions D1–D14, 2026-12-04).
 Frontend sources: `app/onboarding/**`, `lib/onboardingStore.ts`, `lib/access.ts` (`employee:ops:onboarding`).
 
-Built so far: **O1a**, the case and its drafts (start, save, preview, discard, list, tiles). **O1b** adds submit,
-approval and the offer link (hiring 9b).
+Built: **O1a**, the case and its drafts (start, save, preview, discard, list, tiles); **O1b**, submit, approve,
+send back, resubmit and the offer link (hiring 9b).
 
 ## Rules specific to this module
 
@@ -21,6 +21,17 @@ approval and the offer link (hiring 9b).
   transaction — neither holds an answer, only which steps changed.
 - Writes are guarded by `updatedAt` (409 `onboarding.changed`).
 - Hiring data comes only through `HiringHandoffService` (`hiring.public.ts`).
+- Submit / resubmit: `domain/submit.rules.ts` `requiredProblems` (D7) plus the employees module's
+  `EmployeesOnboardingWriter.problems` (every rule the employee pages apply); both are placed on wizard steps and
+  refused together as 400 `onboarding.incomplete`. `application/new-employee.mapper.ts` turns the draft into the
+  employee record (secrets revealed only in memory, re-encrypted by the writer).
+- One transaction per submit (D8): `OnboardingRepository.submit` opens it; the employee is created through
+  `EmployeesOnboardingWriter.create` and the offer linked through `HiringHandoffService.linkHire`.
+- Decisions: not by the submitter or last resubmitter (BR-ONB-014); the requested role passes BR-IAM-006 and, for
+  Super Admin or HR, needs a Super Admin approver (BR-ONB-013). Approval activates the employee and reduces the
+  draft to its settings (`keptAfterApproval`, D13).
+- The withdraw listener is registered in `OnboardingService.onModuleInit`; it discards the offer's open draft
+  (a submitted case cannot be withdrawn — the offer is linked).
 
 ## Do not
 
