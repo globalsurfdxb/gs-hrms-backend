@@ -89,7 +89,11 @@ flowchart TD
       recruiter. An email offered to HR waits in a <b>"waiting to send"</b> list until HR sends it (as it is, or edited)
       or skips it — so nothing is lost when the page is closed. An automatic email with a field the system cannot fill
       waits there too instead of going out half-filled. HR can also write to a candidate from the profile.
-      Built 4 Dec 2026; stage moves, interviews and offers start making these emails in the next step (8c).</li>
+      Emails are made by moving a candidate on (Screening, Technical Interview, HR Interview, Offer), rejecting,
+      scheduling or moving an interview, and sending an offer — the offer email carries the candidate's link, so HR no
+      longer copies it. Adding a candidate, moving back to Applied, withdrawing, putting on hold or cancelling an
+      interview sends nothing. The change always happens; HR then sends or skips the email (no "cancel the change" from
+      the email). Built 4 Dec 2026.</li>
     <li><b>Email log:</b> every email is kept for 24 months with its text, but private links (the offer link) show as
       "[offer link]" — the real link is only in the email itself. HR and the Talent Acquisition team see the whole log; a
       recruiter or hiring manager sees the emails of candidates on their own jobs. Emails go out in the background and
@@ -176,7 +180,9 @@ flowchart TD
     <li><b>Built so far</b> (3 Dec 2026): create, letter from the template, send / send again / withdraw, the
       candidate's link (read, download, sign and accept, or decline — until the expiry date), HR records the answer,
       withdraw acceptance, letter PDF. The signed copy can be downloaded from the link until the joining date; HR can
-      always download it. Until offer sending makes the email (next step, 8c), HR copies the link into their email (it is shown once).</li>
+      always download it. The "Offer sent" email carries the link (shown as [offer link] in the log); with that email
+      switched off, HR copies the link (it is shown once). Sending again or withdrawing the link skips an offer email
+      still waiting with the old link.</li>
     <li><b>Offer letters:</b> each location has one letter template; a location can be set to keep one per company
       (Dubai: GS IT, GS Digital, GS AV, GS Security). Without one, the built-in UAE or India letter is used. Each location
       also sets who signs, the parent company's legal name and the footer lines; every letter carries the GS logo. The

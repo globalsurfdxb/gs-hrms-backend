@@ -81,9 +81,11 @@ Before each step, check the frontend for changes since the commit noted in the s
   **plain text**; the server fills the fields (`renderMail`, one pass) and makes the HTML with everything escaped
   (`mailHtml`) — never accept HTML or browser-filled text for an email. Built-ins (`tpl-*`, frontend ids) keep their
   text in code until edited. `{{recruiter.name}}` is the job's recruiter. Private links are masked (`[offer link]`) in
-  stored bodies and kept encrypted in `linksCipher` until sent. An event asks for its email with
-  `MailOutboxService.fromRule` **after** its transaction commits (ASK → DRAFT in the outbox, AUTO → queued, a missing
-  field → DRAFT); delivery is the `hiring.mail.send` job (idempotent, keyed by message id). Templates, stage emails and
+  stored bodies and kept encrypted in `linksCipher` until sent. An action asks for its email with
+  `MailOutboxService.forEvent` **after** its transaction commits (ASK → DRAFT in the outbox, AUTO → queued, a missing
+  field → DRAFT) and returns it as `mail`; it never fails the action. Which actions email: `stageMailKey`, interview
+  scheduled / rescheduled, offer sent (BR-HIR-043); a new or withdrawn offer link skips the waiting offer emails.
+  Delivery is the `hiring.mail.send` job (idempotent, keyed by message id). Templates, stage emails and
   settings: Offers + full access (Q3 interim); the log: full access; a candidate's emails, outbox, compose, send,
   skip: candidates permission, scoped through the application. Never log or audit a body.
 - Audit module name: `Hiring`. Business rules BR-HIR-001… with unit tests named after the id.

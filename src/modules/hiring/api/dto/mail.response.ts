@@ -133,6 +133,17 @@ export class MailMessageListResponse {
   @ApiProperty({ example: 50 }) pageSize: number;
 }
 
+/** The email a hiring action made (step 8c): a DRAFT for the screen to offer Send / Edit / Skip, or one already
+    queued / sent. Absent or null = no email (the stage email is off, or it could not be made). */
+export class StageMailResponse {
+  @ApiProperty({ example: '0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10', description: 'GET /hiring/mail/messages/:id' })
+  id: string;
+  @ApiProperty({ enum: RULE_KEYS }) key: string;
+  @ApiProperty({ enum: MAIL_STATUSES }) status: string;
+  @ApiProperty({ type: [String], description: 'Fields it could not fill — HR writes them before sending' })
+  missing: string[];
+}
+
 export class MailMessagesResponse {
   @ApiProperty({ type: [MailMessageResponse] }) items: MailMessageResponse[];
 }

@@ -269,6 +269,21 @@ export function ruleWarnings(key: RuleKey, t: Pick<TemplateText, 'subject' | 'bo
   return out;
 }
 
+const STAGE_KEYS: ReadonlySet<string> = new Set(['SCREENING', 'TECHNICAL_INTERVIEW', 'HR_INTERVIEW', 'OFFER']);
+
+/** BR-HIR-043 (step 8c): which stage email a pipeline change sends. Rejected → REJECTED. A move to another stage
+    (Screening, Technical Interview, HR Interview, Offer) → that stage's. Nothing for a move back to Applied (fixed
+    2026-12-04), withdraw, on hold, reopen or a move that does not change the stage. Adding a candidate sends nothing
+    either: nobody applies through the HRMS (decided 2026-12-04). */
+export function stageMailKey(
+  before: { stage: string; exit: string | null },
+  after: { stage: string; exit: string | null },
+): RuleKey | null {
+  if (after.exit === 'REJECTED') return before.exit === 'REJECTED' ? null : 'REJECTED';
+  if (after.exit !== null || after.stage === before.stage) return null;
+  return STAGE_KEYS.has(after.stage) ? (after.stage as RuleKey) : null;
+}
+
 /* ------------------------------------------------------------------------------------------------ fields */
 
 /** `{{ key }}`. `[\w.]` and `\s` do not overlap, so the match is linear. */

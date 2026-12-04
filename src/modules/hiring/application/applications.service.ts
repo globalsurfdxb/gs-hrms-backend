@@ -17,15 +17,21 @@ import {
   type PipelineChange,
   type PipelineState,
 } from '../domain/application.rules.js';
+import { stageMailKey } from '../domain/mail-templates.js';
 import { ApplicationsRepository, type ApplicationDetailRecord } from '../infrastructure/applications.repository.js';
 import { hiringScopeOf } from './hiring-access.js';
+import { MailOutboxService } from './mail-outbox.service.js';
 
 /* Use cases for the pipeline (spec docs/modules/hiring.md, step 3, BR-HIR-009). No HTTP and no Prisma here.
    Full hiring access sees every application; anyone else only those on their own jobs (BR-HIR-022) — another is a
-   404. Moving needs Candidates → Edit (checked by the route). */
+   404. Moving needs Candidates → Edit (checked by the route). Step 8c: a move to a later stage or a rejection asks for
+   its stage email after the change has committed (BR-HIR-043); the response carries it as `mail`. */
 @Injectable()
 export class ApplicationsService {
-  constructor(private readonly applications: ApplicationsRepository) {}
+  constructor(
+    private readonly applications: ApplicationsRepository,
+    private readonly mail: MailOutboxService,
+  ) {}
 
   /** A job's pipeline, for the board and the list. */
   async forJob(jobId: string, query: ListApplicationsQuery, user: AuthUser): Promise<ApplicationListResponse> {
@@ -87,7 +93,9 @@ export class ApplicationsService {
   ): Promise<ApplicationDetailResponse> {
     if (!change) return ApplicationDetailResponse.fromDetail(before, viewerOf(user));
     const saved = await this.applications.change(before, change, action, actorOf(user));
-    return ApplicationDetailResponse.fromDetail(saved, viewerOf(user));
+    const key = stageMailKey(before, change);
+    const mail = key ? await this.mail.forEvent({ key, applicationId: saved.id, actor: actorOf(user) }) : null;
+    return { ...ApplicationDetailResponse.fromDetail(saved, viewerOf(user)), mail };
   }
 
   private async stateOf(a: ApplicationDetailRecord): Promise<PipelineState> {

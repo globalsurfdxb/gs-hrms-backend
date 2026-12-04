@@ -341,4 +341,126 @@ describe('Candidate email API', () => {
       expect(await w.prisma.mailMessage.findUnique({ where: { id: old.id } })).toBeNull();
     });
   });
+
+  describe('hiring actions make their emails (step 8c, BR-HIR-043)', () => {
+    const future = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const message = async (id: string) => (await get('hr', `/mail/messages/${id}`).expect(200)).body;
+
+    beforeAll(async () => {
+      // The frontend's defaults, written explicitly: e2e runs share one database.
+      for (const [key, tpl] of [
+        ['SCREENING', 'tpl-shortlisted'],
+        ['REJECTED', 'tpl-reject'],
+        ['INTERVIEW_SCHEDULED', 'tpl-interview'],
+        ['INTERVIEW_RESCHEDULED', 'tpl-resched'],
+        ['OFFER_SENT', 'tpl-offer'],
+      ] as const) {
+        await setRule(key, tpl, 'ASK', 200);
+      }
+    });
+
+    it('a move to a later stage or a rejection makes a draft; adding, moving back and reopening make none', async () => {
+      const { candidateId, appId } = await candidateOn();
+      expect((await get('hr', `/candidates/${candidateId}/emails`).expect(200)).body.items).toEqual([]);
+
+      const moved = (await post('hr', `/applications/${appId}/move`, { stage: 'SCREENING' }).expect(200)).body;
+      expect(moved.mail).toMatchObject({ key: 'SCREENING', status: 'DRAFT', missing: [] });
+      const draft = await message(moved.mail.id);
+      expect(draft).toMatchObject({ trigger: 'SCREENING', template: { id: 'tpl-shortlisted' } });
+      expect(draft.body).toContain('Hi Priya');
+
+      expect((await post('hr', `/applications/${appId}/move`, { stage: 'APPLIED' }).expect(200)).body.mail).toBeNull();
+      const rejected = (
+        await post('hr', `/applications/${appId}/exit`, { exit: 'REJECTED', reason: 'Skills mismatch' }).expect(200)
+      ).body;
+      expect(rejected.mail).toMatchObject({ key: 'REJECTED', status: 'DRAFT' });
+      expect((await post('hr', `/applications/${appId}/reopen`).expect(200)).body.mail).toBeNull();
+      // A plain read has no mail field.
+      expect((await get('hr', `/applications/${appId}`).expect(200)).body.mail).toBeUndefined();
+    });
+
+    it('scheduling fills the invitation with the interview; a new time makes a "rescheduled" email', async () => {
+      const { appId } = await candidateOn();
+      const day = future(30);
+      const i = (
+        await post('hr', '/interviews', {
+          applicationId: appId,
+          round: 'TECHNICAL',
+          date: day,
+          time: '10:00',
+          durationMin: 60,
+          mode: 'TEAMS',
+          panelIds: [w.id.teamLead],
+          link: 'https://teams.microsoft.com/l/meetup-join/e2e',
+        }).expect(201)
+      ).body;
+      // One email: the stage move that scheduling caused sends none of its own.
+      expect(i.mail).toMatchObject({ key: 'INTERVIEW_SCHEDULED', status: 'DRAFT', missing: [] });
+      const invite = await message(i.mail.id);
+      expect(invite.body).toContain('Time: 10:00');
+      expect(invite.body).toContain('Format: Microsoft Teams');
+      expect(invite.body).toContain('https://teams.microsoft.com/l/meetup-join/e2e');
+
+      const moved = (await put('hr', `/interviews/${i.id}`, { date: day, time: '15:30' }).expect(200)).body;
+      expect(moved.mail).toMatchObject({ key: 'INTERVIEW_RESCHEDULED', status: 'DRAFT' });
+      expect((await message(moved.mail.id)).body).toContain('New time: 15:30');
+      // Same time again: nothing changed for the candidate, no email.
+      expect(
+        (await put('hr', `/interviews/${i.id}`, { date: day, time: '15:30' }).expect(200)).body.mail ?? null,
+      ).toBeNull();
+    });
+
+    it('sending an offer makes the offer email with the link; sending again or withdrawing skips the waiting one', async () => {
+      const { appId } = await candidateOn();
+      await post('hr', `/applications/${appId}/move`, { stage: 'OFFER' }).expect(200);
+      await post('hr', `/applications/${appId}/documents/waive`, { reason: 'Internal move' }).expect(200);
+      const offer = (
+        await post('hr', `/applications/${appId}/offer`, {
+          lines: [{ label: 'Basic', amount: '9000' }],
+          joiningDate: future(40),
+          probationMonths: 6,
+          expiryDate: future(7),
+        }).expect(201)
+      ).body;
+      await post('hr', `/offers/${offer.id}/letter`).expect(200);
+
+      const first = (await post('hr', `/offers/${offer.id}/send`).expect(200)).body;
+      expect(first.mail).toMatchObject({ key: 'OFFER_SENT', status: 'DRAFT', missing: [] });
+      const d1 = await message(first.mail.id);
+      expect(d1.body).toContain('[offer link]');
+      expect(d1.body).not.toContain(first.linkUrl);
+
+      const again = (await post('hr', `/offers/${offer.id}/send`).expect(200)).body;
+      expect(again.linkUrl).not.toBe(first.linkUrl);
+      expect(await message(first.mail.id)).toMatchObject({ status: 'SKIPPED', errorCode: 'mail.superseded' });
+      expect(await audit('mail.superseded', first.mail.id)).toHaveLength(1);
+
+      // HR sends the current one: the candidate gets the new link, never the old one.
+      const d2 = await message(again.mail.id);
+      const sent = (await post('hr', `/mail/messages/${d2.id}/send`, { updatedAt: d2.updatedAt }).expect(200)).body;
+      expect(sent.status).toBe(delivered);
+      if (smtp) {
+        const mail = await mailpit(sent.subject);
+        expect(mail.Text).toContain(again.linkUrl);
+        expect(mail.Text).not.toContain(first.linkUrl);
+      }
+
+      // Withdrawing the link skips an offer email still waiting.
+      const third = (await post('hr', `/offers/${offer.id}/send`).expect(200)).body;
+      await post('hr', `/offers/${offer.id}/withdraw-link`).expect(200);
+      expect(await message(third.mail.id)).toMatchObject({ status: 'SKIPPED', errorCode: 'mail.superseded' });
+    });
+
+    it('a stage email that is off makes nothing, and the action still succeeds', async () => {
+      const { appId } = await candidateOn();
+      await setRule('SCREENING', 'tpl-shortlisted', 'OFF', 200);
+      try {
+        expect(
+          (await post('hr', `/applications/${appId}/move`, { stage: 'SCREENING' }).expect(200)).body.mail,
+        ).toBeNull();
+      } finally {
+        await setRule('SCREENING', 'tpl-shortlisted', 'ASK', 200);
+      }
+    });
+  });
 });

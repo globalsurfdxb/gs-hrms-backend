@@ -7,6 +7,7 @@ import {
   retentionCutoff,
   ruleWarnings,
   sampleValues,
+  stageMailKey,
   unfilledFields,
   unknownFields,
 } from './mail-templates.js';
@@ -134,5 +135,19 @@ describe('BR-HIR-041 the email HTML', () => {
 describe('M3 retention', () => {
   it('keeps 24 months', () => {
     expect(retentionCutoff(new Date('2026-12-04T00:00:00Z')).toISOString()).toBe('2024-12-04T00:00:00.000Z');
+  });
+});
+
+describe('BR-HIR-043 which stage email a pipeline change sends', () => {
+  const at = (stage: string, exit: string | null = null) => ({ stage, exit });
+  it('a later stage or a rejection — never Applied, withdraw, on hold, reopen or no change', () => {
+    expect(stageMailKey(at('APPLIED'), at('SCREENING'))).toBe('SCREENING');
+    expect(stageMailKey(at('SCREENING'), at('OFFER'))).toBe('OFFER');
+    expect(stageMailKey(at('SCREENING'), at('APPLIED'))).toBeNull();
+    expect(stageMailKey(at('SCREENING'), at('SCREENING', 'REJECTED'))).toBe('REJECTED');
+    expect(stageMailKey(at('SCREENING', 'REJECTED'), at('SCREENING', 'REJECTED'))).toBeNull();
+    expect(stageMailKey(at('SCREENING'), at('SCREENING', 'WITHDRAWN'))).toBeNull();
+    expect(stageMailKey(at('SCREENING', 'ON_HOLD'), at('SCREENING'))).toBeNull();
+    expect(stageMailKey(at('SCREENING', 'ON_HOLD'), at('HR_INTERVIEW'))).toBe('HR_INTERVIEW');
   });
 });

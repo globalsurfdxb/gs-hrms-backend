@@ -16223,6 +16223,54 @@
           "canEdit"
         ]
       },
+      "StageMailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10",
+            "description": "GET /hiring/mail/messages/:id"
+          },
+          "key": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "SCREENING",
+              "TECHNICAL_INTERVIEW",
+              "HR_INTERVIEW",
+              "OFFER",
+              "OFFER_SENT",
+              "HIRED",
+              "REJECTED",
+              "INTERVIEW_SCHEDULED",
+              "INTERVIEW_RESCHEDULED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "QUEUED",
+              "SENT",
+              "FAILED",
+              "SKIPPED"
+            ]
+          },
+          "missing": {
+            "description": "Fields it could not fill — HR writes them before sending",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "status",
+          "missing"
+        ]
+      },
       "ApplicationDetailResponse": {
         "type": "object",
         "properties": {
@@ -16306,6 +16354,16 @@
             "items": {
               "$ref": "#/components/schemas/StageChangeResponse"
             }
+          },
+          "mail": {
+            "nullable": true,
+            "description": "On an action only: the email it made (step 8c) — a DRAFT to send / edit / skip, or one already queued",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StageMailResponse"
+              }
+            ]
           }
         },
         "required": [
@@ -16620,6 +16678,16 @@
           },
           "id": {
             "type": "string"
+          },
+          "mail": {
+            "nullable": true,
+            "description": "On an action only: the email it made (step 8c) — a DRAFT to send / edit / skip, or one already queued",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StageMailResponse"
+              }
+            ]
           },
           "application": {
             "$ref": "#/components/schemas/InterviewApplicationResponse"
@@ -18454,7 +18522,17 @@
           "linkUrl": {
             "type": "string",
             "example": "https://hrms.example.com/offer/respond/3q2-7wJ_uV0aY9Qb1x4kZcR8tLmN5pOe6sDf0gHiJkA",
-            "description": "The candidate’s private link. Shown only in this response — copy it into the email to the candidate. Sending again issues a new link; the earlier one stops working."
+            "description": "The candidate’s private link, shown only in this response. The Offer sent stage email carries it (see mail); with that email off, copy it into your own email. Sending again issues a new link; the earlier one stops working and offer emails still waiting are skipped."
+          },
+          "mail": {
+            "nullable": true,
+            "description": "The Offer sent email (step 8c): a DRAFT to send / edit / skip, or one already queued; null when off",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StageMailResponse"
+              }
+            ]
           }
         },
         "required": [
@@ -18492,7 +18570,8 @@
           "letterEdited",
           "letterSignatory",
           "events",
-          "linkUrl"
+          "linkUrl",
+          "mail"
         ]
       },
       "RecordOfferResponseDto": {

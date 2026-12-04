@@ -52,6 +52,7 @@ import {
 import { hiringScopeOf } from './hiring-access.js';
 import { hashLinkToken, newLinkToken, offerLinkUrl } from './offer-link.token.js';
 import { clean, LettersService } from './letters.service.js';
+import { MailOutboxService } from './mail-outbox.service.js';
 
 /* Use cases for offers (spec docs/modules/hiring.md, step 5, BR-HIR-011…013, 016, 027, 028). No HTTP and no Prisma.
    Full hiring access sees every offer; anyone else only offers on their own jobs (BR-HIR-022) — another is a 404.
@@ -64,6 +65,7 @@ export class OffersService {
     private readonly offers: OffersRepository,
     private readonly letters: LettersService,
     private readonly config: ConfigService<Env, true>,
+    private readonly mail: MailOutboxService,
   ) {}
 
   async list(query: ListOffersQuery, user: AuthUser): Promise<OfferListResponse> {
@@ -283,7 +285,15 @@ export class OffersService {
       actorOf(user),
     );
     const link = offerLinkUrl(this.config.get('APP_ORIGIN', { infer: true }), token);
-    return OfferSentResponse.fromSent(this.detail(saved, scope, user), link);
+    // Step 8c: the Offer sent email carries the link (masked in the log, M2); earlier offer emails still waiting are
+    // skipped — their link no longer works.
+    const mail = await this.mail.forEvent({
+      key: 'OFFER_SENT',
+      applicationId: saved.application.id,
+      actor: actorOf(user),
+      links: { offer: link },
+    });
+    return OfferSentResponse.fromSent(this.detail(saved, scope, user), link, mail);
   }
 
   /** BR-HIR-027: SENT → DRAFT, so the letter can change or the candidate can be taken out (BR-HIR-009). */
@@ -302,6 +312,7 @@ export class OffersService {
       },
       actorOf(user),
     );
+    await this.mail.offerLinkWithdrawn(saved.application.id, actorOf(user));
     return this.detail(saved, scope, user);
   }
 

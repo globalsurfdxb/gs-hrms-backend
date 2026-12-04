@@ -552,6 +552,37 @@ export class MailRepository {
     return this.prisma.mailMessage.findUnique({ where: { id }, select: { attempts: true } });
   }
 
+  /** Emails of this kind still waiting for an application (DRAFT or FAILED) can no longer be right — e.g. their offer
+      link stopped working: they become SKIPPED with `mail.superseded`, their links cleared. Returns their ids. */
+  supersede(applicationId: string, trigger: MailTrigger, actor: AuditActor) {
+    return this.prisma.$transaction(async (tx) => {
+      const stale = await tx.mailMessage.findMany({
+        where: { applicationId, trigger, status: { in: ['DRAFT', 'FAILED'] } },
+        select: { id: true },
+      });
+      if (!stale.length) return [];
+      const ids = stale.map((s) => s.id);
+      await tx.mailMessage.updateMany({
+        where: { id: { in: ids }, status: { in: ['DRAFT', 'FAILED'] } },
+        data: { status: 'SKIPPED', errorCode: 'mail.superseded', linksCipher: null },
+      });
+      for (const id of ids) {
+        await this.audit.record(
+          {
+            ...AUDIT,
+            entityType: 'mail_message',
+            entityId: id,
+            actor,
+            action: 'mail.superseded',
+            after: { applicationId, trigger },
+          },
+          tx,
+        );
+      }
+      return ids;
+    });
+  }
+
   /** M3: deletes messages made before the cutoff; one audit row with the count. */
   purgeBefore(cutoff: Date) {
     return this.prisma.$transaction(async (tx) => {

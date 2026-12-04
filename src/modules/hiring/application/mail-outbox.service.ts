@@ -6,7 +6,7 @@ import { MailService } from '../../../core/mail/mail.service.js';
 import { FieldCipher } from '../../../shared/crypto/field-cipher.js';
 import { AppError, conflict, notFound } from '../../../shared/errors/app-error.js';
 import type { ComposeMailDto, ListMailQuery, SendDraftDto, SkipDraftDto } from '../api/dto/mail.dto.js';
-import type { MailMessageListResponse, MailMessageResponse } from '../api/dto/mail.response.js';
+import type { MailMessageListResponse, MailMessageResponse, StageMailResponse } from '../api/dto/mail.response.js';
 import { person } from '../api/dto/common.response.js';
 import {
   mailHtml,
@@ -200,6 +200,32 @@ export class MailOutboxService implements OnModuleInit {
     );
     if (status === 'QUEUED') await this.queue(saved.id);
     return saved;
+  }
+
+  /** 8c: called by a hiring action **after its transaction has committed**. Never fails the action: a problem making
+      the email is logged and the action's response simply has no email. Returns what the screen needs to offer
+      Send / Edit / Skip at once (M1). */
+  async forEvent(req: RuleMailRequest): Promise<StageMailResponse | null> {
+    try {
+      if (req.key === 'OFFER_SENT') await this.mail.supersede(req.applicationId, 'OFFER_SENT', req.actor);
+      const m = await this.fromRule(req);
+      if (!m) return null;
+      // A queued email may already be sent (inline jobs) — report what it is now.
+      const now = (await this.mail.message(m.id, { all: true, employeeId: '' })) ?? m;
+      return { id: now.id, key: req.key, status: now.status, missing: now.missing };
+    } catch (err) {
+      this.log.error({ err, key: req.key, applicationId: req.applicationId }, 'Stage email could not be made');
+      return null;
+    }
+  }
+
+  /** The offer link was withdrawn: offer emails still waiting would carry a dead link. */
+  async offerLinkWithdrawn(applicationId: string, actor: AuditActor): Promise<void> {
+    try {
+      await this.mail.supersede(applicationId, 'OFFER_SENT', actor);
+    } catch (err) {
+      this.log.error({ err, applicationId }, 'Waiting offer emails could not be skipped');
+    }
   }
 
   /* ---------------------------------------------------------------- decide */
