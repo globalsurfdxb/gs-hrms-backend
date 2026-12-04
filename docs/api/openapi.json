@@ -11875,6 +11875,645 @@
           "Hiring · Dashboard & reports"
         ]
       }
+    },
+    "/api/onboarding": {
+      "get": {
+        "description": "Needs Onboarding → View. Every location; newest change first. Discarded cases only with status=DISCARDED.",
+        "operationId": "OnboardingController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Discarded cases only when asked for",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PENDING_APPROVAL",
+                "SENT_BACK",
+                "APPROVED",
+                "DISCARDED"
+              ]
+            }
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name or code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "List onboarding cases",
+        "tags": [
+          "Onboarding"
+        ]
+      },
+      "post": {
+        "description": "Needs Onboarding → Add. From an accepted offer (also needs Offers → View and full hiring access; prefilled, BR-ONB-016) — 404 offer.not_found, 409 onboarding.offer_not_accepted / offer_linked / exists (details.onboardingId) — or by hand with a work location and a name (D11; 400 onboarding.start_invalid / invalid_location).",
+        "operationId": "OnboardingController_start",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartOnboardingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Start an onboarding",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/summary": {
+      "get": {
+        "description": "Needs Onboarding → View. In progress, awaiting approval, starting in 30 days, average progress.",
+        "operationId": "OnboardingController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingSummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Onboarding tiles",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/ready-offers": {
+      "get": {
+        "description": "Needs Onboarding → Add, Offers → View and full hiring access (403 onboarding.offers_required). Accepted offers with no employee and no open onboarding.",
+        "operationId": "OnboardingController_readyOffers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyOffersResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Accepted offers ready to onboard",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/{id}": {
+      "get": {
+        "description": "Needs Onboarding → View. Every step's answers and the history. Identity and bank need Identity & bank → View (masked; null without it); salary needs Salary → View (null without it).",
+        "operationId": "OnboardingController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get an onboarding case",
+        "tags": [
+          "Onboarding"
+        ]
+      },
+      "patch": {
+        "description": "Needs Onboarding → Edit; a DRAFT or SENT_BACK case (409 onboarding.not_editable). Send updatedAt from your last read (409 onboarding.changed). Each section sent replaces the stored one; a secret left out keeps its value, \"\" clears it (BR-ONB-017). Identity, bank and document details need Identity & bank → Edit, salary needs Salary → Edit (403). Formats and required fields are checked at submit, not here. A new work location (by-hand cases only, 409 onboarding.location_from_offer) clears what depends on it — and needs Edit on any identity, bank, document or salary data it would clear (403).",
+        "operationId": "OnboardingController_save",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOnboardingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Save wizard steps",
+        "tags": [
+          "Onboarding"
+        ]
+      },
+      "delete": {
+        "description": "Needs Onboarding → Edit for a case you started, Delete for anyone else’s (403 onboarding.discard_not_allowed). DRAFT only (409 onboarding.not_draft — after submit, use Offboarding, D14). The case stays in the history; its answers are wiped.",
+        "operationId": "OnboardingController_discard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "required": true,
+            "in": "query",
+            "description": "The updatedAt you read",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Discarded"
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Discard a draft onboarding",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/{id}/salary-preview": {
+      "post": {
+        "description": "Needs Onboarding → View and Salary → View. The statutory deductions and indicative figures for the typed lines at the case's location (BR-ONB-007). Nothing is saved.",
+        "operationId": "OnboardingController_salaryPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalaryPreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalaryPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Preview statutory salary figures",
+        "tags": [
+          "Onboarding"
+        ]
+      }
     }
   },
   "info": {
@@ -21061,6 +21700,1247 @@
           "timeToHire",
           "ageing",
           "workload"
+        ]
+      },
+      "OnboardingOfferRefResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "OFF-0003"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ]
+      },
+      "OnboardingPersonResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "employeeCode": {
+            "type": "string",
+            "example": "GS-119"
+          },
+          "name": {
+            "type": "string",
+            "example": "Hana Hussain"
+          }
+        },
+        "required": [
+          "id",
+          "employeeCode",
+          "name"
+        ]
+      },
+      "OnboardingRowResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "ONB-0001"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING_APPROVAL",
+              "SENT_BACK",
+              "APPROVED",
+              "DISCARDED"
+            ]
+          },
+          "step": {
+            "type": "number",
+            "example": 4,
+            "description": "Furthest wizard step reached (1–10)"
+          },
+          "progress": {
+            "type": "number",
+            "example": 40
+          },
+          "name": {
+            "type": "string",
+            "example": "Zayd Rahman"
+          },
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "joiningDate": {
+            "type": "object",
+            "nullable": true,
+            "example": "2027-01-10"
+          },
+          "offer": {
+            "nullable": true,
+            "description": "null = started by hand",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingOfferRefResponse"
+              }
+            ]
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/OnboardingPersonResponse"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "step",
+          "progress",
+          "name",
+          "locationId",
+          "joiningDate",
+          "offer",
+          "createdBy",
+          "updatedAt"
+        ]
+      },
+      "OnboardingListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingRowResponse"
+            }
+          },
+          "total": {
+            "type": "number",
+            "example": 3
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 50
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "OnboardingSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "inProgress": {
+            "type": "number",
+            "example": 2,
+            "description": "DRAFT or SENT_BACK"
+          },
+          "awaitingApproval": {
+            "type": "number",
+            "example": 1
+          },
+          "startingIn30Days": {
+            "type": "number",
+            "example": 2,
+            "description": "Joining date within the next 30 days (not approved yet)"
+          },
+          "averageProgress": {
+            "type": "object",
+            "example": 55,
+            "nullable": true,
+            "description": "Average progress of open cases, percent"
+          }
+        },
+        "required": [
+          "inProgress",
+          "awaitingApproval",
+          "startingIn30Days",
+          "averageProgress"
+        ]
+      },
+      "ReadyOfferResponse": {
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "OFF-0003"
+          },
+          "candidateName": {
+            "type": "string",
+            "example": "Priya Nair"
+          },
+          "jobTitle": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "joiningDate": {
+            "type": "string",
+            "example": "2027-01-10"
+          }
+        },
+        "required": [
+          "offerId",
+          "code",
+          "candidateName",
+          "jobTitle",
+          "locationId",
+          "joiningDate"
+        ]
+      },
+      "ReadyOffersResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Accepted, no employee and no open onboarding",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadyOfferResponse"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "StartOnboardingDto": {
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An accepted offer: the wizard is prefilled from it"
+          },
+          "locationId": {
+            "type": "string",
+            "example": "Dubai",
+            "description": "By hand (no offer): the work location"
+          },
+          "name": {
+            "type": "string",
+            "example": "Zayd Rahman",
+            "description": "By hand (no offer): the joiner’s name"
+          }
+        }
+      },
+      "OnboardingLocationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "name": {
+            "type": "string",
+            "example": "United Arab Emirates"
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "UAE",
+              "INDIA"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "AED"
+          },
+          "phoneCode": {
+            "type": "string",
+            "example": "+971"
+          },
+          "phoneDigits": {
+            "type": "number",
+            "example": 9
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "template",
+          "currency",
+          "phoneCode",
+          "phoneDigits"
+        ]
+      },
+      "OnboardingPersonalDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "maxLength": 150,
+            "example": "Zayd Rahman",
+            "description": "UAE: as per passport. India: built from the parts"
+          },
+          "firstName": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Rahul"
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Pillai"
+          },
+          "personalMobile": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "501234567",
+            "description": "Local digits (the location phone code is added at submit)"
+          },
+          "personalEmail": {
+            "type": "string",
+            "maxLength": 254,
+            "example": "zayd.rahman@example.com"
+          },
+          "dob": {
+            "type": "string",
+            "example": "1995-04-12",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "nationality": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "UAE"
+          },
+          "nationalityOther": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "gender": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "Male"
+          },
+          "maritalStatus": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "Single"
+          },
+          "bloodGroup": {
+            "type": "string",
+            "maxLength": 5,
+            "example": "O+"
+          },
+          "currentAddress": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "permanentAddress": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "OnboardingEmploymentDto": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Company id"
+          },
+          "departmentId": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Department id"
+          },
+          "designationId": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Designation id"
+          },
+          "managerId": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Reporting manager (employee id)"
+          },
+          "employmentType": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "Permanent"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The system role requested — applied only on approval (D6)"
+          },
+          "workEmail": {
+            "type": "string",
+            "maxLength": 254,
+            "example": "zayd@gs-it.ae"
+          },
+          "joiningDate": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "seating": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "workPhone": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "extension": {
+            "type": "string",
+            "maxLength": 20
+          }
+        }
+      },
+      "OnboardingIdentityDto": {
+        "type": "object",
+        "properties": {
+          "passportName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "passportNumber": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "N1234567",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "passportExpiry": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "emiratesId": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "784-1990-1234567-1",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "emiratesIdExpiry": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "visaExpiry": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "labourCardIssue": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "labourCardExpiry": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "aadhaarName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "aadhaar": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "1234 5678 9012",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "panName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "pan": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "ABCDE1234F",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          }
+        }
+      },
+      "OnboardingEmergencyDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "example": "Local Emergency Contact (UAE)"
+          },
+          "name": {
+            "type": "string",
+            "example": "Amina Rahman"
+          },
+          "relationship": {
+            "type": "string",
+            "example": "Sister"
+          },
+          "mobile": {
+            "type": "string",
+            "example": "501234567"
+          }
+        },
+        "required": [
+          "group",
+          "name",
+          "relationship",
+          "mobile"
+        ]
+      },
+      "OnboardingExperienceRowDto": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "example": "2021-03-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2024-02-29"
+          },
+          "mode": {
+            "type": "string",
+            "example": "Onsite"
+          }
+        },
+        "required": [
+          "company",
+          "title",
+          "location",
+          "from",
+          "to",
+          "mode"
+        ]
+      },
+      "OnboardingExperienceDto": {
+        "type": "object",
+        "properties": {
+          "totalExperience": {
+            "type": "string",
+            "example": "6 years"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingExperienceRowDto"
+            }
+          }
+        },
+        "required": [
+          "totalExperience",
+          "rows"
+        ]
+      },
+      "OnboardingEducationDto": {
+        "type": "object",
+        "properties": {
+          "qualification": {
+            "type": "string"
+          },
+          "institution": {
+            "type": "string"
+          },
+          "course": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "startYear": {
+            "type": "string",
+            "example": "2014"
+          },
+          "endYear": {
+            "type": "string",
+            "example": "2018"
+          }
+        },
+        "required": [
+          "qualification",
+          "institution",
+          "course",
+          "field",
+          "startYear",
+          "endYear"
+        ]
+      },
+      "OnboardingFamilyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "relationship": {
+            "type": "string"
+          },
+          "occupation": {
+            "type": "string"
+          },
+          "dob": {
+            "type": "string",
+            "example": ""
+          }
+        },
+        "required": [
+          "name",
+          "relationship",
+          "occupation",
+          "dob"
+        ]
+      },
+      "OnboardingBankDto": {
+        "type": "object",
+        "properties": {
+          "paymentMode": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "WPS Transfer"
+          },
+          "bankName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "accountName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "accountNumber": {
+            "type": "string",
+            "maxLength": 40,
+            "example": "AE070331234567890123456",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "branchCode": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "branchName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "pfEnrolled": {
+            "type": "string",
+            "maxLength": 5,
+            "example": "Yes"
+          },
+          "uan": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "100200300400",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "uanMobile": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "pfMemberId": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "epsEligibility": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "Eligible"
+          }
+        }
+      },
+      "OnboardingMoneyLineDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Basic Salary"
+          },
+          "amount": {
+            "type": "string",
+            "example": "9000.00",
+            "description": "Monthly; decimal as a string"
+          }
+        },
+        "required": [
+          "label",
+          "amount"
+        ]
+      },
+      "SalaryPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "deductions": {
+            "description": "The employee’s statutory deductions, saved at submit",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingMoneyLineDto"
+            }
+          },
+          "figures": {
+            "type": "object",
+            "example": {
+              "gross": 30000,
+              "epfEmployer": 550,
+              "monthlyCtc": 32170.54
+            },
+            "description": "Display-only figures (indicative, BR-ONB-007)"
+          },
+          "netPay": {
+            "type": "number",
+            "example": 27491.67
+          }
+        },
+        "required": [
+          "deductions",
+          "figures",
+          "netPay"
+        ]
+      },
+      "OnboardingSalaryResponse": {
+        "type": "object",
+        "properties": {
+          "earnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingMoneyLineDto"
+            }
+          },
+          "deductions": {
+            "description": "Typed deductions",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingMoneyLineDto"
+            }
+          },
+          "pfFullWage": {
+            "type": "boolean"
+          },
+          "unmapped": {
+            "description": "Offer lines the prefill could not map",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingMoneyLineDto"
+            }
+          },
+          "preview": {
+            "$ref": "#/components/schemas/SalaryPreviewResponse"
+          }
+        },
+        "required": [
+          "earnings",
+          "deductions",
+          "pfFullWage",
+          "unmapped",
+          "preview"
+        ]
+      },
+      "OnboardingDocumentsResponse": {
+        "type": "object",
+        "properties": {
+          "expiries": {
+            "type": "object",
+            "example": {
+              "Passport Copy": "2031-05-01"
+            }
+          },
+          "details": {
+            "type": "object",
+            "nullable": true,
+            "example": {
+              "Passport Copy": "••••••••4567"
+            },
+            "description": "Masked; null without Identity & bank → View"
+          },
+          "notifyEmployee": {
+            "type": "boolean"
+          },
+          "reminderDays": {
+            "example": [
+              90,
+              60,
+              30,
+              7
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reminderTo": {
+            "example": [
+              "Employee",
+              "HR"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expiries",
+          "details",
+          "notifyEmployee",
+          "reminderDays",
+          "reminderTo"
+        ]
+      },
+      "OnboardingAssetsDto": {
+        "type": "object",
+        "properties": {
+          "flags": {
+            "example": [
+              "Laptop",
+              "Access card"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "flags"
+        ]
+      },
+      "OnboardingEventResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "example": "Hana Hussain"
+          },
+          "action": {
+            "type": "string",
+            "example": "saved"
+          },
+          "note": {
+            "type": "object",
+            "nullable": true,
+            "example": "Steps: personal · Step 2 of 10"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "by",
+          "action",
+          "note"
+        ]
+      },
+      "OnboardingViewerResponse": {
+        "type": "object",
+        "properties": {
+          "editIdentityBank": {
+            "type": "boolean",
+            "description": "May change identity and bank (Identity & bank → Edit)"
+          },
+          "editSalary": {
+            "type": "boolean",
+            "description": "May change salary (Salary → Edit)"
+          },
+          "edit": {
+            "type": "boolean",
+            "description": "May save (Onboarding → Edit, and the case is DRAFT or SENT_BACK)"
+          },
+          "discard": {
+            "type": "boolean",
+            "description": "May discard (DRAFT; Onboarding → Delete, or Edit for your own case)"
+          }
+        },
+        "required": [
+          "editIdentityBank",
+          "editSalary",
+          "edit",
+          "discard"
+        ]
+      },
+      "OnboardingResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "ONB-0001"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING_APPROVAL",
+              "SENT_BACK",
+              "APPROVED",
+              "DISCARDED"
+            ]
+          },
+          "step": {
+            "type": "number",
+            "example": 4,
+            "description": "Furthest wizard step reached (1–10)"
+          },
+          "progress": {
+            "type": "number",
+            "example": 40
+          },
+          "name": {
+            "type": "string",
+            "example": "Zayd Rahman"
+          },
+          "locationId": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "joiningDate": {
+            "type": "object",
+            "nullable": true,
+            "example": "2027-01-10"
+          },
+          "offer": {
+            "nullable": true,
+            "description": "null = started by hand",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingOfferRefResponse"
+              }
+            ]
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/OnboardingPersonResponse"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/OnboardingLocationResponse"
+          },
+          "employeeId": {
+            "type": "object",
+            "nullable": true,
+            "description": "Set on submit (O1b)"
+          },
+          "personal": {
+            "$ref": "#/components/schemas/OnboardingPersonalDto"
+          },
+          "employment": {
+            "$ref": "#/components/schemas/OnboardingEmploymentDto"
+          },
+          "identity": {
+            "nullable": true,
+            "description": "Masked; null without Identity & bank → View",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingIdentityDto"
+              }
+            ]
+          },
+          "emergency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEmergencyDto"
+            }
+          },
+          "experience": {
+            "$ref": "#/components/schemas/OnboardingExperienceDto"
+          },
+          "education": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEducationDto"
+            }
+          },
+          "family": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingFamilyDto"
+            }
+          },
+          "bank": {
+            "nullable": true,
+            "description": "Masked; null without Identity & bank → View",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingBankDto"
+              }
+            ]
+          },
+          "salary": {
+            "nullable": true,
+            "description": "null without Salary → View",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingSalaryResponse"
+              }
+            ]
+          },
+          "documents": {
+            "$ref": "#/components/schemas/OnboardingDocumentsResponse"
+          },
+          "assets": {
+            "$ref": "#/components/schemas/OnboardingAssetsDto"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEventResponse"
+            }
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/OnboardingViewerResponse"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "step",
+          "progress",
+          "name",
+          "locationId",
+          "joiningDate",
+          "offer",
+          "createdBy",
+          "updatedAt",
+          "location",
+          "employeeId",
+          "personal",
+          "employment",
+          "identity",
+          "emergency",
+          "experience",
+          "education",
+          "family",
+          "bank",
+          "salary",
+          "documents",
+          "assets",
+          "history",
+          "viewer",
+          "createdAt"
+        ]
+      },
+      "OnboardingSalaryDto": {
+        "type": "object",
+        "properties": {
+          "earnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingMoneyLineDto"
+            }
+          },
+          "deductions": {
+            "description": "Typed deductions only; statutory ones are computed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingMoneyLineDto"
+            }
+          },
+          "pfFullWage": {
+            "type": "boolean",
+            "description": "India: PF on the full wage, above the ceiling"
+          }
+        },
+        "required": [
+          "earnings",
+          "deductions",
+          "pfFullWage"
+        ]
+      },
+      "OnboardingDocumentsDto": {
+        "type": "object",
+        "properties": {
+          "expiries": {
+            "type": "object",
+            "example": {
+              "Passport Copy": "2031-05-01"
+            },
+            "description": "Document → expiry date"
+          },
+          "details": {
+            "type": "object",
+            "example": {},
+            "description": "Document → free-text details. Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "notifyEmployee": {
+            "type": "boolean"
+          },
+          "reminderDays": {
+            "example": [
+              90,
+              60,
+              30,
+              7
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reminderTo": {
+            "example": [
+              "Employee",
+              "HR"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expiries",
+          "details",
+          "notifyEmployee",
+          "reminderDays",
+          "reminderTo"
+        ]
+      },
+      "SaveOnboardingDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "description": "The updatedAt you read (409 onboarding.changed otherwise)"
+          },
+          "step": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "The step reached; never goes back"
+          },
+          "locationId": {
+            "type": "string",
+            "example": "Kochi",
+            "description": "A new work location clears what depends on it"
+          },
+          "personal": {
+            "$ref": "#/components/schemas/OnboardingPersonalDto"
+          },
+          "employment": {
+            "$ref": "#/components/schemas/OnboardingEmploymentDto"
+          },
+          "identity": {
+            "description": "Needs Identity & bank → Edit",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingIdentityDto"
+              }
+            ]
+          },
+          "emergency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEmergencyDto"
+            }
+          },
+          "experience": {
+            "$ref": "#/components/schemas/OnboardingExperienceDto"
+          },
+          "education": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEducationDto"
+            }
+          },
+          "family": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingFamilyDto"
+            }
+          },
+          "bank": {
+            "description": "Needs Identity & bank → Edit",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingBankDto"
+              }
+            ]
+          },
+          "salary": {
+            "description": "Needs Salary → Edit",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingSalaryDto"
+              }
+            ]
+          },
+          "documents": {
+            "description": "details need Identity & bank → Edit",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingDocumentsDto"
+              }
+            ]
+          },
+          "assets": {
+            "$ref": "#/components/schemas/OnboardingAssetsDto"
+          }
+        },
+        "required": [
+          "updatedAt"
+        ]
+      },
+      "SalaryPreviewDto": {
+        "type": "object",
+        "properties": {
+          "earnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingMoneyLineDto"
+            }
+          },
+          "deductions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingMoneyLineDto"
+            }
+          },
+          "pfFullWage": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "earnings",
+          "deductions",
+          "pfFullWage"
         ]
       }
     }

@@ -99,6 +99,11 @@ model Employee {
   mailSettingsUpdated     MailSettings[]         @relation("MailSettingsUpdatedBy")
   mailMessagesCreated     MailMessage[]          @relation("MailMessageCreatedBy")
   mailMessagesDecided     MailMessage[]          @relation("MailMessageDecidedBy")
+  onboarding              Onboarding?            @relation("OnboardingEmployee")
+  onboardingsSubmitted    Onboarding[]           @relation("OnboardingSubmittedBy")
+  onboardingsDecided      Onboarding[]           @relation("OnboardingDecidedBy")
+  onboardingsCreated      Onboarding[]           @relation("OnboardingCreatedBy")
+  onboardingEvents        OnboardingEvent[]      @relation("OnboardingEventActor")
 
   @@index([reportingManagerId])
   @@index([locationId])

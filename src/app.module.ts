@@ -20,6 +20,7 @@ import { IamModule } from './core/iam/iam.module.js';
 import { PermissionsGuard } from './core/iam/permissions.guard.js';
 import { EmployeesModule } from './modules/employees/employees.public.js';
 import { HiringModule } from './modules/hiring/hiring.public.js';
+import { OnboardingModule } from './modules/onboarding/onboarding.public.js';
 import { OrgModule } from './modules/org/org.public.js';
 
 @Module({
@@ -63,6 +64,7 @@ import { OrgModule } from './modules/org/org.public.js';
     OrgModule,
     EmployeesModule,
     HiringModule,
+    OnboardingModule,
   ],
   controllers: [HealthController],
   providers: [

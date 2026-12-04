@@ -35,6 +35,8 @@ export const PERMISSIONS = {
     revealNumbers: 'employee:sensitive:reveal-numbers',
     /** Salary structure: View = read it, Edit = change it (HR, Super Admin by default). Anyone reads their own. */
     salary: 'employee:sensitive:salary',
+    /** Operations → Onboarding: the onboarding cases (Super Admin, HR, Office Admin by default; delete not Office Admin). */
+    onboarding: 'employee:ops:onboarding',
   },
   hiring: {
     requisitions: 'hiring:requisitions:requisitions',

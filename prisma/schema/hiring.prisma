@@ -569,6 +569,7 @@ model Offer {
   employee              Employee?       @relation("OfferEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
   createdBy             Employee        @relation("OfferCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   letterTemplateVersion LetterTemplate? @relation(fields: [letterTemplateId], references: [id], onDelete: Restrict)
+  onboardings           Onboarding[]
   lines                 OfferLine[]
   events                OfferEvent[]
 

@@ -1,0 +1,31 @@
+meta {
+  name: Discard onboarding
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}?updatedAt={{onboardingUpdatedAt}}
+  body: none
+  auth: none
+}
+
+params:query {
+  updatedAt: {{onboardingUpdatedAt}}
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Onboarding → Edit for a case you started, Delete for anyone else's (403 onboarding.discard_not_allowed).
+  DRAFT only (409 onboarding.not_draft — after submit it goes through Offboarding, D14). The case stays in the
+  history; its answers are wiped.
+}
+
+tests {
+  test("discarded", function () {
+    expect(res.status).to.equal(204);
+  });
+}
