@@ -32,6 +32,7 @@ import {
   assertCanPrepareLetter,
   assertCanRecordResponse,
   assertCanSend,
+  assertExpiryAhead,
   assertCanWithdrawAcceptance,
   assertOfferable,
   backedOutChange,
@@ -40,6 +41,7 @@ import {
   fillHistory,
   fromMinor,
   hireChange,
+  isOut,
   isOverBudget,
   type JobFill,
 } from '../domain/offer.rules.js';
@@ -270,6 +272,7 @@ export class OffersService {
     const o = await this.found(id, scope);
     assertOfferable(applicationState(o));
     assertCanSend(o.status, o.letterHtml);
+    assertExpiryAhead(dayOf(o.expiryDate), todayIn(o.location.timezone));
     const again = o.status === 'SENT';
     // BR-HIR-034: a fresh link each time; only its hash is kept, so the link is shown here once.
     const token = newLinkToken();
@@ -302,7 +305,7 @@ export class OffersService {
   async withdrawLink(id: string, user: AuthUser): Promise<OfferDetailResponse> {
     const scope = hiringScopeOf(user);
     const o = await this.found(id, scope);
-    if (o.status !== 'SENT') throw conflict('offer.not_sent', 'Only an offer that is out with the candidate');
+    if (!isOut(o.status)) throw conflict('offer.not_sent', 'Only an offer that is out with the candidate');
     const saved = await this.offers.change(
       o,
       {

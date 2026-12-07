@@ -93,3 +93,13 @@ export class UpdateJobDto {
   @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })
   closingDate?: string;
 }
+
+/* BR-HIR-051: reopening a job whose closing date has passed needs a new one (today or later in the location), or the
+   job would close again within the hour. Optional otherwise; no body is the same as {}. */
+export class ReopenJobDto {
+  @ApiPropertyOptional({ example: '2027-02-15', description: 'YYYY-MM-DD; today or later in the job’s location' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'closingDate must be YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })
+  closingDate?: string;
+}

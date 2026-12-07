@@ -3,6 +3,7 @@ import { AuditService, SYSTEM_ACTOR, type AuditActor } from '../../../core/audit
 import { PrismaService } from '../../../core/database/prisma.service.js';
 import type { OfferStatus, Prisma } from '../../../generated/prisma/client.js';
 import { conflict } from '../../../shared/errors/app-error.js';
+import { nextUtcDay } from '../../../shared/time/calendar-day.js';
 import type { PipelineChange } from '../domain/application.rules.js';
 import type { HiringScope } from '../domain/job-scope.js';
 import type { JobFill } from '../domain/offer.rules.js';
@@ -201,9 +202,10 @@ export class OffersRepository {
     const offers: Prisma.OfferWhereInput = {
       AND: [{ application: applicationInScope(scope) }, locationId ? { locationId } : {}],
     };
-    const [total, sent, accepted, acceptedNotOnboarded, waiting] = await this.prisma.$transaction([
+    const [total, sent, expired, accepted, acceptedNotOnboarded, waiting] = await this.prisma.$transaction([
       this.prisma.offer.count({ where: offers }),
       this.prisma.offer.count({ where: { AND: [offers, { status: 'SENT' }] } }),
+      this.prisma.offer.count({ where: { AND: [offers, { status: 'EXPIRED' }] } }),
       this.prisma.offer.count({ where: { AND: [offers, { status: 'ACCEPTED' }] } }),
       this.prisma.offer.count({ where: { AND: [offers, { status: 'ACCEPTED', employeeId: null }] } }),
       this.prisma.application.count({
@@ -216,13 +218,24 @@ export class OffersRepository {
         },
       }),
     ]);
-    return { total, sent, accepted, acceptedNotOnboarded, waitingForOffer: waiting };
+    return { total, sent, expired, accepted, acceptedNotOnboarded, waitingForOffer: waiting };
   }
 
   findVisible(id: string, scope: HiringScope) {
     return this.prisma.offer.findFirst({
       where: { AND: [{ id }, { application: applicationInScope(scope) }] },
       select: OFFER_DETAIL,
+    });
+  }
+
+  /** BR-HIR-050, the hourly expiry run (system, no caller scope): SENT offers whose expiry date may have passed in some
+      location — a day of margin covers every timezone; the service applies each location's own date. Oldest first. */
+  dueForExpiry(now: Date, take = 200) {
+    return this.prisma.offer.findMany({
+      where: { status: 'SENT', expiryDate: { lt: nextUtcDay(now) } },
+      select: OFFER_DETAIL,
+      orderBy: [{ expiryDate: 'asc' }, { id: 'asc' }],
+      take,
     });
   }
 

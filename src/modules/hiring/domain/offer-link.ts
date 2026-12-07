@@ -13,6 +13,8 @@ export type LinkState = 'OPEN' | 'EXPIRED' | 'ACCEPTED' | 'DECLINED';
 
 export function linkState(status: OfferStatus, expiryDay: string, today: string): LinkState | null {
   if (status === 'SENT') return expiryDay < today ? 'EXPIRED' : 'OPEN';
+  // BR-HIR-050: the link stays known after the nightly expiry, so the candidate reads "expired", not "not found".
+  if (status === 'EXPIRED') return 'EXPIRED';
   if (status === 'ACCEPTED' || status === 'DECLINED') return status;
   return null;
 }

@@ -123,7 +123,7 @@ export class OfferResponse {
       joiningDate: dayOf(o.joiningDate),
       probationMonths: o.probationMonths,
       expiryDate: dayOf(o.expiryDate),
-      expired: dayOf(o.expiryDate) < v.today,
+      expired: o.status === 'EXPIRED' || dayOf(o.expiryDate) < v.today,
       letterPrepared: o.letterAt !== null,
       letterAt: o.letterAt?.toISOString() ?? null,
       sentAt: o.sentAt?.toISOString() ?? null,
@@ -160,6 +160,9 @@ export function actionsOf(o: { status: string; letterAt: Date | null; employeeId
       return o.letterAt ? ['PREPARE_LETTER', 'SEND'] : ['PREPARE_LETTER'];
     case 'SENT':
       return ['SEND', 'WITHDRAW_LINK', 'RECORD_RESPONSE'];
+    case 'EXPIRED':
+      // BR-HIR-050: withdraw the link to change the dates and send again, or record a late answer (Q6).
+      return ['WITHDRAW_LINK', 'RECORD_RESPONSE'];
     case 'ACCEPTED':
       return o.employeeId ? [] : ['WITHDRAW_ACCEPTANCE'];
     default:
@@ -292,6 +295,7 @@ export class OfferListResponse {
 export class OfferSummaryResponse {
   @ApiProperty({ example: 8 }) total: number;
   @ApiProperty({ example: 2, description: 'Awaiting reply (SENT)' }) sent: number;
+  @ApiProperty({ example: 1, description: 'Expired without an answer (EXPIRED, BR-HIR-050)' }) expired: number;
   @ApiProperty({ example: 3 }) accepted: number;
   @ApiProperty({ example: 1, description: 'Accepted, no employee yet (ready for onboarding)' })
   acceptedNotOnboarded: number;

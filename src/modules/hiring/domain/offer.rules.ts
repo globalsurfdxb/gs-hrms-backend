@@ -8,18 +8,21 @@ import { toMinor } from './requisition.rules.js';
    setOfferStatus, applyHire, withdrawAcceptedOffer) and components/hiring/HiringForms.tsx (OfferForm). The store does
    not guard status changes (setOfferStatus accepts any); the rules here follow what the screens offer. */
 
-export const OFFER_STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'DECLINED'] as const;
+export const OFFER_STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'DECLINED', 'EXPIRED'] as const;
 export type OfferStatus = (typeof OFFER_STATUSES)[number];
 
 /** BR-HIR-027: the offer life cycle (spec §4). */
 export const OFFER_TRANSITIONS: Record<OfferStatus, readonly OfferStatus[]> = {
   /** Prepare the letter (stays DRAFT), send. */
   DRAFT: ['DRAFT', 'SENT'],
-  /** Send again, withdraw the link, the candidate's answer. */
-  SENT: ['SENT', 'DRAFT', 'ACCEPTED', 'DECLINED'],
+  /** Send again, withdraw the link, the candidate's answer; the system marks it EXPIRED (BR-HIR-050). */
+  SENT: ['SENT', 'DRAFT', 'ACCEPTED', 'DECLINED', 'EXPIRED'],
   /** The candidate backed out before an employee exists. */
   ACCEPTED: ['DECLINED'],
   DECLINED: [],
+  /** BR-HIR-050: HR withdraws the link (to change the dates and send again) or records a late answer (Q6). A later
+      extension will move it back to SENT with a new expiry date. */
+  EXPIRED: ['DRAFT', 'ACCEPTED', 'DECLINED'],
 };
 
 const STATUS_WORD: Record<OfferStatus, string> = {
@@ -27,6 +30,7 @@ const STATUS_WORD: Record<OfferStatus, string> = {
   SENT: 'out with the candidate',
   ACCEPTED: 'accepted',
   DECLINED: 'declined',
+  EXPIRED: 'expired',
 };
 
 /** BR-HIR-027: refuse any change the life cycle does not allow (409 `offer.invalid_transition`). */
@@ -101,7 +105,7 @@ export function assertCanPrepareLetter(status: OfferStatus): void {
   if (status !== 'DRAFT') {
     throw conflict(
       'offer.letter_locked',
-      status === 'SENT'
+      status === 'SENT' || status === 'EXPIRED'
         ? 'The letter is out with the candidate. Withdraw the link to change it.'
         : 'The letter cannot change once the candidate has answered',
     );
@@ -125,12 +129,23 @@ export function assertCanSend(status: OfferStatus, letterHtml: string | null): v
   }
 }
 
+/** BR-HIR-050: never send a link whose last day (YYYY-MM-DD) has already passed in the location — it would expire
+    within the hour. Until the extension (Q2) an offer's dates are fixed; after expiry HR records the answer. */
+export function assertExpiryAhead(expiryDay: string, today: string): void {
+  if (expiryDay < today) {
+    throw conflict(
+      'offer.expiry_passed',
+      'The offer’s expiry date has passed, so it cannot be sent. Record the candidate’s answer instead.',
+    );
+  }
+}
+
 export type OfferDecision = 'ACCEPTED' | 'DECLINED';
 
-/** BR-HIR-028: HR records the candidate's answer — only while the offer is out (SENT). Allowed after expiry and
-    without the letter being downloaded (Q6, decided 2026-12-03); the note is optional evidence. */
+/** BR-HIR-028: HR records the candidate's answer — only while the offer is out (SENT, or EXPIRED: allowed after
+    expiry and without the letter being downloaded, Q6 decided 2026-12-03); the note is optional evidence. */
 export function assertCanRecordResponse(status: OfferStatus, decision: OfferDecision): void {
-  if (status !== 'SENT') {
+  if (!isOut(status)) {
     throw conflict('offer.not_sent', 'Only an offer that is out with the candidate can be answered');
   }
   assertTransition(status, decision);
@@ -211,3 +226,11 @@ export function fillHistory(
     bySystem: before.status !== after.status ? jobHistory.status(before.status, after.status) : null,
   };
 }
+
+/** Out with the candidate: SENT, or EXPIRED and not yet withdrawn or answered. Blocks exits like SENT (BR-HIR-009). */
+export const isOut = (status: OfferStatus): boolean => status === 'SENT' || status === 'EXPIRED';
+
+/** BR-HIR-050 (Q2, 2026-12-07): a SENT offer expires once its expiry date (YYYY-MM-DD, the last day to answer) is
+    before today in the location's timezone. */
+export const offerExpired = (o: { status: OfferStatus; expiryDay: string }, today: string): boolean =>
+  o.status === 'SENT' && o.expiryDay < today;

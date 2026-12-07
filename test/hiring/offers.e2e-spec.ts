@@ -296,7 +296,14 @@ describe('Pre-offer documents and offers API', () => {
       expect(JSON.stringify(viewed.map((v) => v.after))).not.toMatch(/13000|9000/);
       const s = (await get('hr', '/offers/summary?locationId=Dubai').expect(200)).body;
       expect(s.sent).toBeGreaterThanOrEqual(1);
-      expect(Object.keys(s).sort()).toEqual(['accepted', 'acceptedNotOnboarded', 'sent', 'total', 'waitingForOffer']);
+      expect(Object.keys(s).sort()).toEqual([
+        'accepted',
+        'acceptedNotOnboarded',
+        'expired',
+        'sent',
+        'total',
+        'waitingForOffer',
+      ]);
     });
   });
 

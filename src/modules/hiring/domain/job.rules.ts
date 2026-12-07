@@ -44,6 +44,24 @@ export function jobStatusAfter(
   return { status: rule.to, verb: rule.verb };
 }
 
+/** BR-HIR-051 (Q15, 2026-12-07): a job taking applications (OPEN or ON_HOLD) closes by itself once its closing date —
+    the last day, YYYY-MM-DD — is before today in the location's timezone. */
+export const jobClosingPassed = (j: { status: JobStatus; closingDay: string }, today: string): boolean =>
+  (j.status === 'OPEN' || j.status === 'ON_HOLD') && j.closingDay < today;
+
+/** BR-HIR-051: open, resume or reopen only with a closing date of today or later — otherwise the job would close again
+    within the hour. A draft or a job on hold gets a new date by editing it; a closed one with its reopen. */
+export function assertClosingDateAhead(action: JobAction, closingDay: string, today: string): void {
+  if ((action === 'open' || action === 'resume' || action === 'reopen') && closingDay < today) {
+    throw conflict(
+      'job.closing_date_passed',
+      action === 'reopen'
+        ? 'The closing date has passed. Reopen it with a new closing date.'
+        : 'The closing date has passed. Change the closing date first.',
+    );
+  }
+}
+
 /** The status buttons to show for a job (the frontend's job page). */
 export const allowedJobActions = (job: { status: JobStatus; filled: number; positions: number }): JobAction[] =>
   (Object.keys(ACTIONS) as JobAction[]).filter(
@@ -93,6 +111,9 @@ export const jobHistory = {
   recruiter: (from: string | null, to: string) =>
     from ? `Recruiter changed from ${from} to ${to}` : `${to} chosen as the recruiter`,
   handedOver: (taManager: string) => `Handed to ${taManager} (Talent Acquisition Manager) to choose the recruiter`,
+  autoClosed: (from: JobStatus, closingDay: string) =>
+    `Closed automatically from ${JOB_STATUS_LABEL[from]}: the closing date ${closingDay} has passed`,
+  reopenedUntil: (closingDay: string) => `Status changed from Closed to Open, closing date moved to ${closingDay}`,
 };
 
 /** What can be changed on a job after it is created (BR-HIR-048). Title, company, department, location, positions,

@@ -19,7 +19,7 @@ export type AcceptanceWithdrawnListener = (
 export interface HandoffOffer {
   offerId: string;
   code: string;
-  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'DECLINED';
+  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
   /** Set once onboarding links the employee (O1b). */
   employeeId: string | null;
   currency: string;

@@ -23,7 +23,7 @@ script:post-response {
 
 docs {
   Needs Offers → Edit (BR-HIR-012). DRAFT → SENT (or SENT again) with a prepared letter that has no unfilled field;
-  candidate still at Offer, job not closed/filled. While SENT the candidate cannot be taken out (BR-HIR-009).
+  candidate still at Offer, job not closed/filled, expiry date not passed (409 offer.expiry_passed, BR-HIR-050). While SENT the candidate cannot be taken out (BR-HIR-009).
   Returns `linkUrl`, the candidate's private link — shown only here (BR-HIR-034); sending again issues a new link and
   the earlier one stops working. The token is saved as the runtime variable `offerToken`.
   Step 8c: `mail` is the Offer sent email carrying the link (a DRAFT in "Hiring · Candidate email" → Waiting to
