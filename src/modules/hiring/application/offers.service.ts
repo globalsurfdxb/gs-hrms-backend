@@ -9,6 +9,7 @@ import { dateOfDay, dayOf, todayIn } from '../../../shared/time/calendar-day.js'
 import { wallClockIn } from '../../../shared/time/wall-clock.js';
 import type {
   CreateOfferDto,
+  ExtendOfferDto,
   ListOffersQuery,
   OfferSummaryQuery,
   PrepareOfferLetterDto,
@@ -29,6 +30,7 @@ import { withSignature } from '../domain/offer-link.js';
 import {
   afterBackOut,
   afterHire,
+  assertCanExtend,
   assertCanPrepareLetter,
   assertCanRecordResponse,
   assertCanSend,
@@ -153,54 +155,13 @@ export class OffersService {
     if (!company) {
       throw new AppError('offer.invalid_company', 'Choose an active company of the offer’s location');
     }
-    const country = o.location.template;
-    const job = o.application.job;
-    const setup = await this.letters.forOffer(o.location.id, company);
-    const signatory = setup.settings.signatory;
-    const letterHtml = renderLetter(
-      setup.template.html,
-      letterValues({
-        country,
-        offer: {
-          code: o.code,
-          joiningDate: dayOf(o.joiningDate),
-          expiryDate: dayOf(o.expiryDate),
-          probationMonths: o.probationMonths,
-          currency: o.currency,
-          total: o.total.toFixed(2),
-          lines: o.lines.map((l) => ({ label: l.label, amount: l.amount.toFixed(2) })),
-        },
-        candidateName: o.application.candidate.name,
-        job: {
-          title: job.requisition.title,
-          department: job.requisition.department.name,
-          employmentType: job.requisition.employmentType,
-          description: job.description,
-        },
-        company,
-        managerName: job.requisition.hiringManager.fullName,
-        // Decided 2026-12-03 (J): the job's recruiter; without one, the person preparing the letter.
-        recruiterName: job.recruiter?.fullName ?? user.fullName,
-        signatory,
-        legalEntity: setup.settings.legalEntity,
-        today: todayIn(o.location.timezone),
-      }),
-    );
-    const template = setup.template;
+    const letter = await this.renderLetterFor(o, company, dayOf(o.expiryDate), user);
+    const { template } = letter;
     const saved = await this.offers.change(
       o,
       {
         to: 'DRAFT',
-        data: {
-          letterHtml,
-          letterAt: new Date(),
-          letterTemplate: template.key,
-          letterTemplateId: template.templateId,
-          letterSignatoryName: signatory.name,
-          letterSignatoryTitle: signatory.title,
-          letterEdited: false,
-          companyId: company.id,
-        },
+        data: letter.data,
         event: `Letter prepared by ${user.fullName}`,
         audit: {
           action: 'offer.letter_prepared',
@@ -321,6 +282,62 @@ export class OffersService {
     return this.detail(saved, scope, user);
   }
 
+  /** BR-HIR-052 (Q2, re-issue decided 2026-12-07): a new expiry date for an offer out with the candidate (SENT, or
+      EXPIRED → SENT). The letter prints the date, so it is prepared again from the template with the issuing company
+      and sent with a new link — the earlier link stops working and the letter must be downloaded again (BR-HIR-014,
+      034) — and the Offer sent email goes out again. One transaction, guarded like send. */
+  async extend(id: string, dto: ExtendOfferDto, user: AuthUser): Promise<OfferSentResponse> {
+    const scope = hiringScopeOf(user);
+    const o = await this.found(id, scope);
+    assertOfferable(applicationState(o));
+    const before = dayOf(o.expiryDate);
+    assertCanExtend(
+      { status: o.status, expiryDay: before, joiningDay: dayOf(o.joiningDate), letterEdited: o.letterEdited },
+      dto.expiryDate,
+      todayIn(o.location.timezone),
+    );
+    const letter = await this.renderLetterFor(o, o.company, dto.expiryDate, user);
+    assertCanSend('SENT', letter.data.letterHtml);
+    const token = newLinkToken();
+    const now = new Date();
+    const saved = await this.offers.change(
+      o,
+      {
+        to: 'SENT',
+        data: {
+          ...letter.data,
+          expiryDate: dateOfDay(dto.expiryDate),
+          sentAt: now,
+          sentById: user.employeeId,
+          linkTokenHash: hashLinkToken(token),
+          linkIssuedAt: now,
+          viewedAt: null,
+          downloadedAt: null,
+        },
+        event: `Extended to ${dto.expiryDate} by ${user.fullName}: letter prepared again and sent with a new link (the earlier link no longer works)`,
+        audit: {
+          action: 'offer.extended',
+          after: {
+            expiryBefore: before,
+            expiryAfter: dto.expiryDate,
+            from: o.status,
+            template: letter.template.key,
+            newLink: true,
+          },
+        },
+      },
+      actorOf(user),
+    );
+    const link = offerLinkUrl(this.config.get('APP_ORIGIN', { infer: true }), token);
+    const mail = await this.mail.forEvent({
+      key: 'OFFER_SENT',
+      applicationId: saved.application.id,
+      actor: actorOf(user),
+      links: { offer: link },
+    });
+    return OfferSentResponse.fromSent(this.detail(saved, scope, user), link, mail);
+  }
+
   /** BR-HIR-013/028: HR records the candidate's answer. Accepting hires; declining withdraws the application. */
   async recordResponse(id: string, dto: RecordOfferResponseDto, user: AuthUser): Promise<OfferDetailResponse> {
     const scope = hiringScopeOf(user);
@@ -416,6 +433,62 @@ export class OffersService {
   }
 
   /* ---------------------------------------------------------------- helpers */
+
+  /** BR-HIR-029/031: the template in use for the offer's location and issuing company, filled in with the offer (and
+      the given expiry day) and the location's signatory; the letter fields to keep on the offer. */
+  private async renderLetterFor(
+    o: OfferDetailRecord,
+    company: { id: string; name: string; shortCode: string },
+    expiryDay: string,
+    user: AuthUser,
+  ) {
+    const job = o.application.job;
+    const setup = await this.letters.forOffer(o.location.id, company);
+    const signatory = setup.settings.signatory;
+    const letterHtml = renderLetter(
+      setup.template.html,
+      letterValues({
+        country: o.location.template,
+        offer: {
+          code: o.code,
+          joiningDate: dayOf(o.joiningDate),
+          expiryDate: expiryDay,
+          probationMonths: o.probationMonths,
+          currency: o.currency,
+          total: o.total.toFixed(2),
+          lines: o.lines.map((l) => ({ label: l.label, amount: l.amount.toFixed(2) })),
+        },
+        candidateName: o.application.candidate.name,
+        job: {
+          title: job.requisition.title,
+          department: job.requisition.department.name,
+          employmentType: job.requisition.employmentType,
+          description: job.description,
+        },
+        company,
+        managerName: job.requisition.hiringManager.fullName,
+        // Decided 2026-12-03 (J): the job's recruiter; without one, the person preparing the letter.
+        recruiterName: job.recruiter?.fullName ?? user.fullName,
+        signatory,
+        legalEntity: setup.settings.legalEntity,
+        today: todayIn(o.location.timezone),
+      }),
+    );
+    const template = setup.template;
+    return {
+      template,
+      data: {
+        letterHtml,
+        letterAt: new Date(),
+        letterTemplate: template.key,
+        letterTemplateId: template.templateId,
+        letterSignatoryName: signatory.name,
+        letterSignatoryTitle: signatory.title,
+        letterEdited: false,
+        companyId: company.id,
+      },
+    };
+  }
 
   private async found(id: string, scope: HiringScope): Promise<OfferDetailRecord> {
     const o = await this.offers.findVisible(id, scope);

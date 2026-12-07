@@ -1,4 +1,15 @@
-import { dateOfDay, dayOf, nextUtcDay, todayIn } from './calendar-day.js';
+import { dateOfDay, dayOf, isCalendarDay, nextUtcDay, todayIn } from './calendar-day.js';
+
+describe('isCalendarDay', () => {
+  it('accepts only real days', () => {
+    expect(isCalendarDay('2026-12-31')).toBe(true);
+    expect(isCalendarDay('2028-02-29')).toBe(true);
+    expect(isCalendarDay('2026-02-29')).toBe(false);
+    expect(isCalendarDay('2026-02-31')).toBe(false);
+    expect(isCalendarDay('2026-13-01')).toBe(false);
+    expect(isCalendarDay('20-12-2026')).toBe(false);
+  });
+});
 
 describe('todayIn', () => {
   // 22 Oct 2026, 20:00 UTC = 23 Oct in Dubai (UTC+4) and Kochi (UTC+5:30), still 22 Oct in UTC.

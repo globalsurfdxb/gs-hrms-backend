@@ -122,6 +122,17 @@ export class RecordOfferResponseDto {
   note?: string;
 }
 
+export class ExtendOfferDto {
+  @ApiProperty({
+    example: '2026-12-20',
+    description:
+      'The new last day to answer, YYYY-MM-DD: today or later in the location’s timezone, after the current expiry ' +
+      'date, on or before the joining date',
+  })
+  @Matches(DAY, { message: 'expiryDate must be YYYY-MM-DD' })
+  expiryDate: string;
+}
+
 export class WithdrawAcceptanceDto {
   @ApiProperty({ example: 'Took another offer', maxLength: REASON_MAX })
   @IsString()

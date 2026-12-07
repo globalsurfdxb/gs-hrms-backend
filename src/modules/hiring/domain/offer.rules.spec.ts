@@ -17,6 +17,7 @@ import {
   isOverBudget,
   offerExpired,
   assertExpiryAhead,
+  assertCanExtend,
   missingFields,
   OFFER_STATUSES,
   OFFER_TRANSITIONS,
@@ -79,6 +80,13 @@ describe('BR-HIR-011 creating an offer', () => {
     expect(c({ expiryDate: '2027-01-05' })).toBe('offer.expiry_after_joining');
   });
 
+  it('BR-HIR-050: refuses an expiry date already in the past, as the offer could never be sent', () => {
+    expect(code(() => checkOfferInput(input({ expiryDate: '2026-12-02' }), today))).toBe('offer.expiry_in_past');
+    expect(code(() => checkOfferInput(input({ expiryDate: today }), today))).toBe('no error');
+    expect(code(() => checkOfferInput(input({ expiryDate: '2026-12-32' }), today))).toBe('offer.invalid_date');
+    expect(code(() => checkOfferInput(input({ joiningDate: '2027-02-30' }), today))).toBe('offer.invalid_date');
+  });
+
   it('Q1: above the maximum budget is a flag, compared without floats', () => {
     expect(isOverBudget(1200001n, '12000')).toBe(true);
     expect(isOverBudget(1200000n, '12000.00')).toBe(false);
@@ -100,9 +108,10 @@ describe('BR-HIR-027 offer transitions', () => {
       'EXPIRED>DRAFT',
       'EXPIRED>ACCEPTED',
       'EXPIRED>DECLINED',
+      'EXPIRED>SENT',
     ]);
-    // BR-HIR-050: an expired offer is not sent again as it is (a later extension will bring it back).
-    expect(code(() => assertTransition('EXPIRED', 'SENT'))).toBe('offer.invalid_transition');
+    // BR-HIR-050/052: EXPIRED → SENT is the extension; send itself refuses an expired offer.
+    expect(code(() => assertCanSend('EXPIRED', '<p>Dear Priya</p>'))).toBe('offer.expiry_passed');
     expect(code(() => assertTransition('DRAFT', 'ACCEPTED'))).toBe('offer.invalid_transition');
     expect(code(() => assertTransition('DECLINED', 'SENT'))).toBe('offer.invalid_transition');
   });
@@ -160,6 +169,37 @@ describe('BR-HIR-050 offers expire', () => {
     expect(() => assertExpiryAhead('2026-12-10', '2026-12-11')).toThrow(
       expect.objectContaining({ code: 'offer.expiry_passed', status: 409 }),
     );
+  });
+});
+
+describe('BR-HIR-052 extending an offer', () => {
+  const today = '2026-12-12';
+  const out = { status: 'EXPIRED' as const, expiryDay: '2026-12-10', joiningDay: '2027-01-04', letterEdited: false };
+
+  it('extends an offer out with the candidate to a later day, on or before joining', () => {
+    expect(code(() => assertCanExtend(out, '2026-12-20', today))).toBe('no error');
+    expect(code(() => assertCanExtend(out, today, today))).toBe('no error');
+    expect(code(() => assertCanExtend({ ...out, status: 'SENT', expiryDay: '2026-12-15' }, '2026-12-16', today))).toBe(
+      'no error',
+    );
+    expect(code(() => assertCanExtend(out, '2027-01-04', today))).toBe('no error');
+  });
+
+  it('refuses an offer that is not out, or whose letter HR edited', () => {
+    for (const status of ['DRAFT', 'ACCEPTED', 'DECLINED'] as const)
+      expect(code(() => assertCanExtend({ ...out, status }, '2026-12-20', today))).toBe('offer.not_sent');
+    expect(code(() => assertCanExtend({ ...out, letterEdited: true }, '2026-12-20', today))).toBe(
+      'offer.letter_edited',
+    );
+  });
+
+  it('refuses a past day, a day not after the current expiry, or after joining', () => {
+    expect(code(() => assertCanExtend(out, '2026-12-11', today))).toBe('offer.expiry_in_past');
+    expect(code(() => assertCanExtend(out, '2026-12-32', today))).toBe('offer.invalid_date');
+    expect(code(() => assertCanExtend({ ...out, status: 'SENT', expiryDay: '2026-12-15' }, '2026-12-15', today))).toBe(
+      'offer.expiry_not_later',
+    );
+    expect(code(() => assertCanExtend(out, '2027-01-05', today))).toBe('offer.expiry_after_joining');
   });
 });
 

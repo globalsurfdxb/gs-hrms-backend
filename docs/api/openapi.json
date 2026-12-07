@@ -9168,6 +9168,103 @@
         ]
       }
     },
+    "/api/hiring/offers/{id}/extend": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-052: a SENT or EXPIRED offer gets a new expiry date — today or later in the location, after the current one, on or before the joining date (400 offer.expiry_in_past / offer.expiry_not_later / offer.expiry_after_joining; offer.invalid_date for an impossible day) — and is re-issued: the letter is prepared again from the template with the new date, the offer is SENT with a new link (the earlier link stops working; the candidate downloads the new letter before answering) and the Offer sent email is made again. The candidate must still be at Offer on an open job (409). A letter edited by hand is not overwritten (409 offer.letter_edited — withdraw the link and prepare it again). Returns `linkUrl` once, as send does.",
+        "operationId": "OffersController_extend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendOfferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferSentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Extend an offer (new expiry date, re-issued)",
+        "tags": [
+          "Hiring · Offers"
+        ]
+      }
+    },
     "/api/hiring/offers/{id}/withdraw-link": {
       "post": {
         "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-027: SENT or EXPIRED → DRAFT, so the letter can be changed or the candidate taken out of the pipeline (an expired offer cannot be sent again, BR-HIR-050). The candidate’s link stops working at once (BR-HIR-034). Only a SENT or EXPIRED offer (409).",
@@ -19535,7 +19632,8 @@
                 "SEND",
                 "WITHDRAW_LINK",
                 "RECORD_RESPONSE",
-                "WITHDRAW_ACCEPTANCE"
+                "WITHDRAW_ACCEPTANCE",
+                "EXTEND"
               ]
             }
           },
@@ -20537,6 +20635,19 @@
           "events",
           "linkUrl",
           "mail"
+        ]
+      },
+      "ExtendOfferDto": {
+        "type": "object",
+        "properties": {
+          "expiryDate": {
+            "type": "string",
+            "example": "2026-12-20",
+            "description": "The new last day to answer, YYYY-MM-DD: today or later in the location’s timezone, after the current expiry date, on or before the joining date"
+          }
+        },
+        "required": [
+          "expiryDate"
         ]
       },
       "RecordOfferResponseDto": {

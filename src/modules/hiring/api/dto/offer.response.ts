@@ -17,6 +17,7 @@ export const OFFER_ACTIONS = [
   'WITHDRAW_LINK',
   'RECORD_RESPONSE',
   'WITHDRAW_ACCEPTANCE',
+  'EXTEND',
 ] as const;
 export type OfferAction = (typeof OFFER_ACTIONS)[number];
 
@@ -154,15 +155,22 @@ export class OfferResponse {
 }
 
 /** The buttons the Offers screens show per status (frontend offers page and OfferLetterDrawer). */
-export function actionsOf(o: { status: string; letterAt: Date | null; employeeId: string | null }): OfferAction[] {
+export function actionsOf(o: {
+  status: string;
+  letterAt: Date | null;
+  letterEdited: boolean;
+  employeeId: string | null;
+}): OfferAction[] {
+  // BR-HIR-052: extend prepares the letter again, so not over a letter HR edited by hand.
+  const extend: OfferAction[] = o.letterEdited ? [] : ['EXTEND'];
   switch (o.status) {
     case 'DRAFT':
       return o.letterAt ? ['PREPARE_LETTER', 'SEND'] : ['PREPARE_LETTER'];
     case 'SENT':
-      return ['SEND', 'WITHDRAW_LINK', 'RECORD_RESPONSE'];
+      return ['SEND', 'WITHDRAW_LINK', 'RECORD_RESPONSE', ...extend];
     case 'EXPIRED':
-      // BR-HIR-050: withdraw the link to change the dates and send again, or record a late answer (Q6).
-      return ['WITHDRAW_LINK', 'RECORD_RESPONSE'];
+      // BR-HIR-050/052: extend (re-issue with a new date), withdraw the link, or record a late answer (Q6).
+      return [...extend, 'WITHDRAW_LINK', 'RECORD_RESPONSE'];
     case 'ACCEPTED':
       return o.employeeId ? [] : ['WITHDRAW_ACCEPTANCE'];
     default:
