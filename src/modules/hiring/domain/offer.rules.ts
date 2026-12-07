@@ -1,4 +1,5 @@
 import { AppError, conflict } from '../../../shared/errors/app-error.js';
+import { isCalendarDay } from '../../../shared/time/calendar-day.js';
 import { jobHistory } from './job.rules.js';
 import { exitApplication, type Exit, type PipelineChange, type Stage } from './application.rules.js';
 import { toMinor } from './requisition.rules.js';
@@ -20,9 +21,9 @@ export const OFFER_TRANSITIONS: Record<OfferStatus, readonly OfferStatus[]> = {
   /** The candidate backed out before an employee exists. */
   ACCEPTED: ['DECLINED'],
   DECLINED: [],
-  /** BR-HIR-050: HR withdraws the link (to change the dates and send again) or records a late answer (Q6). A later
-      extension will move it back to SENT with a new expiry date. */
-  EXPIRED: ['DRAFT', 'ACCEPTED', 'DECLINED'],
+  /** BR-HIR-050: HR withdraws the link or records a late answer (Q6); BR-HIR-052: the extension re-issues it (SENT
+      with a new expiry date, letter and link). Send itself still refuses an EXPIRED offer (`assertCanSend`). */
+  EXPIRED: ['DRAFT', 'ACCEPTED', 'DECLINED', 'SENT'],
 };
 
 const STATUS_WORD: Record<OfferStatus, string> = {
@@ -78,8 +79,8 @@ export interface OfferInput {
   probationMonths: number;
 }
 
-/** BR-HIR-011 input: lines with labels and amounts, Basic (the first) above zero, a positive total, joining not in the
-    past in the location's timezone, expiry on or before joining. Returns the total in minor units. */
+/** BR-HIR-011 input: lines with labels and amounts, Basic (the first) above zero, a positive total, joining and
+    expiry not in the past in the location's timezone, expiry on or before joining. Returns the total in minor units. */
 export function checkOfferInput(i: OfferInput, today: string): bigint {
   if (i.lines.length === 0) throw new AppError('offer.lines_required', 'Add the salary lines');
   if (i.lines.some((l) => !l.label.trim())) throw new AppError('offer.line_label_required', 'Name every salary line');
@@ -87,7 +88,11 @@ export function checkOfferInput(i: OfferInput, today: string): bigint {
   if (amounts[0] <= 0n) throw new AppError('offer.basic_required', 'Enter the Basic salary');
   const total = amounts.reduce((n, a) => n + a, 0n);
   if (total <= 0n) throw new AppError('offer.total_required', 'The package must be more than zero');
+  if (!isCalendarDay(i.joiningDate)) throw new AppError('offer.invalid_date', 'The joining date is not a real date');
+  if (!isCalendarDay(i.expiryDate)) throw new AppError('offer.invalid_date', 'The expiry date is not a real date');
   if (i.joiningDate < today) throw new AppError('offer.joining_in_past', 'The joining date is in the past');
+  // An offer already past its expiry date could never be sent (BR-HIR-050).
+  if (i.expiryDate < today) throw new AppError('offer.expiry_in_past', 'The expiry date is in the past');
   if (i.expiryDate > i.joiningDate) {
     throw new AppError('offer.expiry_after_joining', 'The offer must expire on or before the joining date');
   }
@@ -119,6 +124,10 @@ export const missingFields = (html: string): string[] => [
 
 /** BR-HIR-012: send (or send again) only with a prepared letter that has no unfilled field. */
 export function assertCanSend(status: OfferStatus, letterHtml: string | null): void {
+  // BR-HIR-050/052: an expired offer goes out again only through the extension, with a new date.
+  if (status === 'EXPIRED') {
+    throw conflict('offer.expiry_passed', 'This offer has expired. Extend it to send it again with a new expiry date.');
+  }
   assertTransition(status, 'SENT');
   if (!letterHtml) throw new AppError('offer.letter_required', 'Prepare the offer letter first');
   const missing = missingFields(letterHtml);
@@ -130,13 +139,44 @@ export function assertCanSend(status: OfferStatus, letterHtml: string | null): v
 }
 
 /** BR-HIR-050: never send a link whose last day (YYYY-MM-DD) has already passed in the location — it would expire
-    within the hour. Until the extension (Q2) an offer's dates are fixed; after expiry HR records the answer. */
+    within the hour. An offer out with the candidate gets a new date through the extension (BR-HIR-052). */
 export function assertExpiryAhead(expiryDay: string, today: string): void {
   if (expiryDay < today) {
     throw conflict(
       'offer.expiry_passed',
-      'The offer’s expiry date has passed, so it cannot be sent. Record the candidate’s answer instead.',
+      'The offer’s expiry date has passed, so it cannot be sent. Extend it, or record the candidate’s answer.',
     );
+  }
+}
+
+export interface ExtensionState {
+  status: OfferStatus;
+  expiryDay: string;
+  joiningDay: string;
+  letterEdited: boolean;
+}
+
+/** BR-HIR-052 (Q2 extension, decided 2026-12-07: re-issue): only an offer out with the candidate (SENT or EXPIRED)
+    is extended, to a day that is today or later in the location, after the current expiry date and on or before the
+    joining date. The letter is prepared again from the template (it prints the expiry date), so a letter HR edited by
+    hand is not overwritten: withdraw the link and prepare it again first. */
+export function assertCanExtend(o: ExtensionState, newDay: string, today: string): void {
+  if (!isOut(o.status)) {
+    throw conflict('offer.not_sent', 'Only an offer that is out with the candidate can be extended');
+  }
+  if (o.letterEdited) {
+    throw conflict(
+      'offer.letter_edited',
+      'The letter was edited by hand. Withdraw the link, prepare the letter again and send it with the new date.',
+    );
+  }
+  if (!isCalendarDay(newDay)) throw new AppError('offer.invalid_date', 'The new expiry date is not a real date');
+  if (newDay < today) throw new AppError('offer.expiry_in_past', 'The new expiry date is in the past');
+  if (newDay <= o.expiryDay) {
+    throw new AppError('offer.expiry_not_later', 'Choose a date after the current expiry date');
+  }
+  if (newDay > o.joiningDay) {
+    throw new AppError('offer.expiry_after_joining', 'The offer must expire on or before the joining date');
   }
 }
 

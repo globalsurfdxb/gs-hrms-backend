@@ -18,6 +18,14 @@ export const dayOf = (d: Date): string => d.toISOString().slice(0, 10);
 /** "YYYY-MM-DD" to the Date Prisma writes to a DATE column. */
 export const dateOfDay = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
 
+/** A real calendar day as "YYYY-MM-DD": the pattern alone lets "2026-02-31" through (stored as 3 March) and
+    "2026-13-01" (an invalid Date). */
+export const isCalendarDay = (day: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const d = dateOfDay(day);
+  return !Number.isNaN(d.getTime()) && dayOf(d) === day;
+};
+
 /** Midnight UTC at the start of tomorrow (UTC). A DATE column `< nextUtcDay(now)` keeps every day that may already be
     over somewhere: no timezone is more than a day ahead of UTC, so "today" anywhere is at most tomorrow in UTC. Callers
     then apply each location's own `todayIn`. */

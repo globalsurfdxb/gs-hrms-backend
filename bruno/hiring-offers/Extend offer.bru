@@ -1,0 +1,48 @@
+meta {
+  name: Extend offer
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/hiring/offers/{{offerId}}/extend
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "expiryDate": "2027-01-02"
+  }
+}
+
+script:post-response {
+  // A new link is issued; keep its token for the "Hiring · Offer link (candidate)" requests.
+  if (res.status === 200 && res.body.linkUrl) {
+    bru.setVar("offerToken", res.body.linkUrl.split("/offer/respond/")[1]);
+  }
+}
+
+docs {
+  Needs Offers → Edit, on your own jobs without full hiring access (BR-HIR-022). BR-HIR-052: a SENT or EXPIRED offer
+  gets a new expiry date — today or later in the location, after the current one, on or before the joining date (400
+  offer.expiry_in_past / offer.expiry_not_later / offer.expiry_after_joining) — and is re-issued: the letter is
+  prepared again from the template with the new date, the offer is SENT with a new link (the earlier one stops
+  working; the candidate downloads the new letter before answering) and the Offer sent email is made again.
+  409 offer.letter_edited when HR edited the letter by hand (withdraw the link and prepare it again);
+  409 offer.not_sent for an offer that is not out. Returns `linkUrl` once, saved as `offerToken`.
+}
+
+tests {
+  test("extended (200) with a new link — or 400 / 409", function () {
+    expect([200, 400, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.status).to.equal("SENT");
+      expect(res.body.linkUrl).to.match(/\/offer\/respond\/[A-Za-z0-9_-]{43}$/);
+    }
+  });
+}

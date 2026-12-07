@@ -9,6 +9,7 @@ import { PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { OffersService } from '../application/offers.service.js';
 import {
   CreateOfferDto,
+  ExtendOfferDto,
   ListOffersQuery,
   OfferSummaryQuery,
   PrepareOfferLetterDto,
@@ -154,6 +155,26 @@ export class OffersController {
   @ApiErrors(400, 401, 403, 404, 409)
   send(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.offers.send(id, user);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
+  @Post('offers/:id/extend')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Extend an offer (new expiry date, re-issued)',
+    description:
+      `Needs Offers → Edit. ${SCOPE} BR-HIR-052: a SENT or EXPIRED offer gets a new expiry date — today or later in ` +
+      'the location, after the current one, on or before the joining date (400 offer.expiry_in_past / ' +
+      'offer.expiry_not_later / offer.expiry_after_joining; offer.invalid_date for an impossible day) — and is re-issued: the letter is prepared again from the ' +
+      'template with the new date, the offer is SENT with a new link (the earlier link stops working; the candidate ' +
+      'downloads the new letter before answering) and the Offer sent email is made again. The candidate must still be ' +
+      'at Offer on an open job (409). A letter edited by hand is not overwritten (409 offer.letter_edited — withdraw the ' +
+      'link and prepare it again). Returns `linkUrl` once, as send does.',
+  })
+  @ApiOkResponse({ type: OfferSentResponse })
+  @ApiErrors(400, 401, 403, 404, 409)
+  extend(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ExtendOfferDto, @CurrentUser() user: AuthUser) {
+    return this.offers.extend(id, dto, user);
   }
 
   @RequirePermission(FEATURE, 'edit')
