@@ -91,7 +91,7 @@ describe('Offer-letter templates and PDF API', () => {
 
   describe('access', () => {
     it.each([
-      ['recruiter', 'hiring.full_access_required'],
+      ['recruiter', 'auth.forbidden'],
       ['teamLead', 'auth.forbidden'],
       ['officeAdmin', 'auth.forbidden'],
       ['employee', 'auth.forbidden'],
@@ -99,13 +99,15 @@ describe('Offer-letter templates and PDF API', () => {
       expect((await get(who, '/letter-templates').expect(403)).body.code).toBe(code);
     });
 
-    it('lets the Talent Acquisition Manager edit until the operations permission exists (Q3 deviation)', async () => {
+    it('lets the Talent Acquisition Manager view but not change (Q3: Operations → Settings → View)', async () => {
       await get('taManager', `/letter-templates/current?locationId=${locationId}`).expect(200);
+      const r = await put('taManager', '/letter-templates', { locationId, html: '<p>x</p>' }).expect(403);
+      expect(r.body.code).toBe('auth.forbidden');
     });
 
-    it('needs Offers → Edit to change a template (Recruiter: full access missing)', async () => {
+    it('needs Operations → Settings → Edit to change a template (Recruiter: no settings permission)', async () => {
       const r = await put('recruiter', '/letter-templates', { locationId, html: '<p>x</p>' }).expect(403);
-      expect(r.body.code).toBe('hiring.full_access_required');
+      expect(r.body.code).toBe('auth.forbidden');
     });
   });
 

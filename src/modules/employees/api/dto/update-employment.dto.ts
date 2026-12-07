@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
 
 /** "" from an empty select means "none" for the fields that may be empty. */
 const BlankIsNull = () =>
@@ -69,6 +70,6 @@ export class UpdateEmploymentDto {
 
   @ApiPropertyOptional({ example: '2024-03-01', description: 'Calendar day' })
   @Given()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dateOfJoining must be YYYY-MM-DD' })
+  @IsCalendarDay({ message: 'dateOfJoining must be a real date YYYY-MM-DD' })
   dateOfJoining?: string;
 }

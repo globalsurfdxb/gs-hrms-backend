@@ -235,6 +235,12 @@ function buildCatalog(): CatalogModule[] {
       cat('hiring', 'requisitions', 'Requisitions', 2, ['Requisitions', 'Requisition approvals']),
       cat('hiring', 'recruiting', 'Recruiting', 4, ['Jobs', 'Candidates', 'Interviews', 'Offers']),
       cat('hiring', 'reports', 'Reports', 4, ['Hiring reports']),
+      // Q3 (decided 2026-12-03): Operations settings — email templates, stage emails, sender, offer letter. Only Edit
+      // beyond View; HR and Super Admin edit, the Talent Acquisition Manager views (defaultActions).
+      {
+        ...cat('hiring', 'operations', 'Operations', 4, ['Settings']),
+        features: [{ id: 'hiring:operations:settings', label: 'Settings', actions: ['edit'] }],
+      },
     ],
   };
   const leave: CatalogModule = {
@@ -360,7 +366,8 @@ function defaultActions(role: SystemRole, m: CatalogModule, c: CatalogCategory, 
   if (role === 'Super Admin') return have;
   if (role === 'HR') return m.id === 'administration' ? have.filter((a) => a !== 'delete') : have;
   if (role === 'Office Admin') return have.filter((a) => a !== 'delete');
-  if (isTalentRole(role) && m.id === 'hiring') return have.filter((a) => a !== 'delete');
+  // The Talent Acquisition Manager sees the Operations settings but does not change them (Q3).
+  if (isTalentRole(role) && m.id === 'hiring') return c.id === 'operations' ? [] : have.filter((a) => a !== 'delete');
   if (c.rank <= 2)
     return have.filter((a) =>
       role === 'Team Lead' || role === 'Talent Acquisition Manager' ? a !== 'delete' : a === 'add',

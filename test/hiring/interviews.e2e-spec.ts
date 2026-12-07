@@ -80,7 +80,7 @@ describe('Interviews API', () => {
     const code = async (patch: Record<string, unknown>) =>
       (await schedule('hr', body(appId, patch)).expect(400)).body.code;
     expect(await code({ date: '2020-01-01' })).toBe('interview.in_past');
-    expect(await code({ date: '2027-02-30' })).toBe('interview.invalid_time');
+    expect(await code({ date: '2027-02-30' })).toBe('request.invalid'); // not a real day: refused by the DTO
     expect(await code({ link: 'http://teams.example.com/x' })).toBe('interview.invalid_link');
     expect(await code({ panelIds: [w.id.teamLead, '01999999-0000-7000-8000-000000000000'] })).toBe(
       'interview.invalid_panel',

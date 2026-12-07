@@ -41,7 +41,6 @@ import {
   type MailTemplateRecord,
   type TemplateData,
 } from '../infrastructure/mail.repository.js';
-import { assertFullHiringAccess } from './hiring-access.js';
 
 /* Email templates, stage rules and the sender settings (hiring step 8b, BR-HIR-035…038). No HTTP and no Prisma.
    Who: Offers permission AND full hiring access, as letter templates (Q3 interim, decided 2026-12-03) — the frontend
@@ -90,8 +89,7 @@ export class MailTemplatesService {
 
   /* ---------------------------------------------------------------- templates */
 
-  async templates(user: AuthUser): Promise<MailTemplateListResponse> {
-    assertFullHiringAccess(user);
+  async templates(): Promise<MailTemplateListResponse> {
     const [rows, rules] = await Promise.all([this.mail.templates(), this.mail.rules()]);
     const templates = rows
       .map((r) => templateResponse(r, rules))
@@ -104,8 +102,7 @@ export class MailTemplatesService {
     };
   }
 
-  async template(id: string, user: AuthUser): Promise<MailTemplateResponse> {
-    assertFullHiringAccess(user);
+  async template(id: string): Promise<MailTemplateResponse> {
     const row = await this.mail.template(id);
     if (!row) throw notFound('mail_template');
     return templateResponse(row, await this.mail.rules());
@@ -113,7 +110,6 @@ export class MailTemplatesService {
 
   /** BR-HIR-036: a new template (never a built-in). */
   async create(dto: SaveMailTemplateDto, user: AuthUser): Promise<MailTemplateResponse> {
-    assertFullHiringAccess(user);
     const data = await this.checked(dto, null);
     const saved = await this.mail.createTemplate(`tpl-${randomUUID()}`, data, actorOf(user));
     return templateResponse(saved, await this.mail.rules());
@@ -121,7 +117,6 @@ export class MailTemplatesService {
 
   /** BR-HIR-036: change a template; a built-in stays a built-in (and can be reset). */
   async update(id: string, dto: SaveMailTemplateDto, user: AuthUser): Promise<MailTemplateResponse> {
-    assertFullHiringAccess(user);
     const before = await this.mail.template(id);
     if (!before) throw notFound('mail_template');
     guard(before.updatedAt, dto.updatedAt);
@@ -132,7 +127,6 @@ export class MailTemplatesService {
 
   /** A built-in back to its default text (it follows the default again). */
   async reset(id: string, user: AuthUser): Promise<MailTemplateResponse> {
-    assertFullHiringAccess(user);
     const before = await this.mail.template(id);
     if (!before) throw notFound('mail_template');
     if (!before.builtIn) throw conflict('mail_template.not_built_in', 'Only a built-in template can be reset');
@@ -143,7 +137,6 @@ export class MailTemplatesService {
 
   /** BR-HIR-037: built-ins are never deleted; a template a stage email sends cannot be deleted. */
   async remove(id: string, user: AuthUser): Promise<void> {
-    assertFullHiringAccess(user);
     const before = await this.mail.template(id);
     if (!before) throw notFound('mail_template');
     if (before.builtIn)
@@ -152,8 +145,7 @@ export class MailTemplatesService {
   }
 
   /** A template filled with sample values and the signature, as text and as the HTML that would be sent. */
-  async preview(dto: PreviewMailTemplateDto, user: AuthUser): Promise<MailPreviewResponse> {
-    assertFullHiringAccess(user);
+  async preview(dto: PreviewMailTemplateDto): Promise<MailPreviewResponse> {
     let text: Pick<TemplateText, 'subject' | 'body'>;
     if (dto.templateId !== undefined) {
       const row = await this.mail.template(dto.templateId);
@@ -174,8 +166,7 @@ export class MailTemplatesService {
 
   /* ---------------------------------------------------------------- rules */
 
-  async rules(user: AuthUser): Promise<MailRuleResponse[]> {
-    assertFullHiringAccess(user);
+  async rules(): Promise<MailRuleResponse[]> {
     const [rules, rows] = await Promise.all([this.mail.rules(), this.mail.templates()]);
     const byId = new Map(rows.map((r) => [r.id, effective(r)]));
     return RULE_KEYS.flatMap((k) => {
@@ -186,7 +177,6 @@ export class MailTemplatesService {
 
   /** BR-HIR-038: choose a rule's template and mode. Sending needs a template; a mismatch is only a warning. */
   async setRule(key: RuleKey, dto: SetMailRuleDto, user: AuthUser): Promise<MailRuleResponse> {
-    assertFullHiringAccess(user);
     const before = await this.mail.rule(key);
     if (!before) throw notFound('mail_rule');
     guard(before.updatedAt, dto.updatedAt);
@@ -201,13 +191,11 @@ export class MailTemplatesService {
 
   /* ---------------------------------------------------------------- settings */
 
-  async settings(user: AuthUser): Promise<MailSettingsResponse> {
-    assertFullHiringAccess(user);
+  async settings(): Promise<MailSettingsResponse> {
     return this.settingsResponse(await this.mail.settings());
   }
 
   async saveSettings(dto: SaveMailSettingsDto, user: AuthUser): Promise<MailSettingsResponse> {
-    assertFullHiringAccess(user);
     const before = await this.mail.settings();
     const saved = await this.mail.saveSettings(
       { fromName: dto.fromName, fromAddress: dto.fromAddress, signature: dto.signature.trim() },

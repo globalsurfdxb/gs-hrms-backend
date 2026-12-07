@@ -43,7 +43,6 @@ import {
   type LetterSettingsRecord,
   type TemplateVersionRecord,
 } from '../infrastructure/letters.repository.js';
-import { assertFullHiringAccess } from './hiring-access.js';
 
 /* Offer-letter templates, settings and previews (hiring step 6a, spec §3, BR-HIR-029…033). No HTTP and no Prisma.
    Who: Offers permission AND full hiring access (Super Admin, HR, Talent Acquisition Manager). Decided 2026-12-03 — the
@@ -72,8 +71,7 @@ export class LettersService {
   ) {}
 
   /** Every location: its settings and template slots (the location, then each company working there). */
-  async overview(user: AuthUser): Promise<LetterTemplatesOverviewResponse> {
-    assertFullHiringAccess(user);
+  async overview(): Promise<LetterTemplatesOverviewResponse> {
     const locations = await this.letters.locations();
     const companies = await Promise.all(locations.map((l) => this.letters.companiesAt(l.id)));
     const slots = locations.flatMap((l, i) => [
@@ -109,7 +107,6 @@ export class LettersService {
 
   /** The template in use for a slot (its own, or what it falls back to) and the slot's versions. */
   async template(q: LetterSlotQuery, user: AuthUser, notes: string[] = []): Promise<LetterTemplateResponse> {
-    assertFullHiringAccess(user);
     const { location, company } = await this.slot(q);
     const country = location.template;
     const settings = settingsOf(country, location.id, location.letterSettings);
@@ -136,7 +133,6 @@ export class LettersService {
 
   /** BR-HIR-030: save a typed / edited template as the slot's next version (sanitised). */
   async save(dto: SaveLetterTemplateDto, user: AuthUser): Promise<LetterTemplateResponse> {
-    assertFullHiringAccess(user);
     const { location, company } = await this.slot(dto);
     const html = clean(dto.html);
     await this.letters.addVersion(
@@ -152,7 +148,6 @@ export class LettersService {
     dto: UploadLetterTemplateDto,
     user: AuthUser,
   ): Promise<LetterTemplateResponse> {
-    assertFullHiringAccess(user);
     if (!file?.buffer?.length) throw new AppError('letter_template.file_required', 'Choose a file to upload');
     if (file.size > MAX_TEMPLATE_BYTES || file.buffer.byteLength > MAX_TEMPLATE_BYTES) {
       throw new AppError('letter_template.too_large', 'That file is larger than 5 MB', 413);
@@ -170,7 +165,6 @@ export class LettersService {
 
   /** Back to the built-in letter: a RESET version (history is kept). */
   async reset(q: LetterSlotQuery, user: AuthUser): Promise<LetterTemplateResponse> {
-    assertFullHiringAccess(user);
     const { location, company } = await this.slot(q);
     const own = slotOf(location.id, company?.id ?? null);
     const current = (await this.letters.latest([own])).get(own);
@@ -186,7 +180,6 @@ export class LettersService {
 
   /** A template filled in with sample values: an HTML page, or a PDF. Nothing is saved. */
   async preview(dto: PreviewLetterTemplateDto, user: AuthUser): Promise<LetterPreviewResponse | Buffer> {
-    assertFullHiringAccess(user);
     const { location, company } = await this.slot(dto);
     const country = location.template;
     const settings = settingsOf(country, location.id, location.letterSettings);
@@ -202,7 +195,6 @@ export class LettersService {
   }
 
   async saveSettings(locationId: string, dto: SaveLetterSettingsDto, user: AuthUser): Promise<LetterSettingsResponse> {
-    assertFullHiringAccess(user);
     const location = await this.letters.location(locationId);
     if (!location) throw notFound('location');
     const saved = await this.letters.saveSettings(

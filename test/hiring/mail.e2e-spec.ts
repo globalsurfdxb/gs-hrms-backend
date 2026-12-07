@@ -65,16 +65,18 @@ describe('Candidate email API', () => {
   afterAll(() => app.close());
 
   describe('templates (BR-HIR-035…037)', () => {
-    it('are for full hiring access only', async () => {
+    it('need Operations → Settings (Q3)', async () => {
       const list = (await get('hr', '/mail/templates').expect(200)).body;
       expect(list.templates.filter((t: { builtIn: boolean }) => t.builtIn)).toHaveLength(15);
       expect(list.fields.find((f: { key: string }) => f.key === 'offer.link').marker).toBe('[offer link]');
       await get('taManager', '/mail/templates').expect(200);
-      expect((await get('recruiter', '/mail/templates').expect(403)).body.code).toBe('hiring.full_access_required');
+      expect((await get('recruiter', '/mail/templates').expect(403)).body.code).toBe('auth.forbidden');
       await get('teamLead', '/mail/templates').expect(403);
       await get('officeAdmin', '/mail/templates').expect(403);
       await get('employee', '/mail/templates').expect(403);
-      await post('recruiter', '/mail/templates', {}).expect(400);
+      await post('recruiter', '/mail/templates', {}).expect(403);
+      await post('taManager', '/mail/templates', {}).expect(403);
+      await post('hr', '/mail/templates', {}).expect(400);
       await get('hr', '/mail/templates/tpl-nope').expect(404);
     });
 
@@ -112,7 +114,7 @@ describe('Candidate email API', () => {
       ).body;
       expect(changed.category).toBe('OTHER');
 
-      // A stage email that sends it blocks the delete; the TA Manager has no delete at all.
+      // A stage email that sends it blocks the delete; the TA Manager only views settings.
       await setRule('SCREENING', t.id, 'ASK', 200);
       const inUse = await del('hr', `/mail/templates/${t.id}`).expect(409);
       expect(inUse.body).toMatchObject({ code: 'mail_template.in_use', details: { rules: ['SCREENING'] } });
@@ -174,6 +176,8 @@ describe('Candidate email API', () => {
       await setRule('REJECTED', 'tpl-reject', 'ASK', 200);
       await put('hr', '/mail/rules/NOPE', { templateId: null, mode: 'OFF' }).expect(400);
       await put('recruiter', '/mail/rules/REJECTED', { templateId: null, mode: 'OFF' }).expect(403);
+      await put('taManager', '/mail/rules/REJECTED', { templateId: null, mode: 'OFF' }).expect(403);
+      await get('taManager', '/mail/rules').expect(200);
       expect(await audit('mail_rule.updated', 'REJECTED')).not.toHaveLength(0);
     });
 

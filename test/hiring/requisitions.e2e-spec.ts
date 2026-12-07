@@ -149,6 +149,7 @@ describe('Requisitions API', () => {
   it('validates the input (BR-HIR-003) and rejects unknown fields', async () => {
     const code = async (patch: Record<string, unknown>) => (await post('hr', '', body(patch)).expect(400)).body.code;
     expect(await code({ targetStart: '2020-01-01' })).toBe('requisition.start_in_past');
+    expect(await code({ targetStart: '2027-02-30' })).toBe('request.invalid');
     expect(await code({ budgetMax: '100' })).toBe('requisition.invalid_budget');
     expect(await code({ departmentId: ref.otherDepartmentId })).toBe('requisition.department_mismatch');
     expect(await code({ reason: 'REPLACEMENT' })).toBe('request.invalid');

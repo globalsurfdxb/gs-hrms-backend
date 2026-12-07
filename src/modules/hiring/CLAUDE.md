@@ -88,7 +88,7 @@ Before each step, check the frontend for changes since the commit noted in the s
   (`domain/letter-document.ts` `resolveTemplate`). Every HTML from a client (template save / upload, HR's hand edit of a
   DRAFT letter) goes through `shared/security/html-sanitizer.ts` (`clean` in `letters.service.ts`) before it is
   stored; letters themselves are rendered by the server and kept as a snapshot with version and signatory. Templates
-  and settings need Offers + full hiring access until the frontend adds `hiring:operations:settings` (Q3, P1). PDFs
+  and settings need Operations → Settings (`hiring:operations:settings`, Q3; Edit to change). PDFs
   come from `core/pdf` (Gotenberg, JS off, no network), on demand, salary access, audited — never log their content.
 - Candidate email (step 8b, BR-HIR-035…042, `domain/mail-templates.ts`, `application/mail-*.service.ts`): bodies are
   **plain text**; the server fills the fields (`renderMail`, one pass) and makes the HTML with everything escaped
@@ -99,7 +99,7 @@ Before each step, check the frontend for changes since the commit noted in the s
   field → DRAFT) and returns it as `mail`; it never fails the action. Which actions email: `stageMailKey`, interview
   scheduled / rescheduled, offer sent (BR-HIR-043); a new or withdrawn offer link skips the waiting offer emails.
   Delivery is the `hiring.mail.send` job (idempotent, keyed by message id). Templates, stage emails and
-  settings: Offers + full access (Q3 interim); the log: full access; a candidate's emails, outbox, compose, send,
+  settings: Operations → Settings (Q3); the log: full access; a candidate's emails, outbox, compose, send,
   skip: candidates permission, scoped through the application. Never log or audit a body.
 - Dashboard and reports (step 9a, BR-HIR-044…046, `domain/hiring-reports.ts`, `infrastructure/hiring-reports.repository.ts`):
   read-only. The repository loads narrow, scoped facts (never contact details or amounts); the figures are worked out

@@ -24,7 +24,9 @@ ESM: every relative import ends in `.js`.
 - Self-service lives under `/api/me/...` (`@SignedIn`, scoped to the caller).
 - IDs are UUIDs (`ParseUUIDPipe`), except readable keys the frontend uses (`Location.id`, `employeeCode`).
 - Lists: `?page=1&pageSize=50` (max 100) returning `{ items, total, page, pageSize }` once a list can exceed ~100 rows.
-- Dates in JSON: ISO 8601. Calendar days as `YYYY-MM-DD`; instants as full UTC timestamps.
+- Dates in JSON: ISO 8601. Calendar days as `YYYY-MM-DD`; instants as full UTC timestamps. Validate a calendar day
+  with `@IsCalendarDay()` (`shared/time/is-calendar-day.decorator.ts`), not `@Matches` alone: the pattern lets
+  "2026-02-31" through and Postgres stores it as 3 March.
 - Money in JSON: `{ "amount": "1250.00", "currency": "AED" }` — amount is a string to avoid float loss.
 - Errors: `{ statusCode, code, message, details?, requestId }`. Throw `AppError` (or `notFound`, `conflict`,
   `forbidden`). Validation errors arrive as `code: "request.invalid"` with `details.fields`.

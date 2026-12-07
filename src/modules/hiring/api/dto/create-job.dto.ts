@@ -10,11 +10,11 @@ import {
   IsString,
   IsUUID,
   Length,
-  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
 
 /* Title, company, department, location, positions, budget and hiring manager come from the requisition.
    Code, status history and filled count are set by the server. */
@@ -82,7 +82,7 @@ export class CreateJobDto {
   referralEligible?: boolean;
 
   @ApiProperty({ example: '2026-12-15', description: 'YYYY-MM-DD' })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'closingDate must be YYYY-MM-DD' })
+  @IsCalendarDay({ message: 'closingDate must be a real date YYYY-MM-DD' })
   @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })
   closingDate: string;
 
