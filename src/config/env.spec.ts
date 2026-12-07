@@ -26,3 +26,18 @@ describe('production sign-in configuration', () => {
     expect(() => validateEnv({ ...production, AUTH_DEV_LOGIN: 'true' })).toThrow(/AUTH_DEV_LOGIN/);
   });
 });
+
+describe('database URLs', () => {
+  it('takes an optional direct URL; empty counts as not set', () => {
+    expect(validateEnv(production).DIRECT_DATABASE_URL).toBeUndefined();
+    expect(validateEnv({ ...production, DIRECT_DATABASE_URL: '' }).DIRECT_DATABASE_URL).toBeUndefined();
+    const direct = 'postgresql://hrms@db.example.com/hrms?sslmode=require';
+    expect(validateEnv({ ...production, DIRECT_DATABASE_URL: direct }).DIRECT_DATABASE_URL).toBe(direct);
+  });
+
+  it('still needs DATABASE_URL, and never echoes values', () => {
+    const { DATABASE_URL: _, ...rest } = production;
+    expect(() => validateEnv({ ...rest, DIRECT_DATABASE_URL: 'postgresql://u:s3cret@x/db' })).toThrow(/DATABASE_URL/);
+    expect(() => validateEnv({ ...rest, DIRECT_DATABASE_URL: 'postgresql://u:s3cret@x/db' })).not.toThrow(/s3cret/);
+  });
+});

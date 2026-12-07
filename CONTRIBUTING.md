@@ -22,10 +22,14 @@ Open Docker Desktop, then:
 
 ```bash
 npm run db:up                   # Postgres, Azurite, Mailpit, Gotenberg
-npm run db:migrate              # create tables
+npm run db:migrate              # create tables (local database)
 npm run db:seed                 # fictional personas
+npm run db:test:prepare         # the test database (TEST_DATABASE_URL) — the same local one by default
 npm run check                   # everything should pass
 ```
+
+Working against the shared hosted database (Neon) instead? See "Database: local or hosted" in
+[README.md](README.md). Tests and `db:migrate` still use the local Docker Postgres (`TEST_DATABASE_URL`).
 
 ### PostgreSQL already installed on your machine?
 
@@ -39,7 +43,7 @@ services:
       - '127.0.0.1:5433:5432'
 ```
 
-and change the port in `DATABASE_URL` in your `.env` to `5433`.
+and change the port in `DATABASE_URL` and `TEST_DATABASE_URL` in your `.env` to `5433`.
 
 ## 2. Run the app
 
@@ -62,7 +66,7 @@ Admin, `GS-058` Team Lead, `GS-087` Employee. Use Swagger, the Bruno collection 
 git checkout main
 git pull origin main
 npm ci                          # only if package-lock.json changed
-npm run db:migrate              # only if new migrations came in
+npm run db:migrate              # only if new migrations came in (hosted database: npm run db:deploy, ask first)
 
 # Save work — hooks format, lint and check the message automatically
 git add .
@@ -108,10 +112,12 @@ chore: bump dependencies
 
 ## Troubleshooting
 
-| Problem                               | Fix                                                             |
-| ------------------------------------- | --------------------------------------------------------------- |
-| e2e tests fail with `ECONNREFUSED`    | Docker Desktop isn't running — open it, then `npm run db:up`    |
-| `db:migrate` can't reach the database | Postgres is still starting — wait a few seconds and retry       |
-| `port is already allocated`           | Another app uses the port — stop it, or use the override above  |
-| Strange errors after `git pull`       | `npm ci` then `npm run db:migrate`                              |
-| Commit rejected                       | Read the hook output — fix the lint error or the message format |
+| Problem                                                                     | Fix                                                                                                      |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| e2e tests fail with `ECONNREFUSED`                                          | Docker Desktop isn't running — open it, then `npm run db:up`                                             |
+| `TEST_DATABASE_URL is not set` / `must point at a database on this machine` | Add the local Docker URL from `.env.example` to `.env` — tests never use the hosted database             |
+| `Timed out trying to acquire a postgres advisory lock`                      | Another `prisma migrate` holds the lock — stop it (or end its session in the local database), then retry |
+| `db:migrate` can't reach the database                                       | Postgres is still starting — wait a few seconds and retry                                                |
+| `port is already allocated`                                                 | Another app uses the port — stop it, or use the override above                                           |
+| Strange errors after `git pull`                                             | `npm ci` then `npm run db:migrate`                                                                       |
+| Commit rejected                                                             | Read the hook output — fix the lint error or the message format                                          |

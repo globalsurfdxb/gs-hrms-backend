@@ -61,15 +61,19 @@ Frontend (separate repo `gs-hrms`, Next.js) is the functional spec. Its mock sto
     default grants are ported in `src/core/iam/feature-catalog.ts` and tested against a frontend snapshot
     (`test/fixtures/README.md`); name the features your routes check in `PERMISSIONS`
     (`src/core/iam/permission-catalog.ts`).
-21. Schema change → `npm run db:migrate -- --name <what>`; never edit an applied migration; never run
-    `prisma migrate reset` or `db push` against a shared database.
+21. Schema change → `npm run db:migrate -- --name <what>` (always the local database, `TEST_DATABASE_URL`); never
+    edit an applied migration; never run `prisma migrate reset` or `db push` against a shared database. A hosted
+    database (Neon) gets `npm run db:deploy` only, after `npx prisma migrate status` and the developer's approval.
 
 ## Commands
 
 ```bash
 npm run db:up            # Postgres, Azurite, Mailpit, Gotenberg (Docker)
-npm run db:migrate       # apply migrations (dev)
+npm run services:up      # Azurite, Mailpit, Gotenberg only (hosted database)
+npm run db:migrate       # prisma migrate dev — local database (TEST_DATABASE_URL) only
+npm run db:deploy        # prisma migrate deploy — DIRECT_DATABASE_URL, else DATABASE_URL
 npm run db:seed          # fictional personas GS-120 (Super Admin) … GS-087 (Employee)
+npm run db:test:prepare  # local test database: migrate deploy + seed (e2e tests use TEST_DATABASE_URL only)
 npm run start:dev        # http://localhost:3001/api · Swagger at /api/docs
 npm run check            # format, lint, arch rules, typecheck, unit + e2e tests — run before finishing
 ```

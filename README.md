@@ -14,10 +14,29 @@ openssl rand -base64 48          #   → SESSION_COOKIE_SECRET
 openssl rand -base64 32          #   → FIELD_ENCRYPTION_KEY
 openssl rand -base64 32          #   → FIELD_BLIND_INDEX_KEY
 npm run db:up                    # Postgres, Azurite (Blob), Mailpit (email), Gotenberg (PDF)
-npm run db:migrate               # create tables
+npm run db:migrate               # create tables (local database only)
 npm run db:seed                  # fictional personas
 npm run dev                      # same as start:dev
 ```
+
+### Database: local or hosted
+
+|                  | Local (default)                                                                  | Hosted (Neon)                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `.env`           | `DATABASE_URL` = the Docker URL from `.env.example`, `DIRECT_DATABASE_URL` empty | `DATABASE_URL` = Neon's **pooled** URL (host ends in `-pooler`), `DIRECT_DATABASE_URL` = Neon's **direct** URL |
+| Docker           | `npm run db:up` (all four services)                                              | `npm run services:up` (Azurite, Mailpit, Gotenberg); `npm run db:up` too if you run e2e tests                  |
+| Apply migrations | `npm run db:migrate`                                                             | `npm run db:deploy` (`prisma migrate deploy`) — check `npx prisma migrate status` first                        |
+| Seed             | `npm run db:seed`                                                                | only on an empty database meant for demo data — ask first, it is shared                                        |
+
+- The app always connects with `DATABASE_URL`. The Prisma CLI (migrate, seed, studio) uses `DIRECT_DATABASE_URL` when
+  set (`prisma.config.ts`): migrations need a direct connection, not the pooler.
+- **Tests never use `DATABASE_URL`.** E2E tests and `npm run db:migrate` (`prisma migrate dev`) use
+  `TEST_DATABASE_URL`, the local Docker Postgres, and refuse to run when it is missing or not on this machine.
+  Prepare it with `npm run db:test:prepare` (migrate deploy + seed).
+- Never run `db:migrate`, `prisma migrate reset` or `prisma db push` against the hosted database.
+- SSL: node-postgres treats `sslmode=require` as `verify-full` (it checks Neon's certificate) and warns about it;
+  `sslmode=verify-full` in `DATABASE_URL` says the same without the warning. `channel_binding=require` is accepted
+  and ignored by node-postgres.
 
 - API: http://localhost:3001/api
 - Swagger UI: http://localhost:3001/api/docs (not available in production)
@@ -48,7 +67,8 @@ fill the `ENTRA_*` settings and `GET /api/auth/login` starts Microsoft sign-in.
 ## Before you push
 
 ```bash
-npm run check   # prettier, oxlint, architecture rules, typecheck, unit tests, e2e tests
+npm run db:test:prepare   # the local test database: migrations + seed (TEST_DATABASE_URL)
+npm run check             # prettier, oxlint, architecture rules, typecheck, unit tests, e2e tests
 ```
 
 ## Documentation

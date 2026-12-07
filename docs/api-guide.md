@@ -10,6 +10,9 @@ npm run db:up        # starts the local database (Docker Desktop must be running
 npm run start:dev    # starts the API on http://localhost:3001
 ```
 
+Using the hosted database (Neon) instead: `npm run services:up` starts only mail, PDF and file storage — see
+"Database: local or hosted" in the [README](../README.md).
+
 If this is your first time, follow the Quick start in the [README](../README.md) first.
 
 ## 2. Two tools — when to use which
