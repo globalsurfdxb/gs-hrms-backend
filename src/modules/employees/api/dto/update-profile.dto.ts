@@ -15,6 +15,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
 import {
   ALL_EMERGENCY_GROUPS,
   BLOOD_GROUPS,
@@ -28,8 +29,7 @@ import {
 const BlankIsNull = () =>
   Transform(({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? null : value));
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_MSG = { message: '$property must be YYYY-MM-DD' };
+const DAY_MSG = { message: '$property must be a real date YYYY-MM-DD' };
 const PHONE_MSG = { message: '$property must be a phone number (7–15 digits)' };
 
 export class EmergencyContactDto {
@@ -71,13 +71,13 @@ export class WorkExperienceDto {
   @ApiPropertyOptional({ example: '2019-04-01', nullable: true })
   @BlankIsNull()
   @IsOptional()
-  @Matches(DAY, DAY_MSG)
+  @IsCalendarDay(DAY_MSG)
   fromDate?: string | null;
 
   @ApiPropertyOptional({ example: '2023-02-28', nullable: true })
   @BlankIsNull()
   @IsOptional()
-  @Matches(DAY, DAY_MSG)
+  @IsCalendarDay(DAY_MSG)
   toDate?: string | null;
 
   @ApiPropertyOptional({ example: 'Systems Engineer' })
@@ -162,7 +162,7 @@ export class FamilyMemberDto {
   @ApiPropertyOptional({ example: '1965-08-20', nullable: true })
   @BlankIsNull()
   @IsOptional()
-  @Matches(DAY, DAY_MSG)
+  @IsCalendarDay(DAY_MSG)
   dateOfBirth?: string | null;
 }
 
@@ -194,7 +194,7 @@ export class UpdateProfileDto {
   @ApiPropertyOptional({ example: '1992-05-14', nullable: true, description: 'In the past' })
   @BlankIsNull()
   @IsOptional()
-  @Matches(DAY, DAY_MSG)
+  @IsCalendarDay(DAY_MSG)
   dateOfBirth?: string | null;
 
   @ApiPropertyOptional({ example: 'India', nullable: true })
@@ -271,7 +271,7 @@ export class UpdateProfileDto {
   @ApiPropertyOptional({ example: '2026-06-30', nullable: true })
   @BlankIsNull()
   @IsOptional()
-  @Matches(DAY, DAY_MSG)
+  @IsCalendarDay(DAY_MSG)
   probationEnd?: string | null;
 
   @ApiPropertyOptional({ example: '4 yr 6 mo', nullable: true })

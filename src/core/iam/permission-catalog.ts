@@ -46,6 +46,7 @@ export const PERMISSIONS = {
     interviews: 'hiring:recruiting:interviews',
     offers: 'hiring:recruiting:offers',
     reports: 'hiring:reports:hiring-reports',
+    settings: 'hiring:operations:settings',
   },
 } as const;
 

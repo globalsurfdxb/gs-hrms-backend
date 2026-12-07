@@ -13,11 +13,11 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
 
 export const EMPLOYMENT_TYPES = ['FULL_TIME', 'CONTRACT', 'INTERN'] as const;
 export const REQUISITION_REASONS = ['NEW_ROLE', 'REPLACEMENT'] as const;
 export const AMOUNT = /^\d{1,12}(\.\d{1,2})?$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /* Currency is not sent: it follows the location. Status, code and the approval chain are set by the server. */
 export class CreateRequisitionDto {
@@ -93,7 +93,7 @@ export class CreateRequisitionDto {
   budgetMax: string;
 
   @ApiProperty({ example: '2026-12-01', description: 'YYYY-MM-DD, not in the past (location timezone)' })
-  @Matches(DAY, { message: 'targetStart must be YYYY-MM-DD' })
+  @IsCalendarDay({ message: 'targetStart must be a real date YYYY-MM-DD' })
   targetStart: string;
 
   @ApiPropertyOptional({

@@ -14,6 +14,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
 import {
   INTERVIEW_DURATIONS,
   INTERVIEW_MODES,
@@ -22,7 +23,6 @@ import {
   PANEL_MAX,
 } from '../../domain/interview.rules.js';
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TIME_HINT = 'Local time of the job’s location (Dubai or Kochi), 24-hour HH:MM';
 
@@ -42,7 +42,7 @@ export class ScheduleInterviewDto {
   round: (typeof INTERVIEW_ROUNDS)[number];
 
   @ApiProperty({ example: '2026-12-01', description: 'YYYY-MM-DD in the location’s timezone' })
-  @Matches(DAY, { message: 'date must be YYYY-MM-DD' })
+  @IsCalendarDay({ message: 'date must be a real date YYYY-MM-DD' })
   date: string;
 
   @ApiProperty({ example: '10:00', description: TIME_HINT })
@@ -80,7 +80,7 @@ export class ScheduleInterviewDto {
 /** A new time (required) and, optionally, the other details. The round never changes. */
 export class RescheduleInterviewDto {
   @ApiProperty({ example: '2026-12-02', description: 'YYYY-MM-DD in the location’s timezone' })
-  @Matches(DAY, { message: 'date must be YYYY-MM-DD' })
+  @IsCalendarDay({ message: 'date must be a real date YYYY-MM-DD' })
   date: string;
 
   @ApiProperty({ example: '14:30', description: TIME_HINT })
@@ -172,7 +172,7 @@ export class InterviewClashesQuery {
   applicationId: string;
 
   @ApiProperty({ example: '2026-12-01' })
-  @Matches(DAY, { message: 'date must be YYYY-MM-DD' })
+  @IsCalendarDay({ message: 'date must be a real date YYYY-MM-DD' })
   date: string;
 
   @ApiProperty({ example: '10:00' })

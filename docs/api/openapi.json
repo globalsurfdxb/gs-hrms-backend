@@ -9881,7 +9881,7 @@
     },
     "/api/hiring/letter-templates": {
       "get": {
-        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Each location with its letter settings (per-company letters, signatory, legal entity, footer) and its template slots — the location’s own, then one per active company working there — with the newest version and which template a letter uses now (company → location → built-in, BR-HIR-029). Also the merge fields a template may use.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Each location with its letter settings (per-company letters, signatory, legal entity, footer) and its template slots — the location’s own, then one per active company working there — with the newest version and which template a letter uses now (company → location → built-in, BR-HIR-029). Also the merge fields a template may use.",
         "operationId": "LettersController_overview",
         "parameters": [],
         "responses": {
@@ -9927,7 +9927,7 @@
         ]
       },
       "put": {
-        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Saves the next version of the slot (BR-HIR-030). The HTML is sanitised — document tags, the letter’s layout classes and inline PNG/JPEG images only; scripts, styles, remote images and links other than http(s)/mailto are removed. Letters already prepared keep their text (BR-HIR-031). Fields the system cannot fill are listed in unknownFields — they would block sending.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Saves the next version of the slot (BR-HIR-030). The HTML is sanitised — document tags, the letter’s layout classes and inline PNG/JPEG images only; scripts, styles, remote images and links other than http(s)/mailto are removed. Letters already prepared keep their text (BR-HIR-031). Fields the system cannot fill are listed in unknownFields — they would block sending.",
         "operationId": "LettersController_save",
         "parameters": [],
         "requestBody": {
@@ -10023,7 +10023,7 @@
         ]
       },
       "delete": {
-        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Adds a \"reset\" version so the slot falls back again (BR-HIR-029); the history is kept. 409 letter_template.not_custom when the slot already uses the built-in letter.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Adds a \"reset\" version so the slot falls back again (BR-HIR-029); the history is kept. 409 letter_template.not_custom when the slot already uses the built-in letter.",
         "operationId": "LettersController_reset",
         "parameters": [
           {
@@ -10122,7 +10122,7 @@
     },
     "/api/hiring/letter-templates/current": {
       "get": {
-        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The HTML in use for this location (or location and company): its own newest version, or what it falls back to. Lists fields the system cannot fill and the slot’s versions, newest first.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. The HTML in use for this location (or location and company): its own newest version, or what it falls back to. Lists fields the system cannot fill and the slot’s versions, newest first.",
         "operationId": "LettersController_current",
         "parameters": [
           {
@@ -10211,7 +10211,7 @@
     },
     "/api/hiring/letter-templates/upload": {
       "post": {
-        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Multipart field `file`: Word (.docx), HTML or text, up to 5 MB, checked by its content. Converted on the server (Word formatting such as text boxes and headers is not carried over — see `notes`), sanitised and saved as the slot’s next version. The file itself is not kept. A PDF is refused: it cannot be filled in.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Multipart field `file`: Word (.docx), HTML or text, up to 5 MB, checked by its content. Converted on the server (Word formatting such as text boxes and headers is not carried over — see `notes`), sanitised and saved as the slot’s next version. The file itself is not kept. A PDF is refused: it cannot be filled in.",
         "operationId": "LettersController_upload",
         "parameters": [],
         "requestBody": {
@@ -10327,7 +10327,7 @@
     },
     "/api/hiring/letter-templates/preview": {
       "post": {
-        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Fills the slot’s template — or the unsaved `html` sent — with fixed sample values, the location’s signatory and letterhead. `format: \"html\"` (default) returns a complete page; `format: \"pdf\"` returns the PDF (503 pdf.unavailable when the converter is not reachable). Nothing is saved.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Fills the slot’s template — or the unsaved `html` sent — with fixed sample values, the location’s signatory and letterhead. `format: \"html\"` (default) returns a complete page; `format: \"pdf\"` returns the PDF (503 pdf.unavailable when the converter is not reachable). Nothing is saved.",
         "operationId": "LettersController_preview",
         "parameters": [],
         "requestBody": {
@@ -10475,7 +10475,7 @@
     },
     "/api/hiring/letter-settings/{locationId}": {
       "put": {
-        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Per-company letters (Q9), who signs (name and title), the parent company’s legal entity and the footer lines. Turning per-company letters off keeps the company templates (they are just not used). Send the updatedAt you read — a concurrent change is 409 letter_settings.changed.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Per-company letters (Q9), who signs (name and title), the parent company’s legal entity and the footer lines. Turning per-company letters off keeps the company templates (they are just not used). Send the updatedAt you read — a concurrent change is 409 letter_settings.changed.",
         "operationId": "LettersController_saveSettings",
         "parameters": [
           {
@@ -10573,7 +10573,7 @@
     },
     "/api/hiring/mail/templates": {
       "get": {
-        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Every template — the 15 built-ins (editable, resettable, never deleted) and your own — with the stage emails that send each. Also the merge fields (private links show as markers such as [offer link] in the log), the categories and the attachment labels.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Every template — the 15 built-ins (editable, resettable, never deleted) and your own — with the stage emails that send each. Also the merge fields (private links show as markers such as [offer link] in the log), the categories and the attachment labels.",
         "operationId": "MailSettingsController_list",
         "parameters": [],
         "responses": {
@@ -10619,7 +10619,7 @@
         ]
       },
       "post": {
-        "description": "Needs Offers → Add and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Plain text with {{fields}} (BR-HIR-036): a field the system cannot fill is a 400 mail_template.unknown_fields (listed in details.fields); the subject is one line; the name is unique ignoring case (409 mail_template.name_taken).",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Plain text with {{fields}} (BR-HIR-036): a field the system cannot fill is a 400 mail_template.unknown_fields (listed in details.fields); the subject is one line; the name is unique ignoring case (409 mail_template.name_taken).",
         "operationId": "MailSettingsController_create",
         "parameters": [],
         "requestBody": {
@@ -10697,7 +10697,7 @@
     },
     "/api/hiring/mail/templates/{id}": {
       "get": {
-        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403.",
         "operationId": "MailSettingsController_get",
         "parameters": [
           {
@@ -10763,7 +10763,7 @@
         ]
       },
       "put": {
-        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Same checks as adding. A built-in stays a built-in (Reset brings back its default). Emails already made keep their text. Send the updatedAt you read — a concurrent change is a 409.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Same checks as adding. A built-in stays a built-in (Reset brings back its default). Emails already made keep their text. Send the updatedAt you read — a concurrent change is a 409.",
         "operationId": "MailSettingsController_update",
         "parameters": [
           {
@@ -10859,7 +10859,7 @@
         ]
       },
       "delete": {
-        "description": "Needs Offers → Delete and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. (the Talent Acquisition Manager has no delete). Built-ins cannot be deleted (409 mail_template.built_in); nor a template a stage email sends (409 mail_template.in_use, details.rules). Stage emails that are off lose it; emails already sent keep its name.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Built-ins cannot be deleted (409 mail_template.built_in); nor a template a stage email sends (409 mail_template.in_use, details.rules). Stage emails that are off lose it; emails already sent keep its name.",
         "operationId": "MailSettingsController_remove",
         "parameters": [
           {
@@ -10930,7 +10930,7 @@
     },
     "/api/hiring/mail/templates/{id}/reset": {
       "post": {
-        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Back to the default text, which it follows again. 409 mail_template.not_built_in for your own templates, mail_template.not_edited when it already has the default.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Back to the default text, which it follows again. 409 mail_template.not_built_in for your own templates, mail_template.not_edited when it already has the default.",
         "operationId": "MailSettingsController_reset",
         "parameters": [
           {
@@ -11008,7 +11008,7 @@
     },
     "/api/hiring/mail/templates/preview": {
       "post": {
-        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. A saved template (templateId) or unsaved text (subject + body), filled with sample values and the signature: the plain text and the HTML that would be sent. Nothing is saved or sent.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. A saved template (templateId) or unsaved text (subject + body), filled with sample values and the signature: the plain text and the HTML that would be sent. Nothing is saved or sent.",
         "operationId": "MailSettingsController_preview",
         "parameters": [],
         "requestBody": {
@@ -11086,7 +11086,7 @@
     },
     "/api/hiring/mail/rules": {
       "get": {
-        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The 10 events that can email the candidate, each with its template and mode: ASK (a draft waits in the outbox for HR to send, edit or skip), AUTO (sent at once; a draft if a field is missing) or OFF. Warnings when a template needs values the event does not have.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. The 10 events that can email the candidate, each with its template and mode: ASK (a draft waits in the outbox for HR to send, edit or skip), AUTO (sent at once; a draft if a field is missing) or OFF. Warnings when a template needs values the event does not have.",
         "operationId": "MailSettingsController_rules",
         "parameters": [],
         "responses": {
@@ -11137,7 +11137,7 @@
     },
     "/api/hiring/mail/rules/{key}": {
       "put": {
-        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. Choose the template and mode (BR-HIR-038). ASK or AUTO needs a template (400 mail_rule.template_required). A mismatch between template and event is only a warning.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Choose the template and mode (BR-HIR-038). ASK or AUTO needs a template (400 mail_rule.template_required). A mismatch between template and event is only a warning.",
         "operationId": "MailSettingsController_setRule",
         "parameters": [
           {
@@ -11246,7 +11246,7 @@
     },
     "/api/hiring/mail/settings": {
       "get": {
-        "description": "Needs Offers → View and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The name and address emails come from, the signature under templated emails, and `sending`: whether a mail account is configured on the server (M4 — Outlook is server configuration, not a screen). Never saved = the defaults.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. The name and address emails come from, the signature under templated emails, and `sending`: whether a mail account is configured on the server (M4 — Outlook is server configuration, not a screen). Never saved = the defaults.",
         "operationId": "MailSettingsController_settings",
         "parameters": [],
         "responses": {
@@ -11292,7 +11292,7 @@
         ]
       },
       "put": {
-        "description": "Needs Offers → Edit and Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 hiring.full_access_required. The address must be one the mail account may send from. Emails already made keep their sender. Send the updatedAt you read — a concurrent change is 409 mail_settings.changed.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. The address must be one the mail account may send from. Emails already made keep their sender. Send the updatedAt you read — a concurrent change is 409 mail_settings.changed.",
         "operationId": "MailSettingsController_saveSettings",
         "parameters": [],
         "requestBody": {

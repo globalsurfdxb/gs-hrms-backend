@@ -19,6 +19,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
 
 /* Onboarding requests (O1a). Saves are lenient on purpose — the wizard autosaves half-typed values — so fields are
    bounded strings here; every field rule (formats, required fields, references) is checked at submit (O1b). */
@@ -32,14 +33,13 @@ const Text = (max: number, example?: string, description?: string) =>
     MaxLength(max),
   );
 
-const DAY = /^(\d{4}-\d{2}-\d{2})?$/;
 /** An optional calendar day, YYYY-MM-DD, or "" to clear. */
 const Day = (example = '2027-01-10') =>
   applyDecorators(
     ApiPropertyOptional({ example, description: 'YYYY-MM-DD, or "" to clear' }),
     IsOptional(),
     IsString(),
-    Matches(DAY, { message: 'must be a date YYYY-MM-DD' }),
+    IsCalendarDay({ allowEmpty: true, message: 'must be a real date YYYY-MM-DD' }),
   );
 
 const SECRET = 'Secret: returned masked. Leave out to keep the stored value, "" to clear it, or send a new value.';
@@ -118,8 +118,8 @@ export class OnboardingExperienceRowDto {
   @ApiProperty() @IsString() @MaxLength(150) company: string;
   @ApiProperty() @IsString() @MaxLength(100) title: string;
   @ApiProperty() @IsString() @MaxLength(100) location: string;
-  @ApiProperty({ example: '2021-03-01' }) @IsString() @Matches(DAY) from: string;
-  @ApiProperty({ example: '2024-02-29' }) @IsString() @Matches(DAY) to: string;
+  @ApiProperty({ example: '2021-03-01' }) @IsString() @IsCalendarDay({ allowEmpty: true }) from: string;
+  @ApiProperty({ example: '2024-02-29' }) @IsString() @IsCalendarDay({ allowEmpty: true }) to: string;
   @ApiProperty({ example: 'Onsite' }) @IsString() @MaxLength(20) mode: string;
 }
 
@@ -146,7 +146,7 @@ export class OnboardingFamilyDto {
   @ApiProperty() @IsString() @MaxLength(150) name: string;
   @ApiProperty() @IsString() @MaxLength(60) relationship: string;
   @ApiProperty() @IsString() @MaxLength(100) occupation: string;
-  @ApiProperty({ example: '' }) @IsString() @Matches(DAY) dob: string;
+  @ApiProperty({ example: '' }) @IsString() @IsCalendarDay({ allowEmpty: true }) dob: string;
 }
 
 export class OnboardingMoneyLineDto {

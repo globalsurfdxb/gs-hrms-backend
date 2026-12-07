@@ -45,11 +45,9 @@ import {
   LetterTemplatesOverviewResponse,
 } from './dto/letter.response.js';
 
-const FEATURE = PERMISSIONS.hiring.offers;
-/** Decided 2026-12-03: the Q3 permission needs the frontend catalogue first, so Offers + full hiring access for now. */
-const WHO =
-  'Full hiring access (Super Admin, HR, Talent Acquisition Manager) — a Recruiter or Team Lead gets 403 ' +
-  'hiring.full_access_required.';
+/** Q3 (decided 2026-12-03): Hiring → Operations → Settings, in the frontend catalogue since 2026-12-07. */
+const FEATURE = PERMISSIONS.hiring.settings;
+const WHO = '(Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403.';
 
 @ApiTags('Hiring · Letter templates')
 @ApiCookieAuth()
@@ -62,15 +60,15 @@ export class LettersController {
   @ApiOperation({
     summary: 'Offer-letter templates and settings, per location',
     description:
-      `Needs Offers → View and ${WHO} Each location with its letter settings (per-company letters, signatory, ` +
+      `Needs Operations → Settings ${WHO} Each location with its letter settings (per-company letters, signatory, ` +
       'legal entity, footer) and its template slots — the location’s own, then one per active company working there ' +
       '— with the newest version and which template a letter uses now (company → location → built-in, BR-HIR-029). ' +
       'Also the merge fields a template may use.',
   })
   @ApiOkResponse({ type: LetterTemplatesOverviewResponse })
   @ApiErrors(401, 403)
-  overview(@CurrentUser() user: AuthUser) {
-    return this.letters.overview(user);
+  overview() {
+    return this.letters.overview();
   }
 
   @RequirePermission(FEATURE)
@@ -78,7 +76,7 @@ export class LettersController {
   @ApiOperation({
     summary: 'The template a slot uses, with its versions',
     description:
-      `Needs Offers → View and ${WHO} The HTML in use for this location (or location and company): its own newest ` +
+      `Needs Operations → Settings ${WHO} The HTML in use for this location (or location and company): its own newest ` +
       'version, or what it falls back to. Lists fields the system cannot fill and the slot’s versions, newest first.',
   })
   @ApiOkResponse({ type: LetterTemplateResponse })
@@ -92,7 +90,7 @@ export class LettersController {
   @ApiOperation({
     summary: 'Save a template (typed or edited)',
     description:
-      `Needs Offers → Edit and ${WHO} Saves the next version of the slot (BR-HIR-030). The HTML is sanitised — ` +
+      `Needs Operations → Settings → Edit ${WHO} Saves the next version of the slot (BR-HIR-030). The HTML is sanitised — ` +
       'document tags, the letter’s layout classes and inline PNG/JPEG images only; scripts, styles, remote images and ' +
       'links other than http(s)/mailto are removed. Letters already prepared keep their text (BR-HIR-031). Fields the ' +
       'system cannot fill are listed in unknownFields — they would block sending.',
@@ -114,7 +112,7 @@ export class LettersController {
   @ApiOperation({
     summary: 'Upload a template file',
     description:
-      `Needs Offers → Edit and ${WHO} Multipart field \`file\`: Word (.docx), HTML or text, up to 5 MB, checked by ` +
+      `Needs Operations → Settings → Edit ${WHO} Multipart field \`file\`: Word (.docx), HTML or text, up to 5 MB, checked by ` +
       'its content. Converted on the server (Word formatting such as text boxes and headers is not carried over — see ' +
       '`notes`), sanitised and saved as the slot’s next version. The file itself is not kept. A PDF is refused: it ' +
       'cannot be filled in.',
@@ -146,7 +144,7 @@ export class LettersController {
   @ApiOperation({
     summary: 'Back to the built-in letter',
     description:
-      `Needs Offers → Edit and ${WHO} Adds a "reset" version so the slot falls back again (BR-HIR-029); the history ` +
+      `Needs Operations → Settings → Edit ${WHO} Adds a "reset" version so the slot falls back again (BR-HIR-029); the history ` +
       'is kept. 409 letter_template.not_custom when the slot already uses the built-in letter.',
   })
   @ApiOkResponse({ type: LetterTemplateResponse })
@@ -161,7 +159,7 @@ export class LettersController {
   @ApiOperation({
     summary: 'Preview a template with sample values',
     description:
-      `Needs Offers → View and ${WHO} Fills the slot’s template — or the unsaved \`html\` sent — with fixed sample ` +
+      `Needs Operations → Settings ${WHO} Fills the slot’s template — or the unsaved \`html\` sent — with fixed sample ` +
       'values, the location’s signatory and letterhead. `format: "html"` (default) returns a complete page; ' +
       '`format: "pdf"` returns the PDF (503 pdf.unavailable when the converter is not reachable). Nothing is saved.',
   })
@@ -182,7 +180,7 @@ export class LettersController {
   @ApiOperation({
     summary: 'Save a location’s letter settings',
     description:
-      `Needs Offers → Edit and ${WHO} Per-company letters (Q9), who signs (name and title), the parent company’s ` +
+      `Needs Operations → Settings → Edit ${WHO} Per-company letters (Q9), who signs (name and title), the parent company’s ` +
       'legal entity and the footer lines. Turning per-company letters off keeps the company templates (they are just ' +
       'not used). Send the updatedAt you read — a concurrent change is 409 letter_settings.changed.',
   })

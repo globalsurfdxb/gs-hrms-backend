@@ -132,7 +132,9 @@ describe('Employee salary', () => {
       before: { deductions: ['Advance'] },
       after: { deductions: [], amountsChanged: true },
     });
-    expect(JSON.stringify(log.items[0])).not.toMatch(/4000|3600|500/);
+    // Amounts never reach the audit (the row's id and time may contain the same digits, so only before / after).
+    const { before: b, after: a } = log.items[0];
+    expect(JSON.stringify({ b, a })).not.toMatch(/4000|3600|500/);
   });
 
   it('validation: names, duplicates, amounts, size and net pay', async () => {

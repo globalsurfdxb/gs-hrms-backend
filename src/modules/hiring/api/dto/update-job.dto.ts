@@ -11,11 +11,11 @@ import {
   IsString,
   IsUUID,
   Length,
-  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
 
 /* BR-HIR-048 (Q14): change a job while DRAFT, OPEN or ON_HOLD. A field left out keeps its value. Title, company,
    department, location, positions, budget and hiring manager stay with the requisition; the recruiter has its own
@@ -89,7 +89,7 @@ export class UpdateJobDto {
 
   @ApiPropertyOptional({ example: '2027-01-15', description: 'YYYY-MM-DD' })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'closingDate must be YYYY-MM-DD' })
+  @IsCalendarDay({ message: 'closingDate must be a real date YYYY-MM-DD' })
   @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })
   closingDate?: string;
 }
@@ -99,7 +99,7 @@ export class UpdateJobDto {
 export class ReopenJobDto {
   @ApiPropertyOptional({ example: '2027-02-15', description: 'YYYY-MM-DD; today or later in the job’s location' })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'closingDate must be YYYY-MM-DD' })
+  @IsCalendarDay({ message: 'closingDate must be a real date YYYY-MM-DD' })
   @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })
   closingDate?: string;
 }

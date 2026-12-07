@@ -1,14 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
 import { EPS_ELIGIBILITY, PF_ENROLLED, SECRET_FIELDS } from '../../domain/identity-bank.rules.js';
 
 /** A blank field means "not on file": the form sends "" for an empty input. */
 const BlankIsNull = () =>
   Transform(({ value }: { value: unknown }) => (typeof value === 'string' && value.trim() === '' ? null : value));
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_MSG = { message: '$property must be YYYY-MM-DD' };
+const DAY_MSG = { message: '$property must be a real date YYYY-MM-DD' };
 /** Same rule as the frontend `phoneOk`. */
 const PHONE = /^(?=(?:\D*\d){7,15}\D*$)[+\d][\d\s\-()]*$/;
 
@@ -23,7 +23,7 @@ const Day = (example: string) => (target: object, key: string) => {
   ApiPropertyOptional({ example, nullable: true })(target, key);
   BlankIsNull()(target, key);
   IsOptional()(target, key);
-  Matches(DAY, DAY_MSG)(target, key);
+  IsCalendarDay(DAY_MSG)(target, key);
 };
 
 /* PATCH /employees/:code/identity-bank. A field left out stays; "" or null clears it. Numbers are checked after
