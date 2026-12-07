@@ -68,7 +68,7 @@ describe('Roles & permissions API', () => {
       m.categories.flatMap((c) => c.features),
     );
     expect(res.body).toHaveLength(7);
-    expect(features).toHaveLength(116);
+    expect(features).toHaveLength(117);
     expect(features).toContainEqual({ id: COMPANIES, label: 'Companies', actions: ['add', 'edit', 'delete'] });
     expect(features).toContainEqual({
       id: 'employee:sensitive:reveal-numbers',
