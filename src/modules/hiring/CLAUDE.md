@@ -55,7 +55,10 @@ Before each step, check the frontend for changes since the commit noted in the s
   instants (`shared/time/wall-clock.ts`); scoped through the application (BR-HIR-022); scheduling moves the candidate
   forward in the same transaction (`ApplicationsRepository.applyChange`); a panel clash is a warning, never a refusal,
   and never reveals the other interview. `/me/interviews` and `/me/referrals` are `@SignedIn` and always about the
-  caller — no contact details, salary or stage history there.
+  caller — no contact details, salary or stage history there. `/me/candidates/:id` (BR-HIR-049) is the panelist's
+  read-only candidate view: found only through panel membership in the query (`candidateForPanelist`), only the
+  applications and interviews the caller is on; never widen it to the `/hiring` candidate scope or add contact,
+  salary, source, notes or history fields.
 - Salary (current/expected/offered) only for full hiring access + that job's hiring manager and recruiter — omit the fields
   otherwise; never in audit amounts or logs (spec Q8); a view of a record with salary writes an audit row.
 - Pre-offer documents (step 5a) gate offer creation (VERIFIED or WAIVED); their files are identity documents —
