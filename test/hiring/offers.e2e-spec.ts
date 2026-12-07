@@ -161,7 +161,10 @@ describe('Pre-offer documents and offers API', () => {
       expect(letter.letterHtml).not.toContain('{{');
 
       const out = (await post('hr', `/offers/${created.id}/send`).expect(200)).body;
-      expect(out).toMatchObject({ status: 'SENT', viewer: { actions: ['SEND', 'WITHDRAW_LINK', 'RECORD_RESPONSE'] } });
+      expect(out).toMatchObject({
+        status: 'SENT',
+        viewer: { actions: ['SEND', 'WITHDRAW_LINK', 'RECORD_RESPONSE', 'EXTEND'] },
+      });
       // BR-HIR-009: a SENT offer blocks taking the candidate out or moving them back.
       expect(
         (await post('hr', `/applications/${appId}/exit`, { exit: 'WITHDRAWN', reason: 'x' }).expect(409)).body.code,
