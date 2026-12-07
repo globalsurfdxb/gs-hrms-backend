@@ -24,7 +24,11 @@ export const envSchema = z
     /** Reverse proxies in front of the app (Front Door → App Service = 2). 0 locally. Controls req.ip. */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 
+    /** The app's connection (Prisma, pg-boss). Hosted (Neon): the pooled URL. */
     DATABASE_URL: z.string().min(1),
+    /** Hosted (Neon): the direct, unpooled URL. Only the Prisma CLI and the seed use it (prisma.config.ts) — migrations
+        need a direct connection. Not set = DATABASE_URL. */
+    DIRECT_DATABASE_URL: z.string().optional(),
 
     SESSION_COOKIE_SECRET: z.string().min(32),
     SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
@@ -57,6 +61,7 @@ export const envSchema = z
   .transform((e) => ({
     ...e,
     // Empty strings from .env count as "not set".
+    DIRECT_DATABASE_URL: e.DIRECT_DATABASE_URL || undefined,
     ENTRA_TENANT_ID: e.ENTRA_TENANT_ID || undefined,
     ENTRA_CLIENT_ID: e.ENTRA_CLIENT_ID || undefined,
     ENTRA_CLIENT_SECRET: e.ENTRA_CLIENT_SECRET || undefined,

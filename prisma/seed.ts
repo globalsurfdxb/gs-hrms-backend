@@ -10,7 +10,10 @@ import { FieldCipher } from '../src/shared/crypto/field-cipher.js';
 
 if (process.env['NODE_ENV'] === 'production') throw new Error('Refusing to seed a production database');
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env['DATABASE_URL']! }) });
+// The same database as the Prisma CLI (prisma.config.ts): the direct URL when set.
+const connectionString = process.env['DIRECT_DATABASE_URL'] || process.env['DATABASE_URL'];
+if (!connectionString) throw new Error('Set DATABASE_URL (and DIRECT_DATABASE_URL for a hosted database)');
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 /** Same keys as the app (env FIELD_ENCRYPTION_KEY / FIELD_BLIND_INDEX_KEY, base64), so the API can decrypt seeds. */
 const cipher = new FieldCipher(
   Buffer.from(process.env['FIELD_ENCRYPTION_KEY'] ?? '', 'base64'),
