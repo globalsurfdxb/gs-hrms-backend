@@ -5281,7 +5281,7 @@
     },
     "/api/hiring/jobs/{id}/open": {
       "post": {
-        "description": "Needs Jobs → Edit. DRAFT → OPEN (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes.",
+        "description": "Needs Jobs → Edit. DRAFT → OPEN (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes. OPEN and ON_HOLD jobs close by themselves once the closing date has passed in the location (BR-HIR-051); open, resume and reopen need a closing date of today or later (409 job.closing_date_passed).",
         "operationId": "JobsController_open",
         "parameters": [
           {
@@ -5368,7 +5368,7 @@
     },
     "/api/hiring/jobs/{id}/hold": {
       "post": {
-        "description": "Needs Jobs → Edit. OPEN → ON_HOLD (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes.",
+        "description": "Needs Jobs → Edit. OPEN → ON_HOLD (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes. OPEN and ON_HOLD jobs close by themselves once the closing date has passed in the location (BR-HIR-051); open, resume and reopen need a closing date of today or later (409 job.closing_date_passed).",
         "operationId": "JobsController_hold",
         "parameters": [
           {
@@ -5455,7 +5455,7 @@
     },
     "/api/hiring/jobs/{id}/resume": {
       "post": {
-        "description": "Needs Jobs → Edit. ON_HOLD → OPEN (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes.",
+        "description": "Needs Jobs → Edit. ON_HOLD → OPEN (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes. OPEN and ON_HOLD jobs close by themselves once the closing date has passed in the location (BR-HIR-051); open, resume and reopen need a closing date of today or later (409 job.closing_date_passed).",
         "operationId": "JobsController_resume",
         "parameters": [
           {
@@ -5542,7 +5542,7 @@
     },
     "/api/hiring/jobs/{id}/close": {
       "post": {
-        "description": "Needs Jobs → Edit. OPEN or ON_HOLD → CLOSED (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes.",
+        "description": "Needs Jobs → Edit. OPEN or ON_HOLD → CLOSED (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes. OPEN and ON_HOLD jobs close by themselves once the closing date has passed in the location (BR-HIR-051); open, resume and reopen need a closing date of today or later (409 job.closing_date_passed).",
         "operationId": "JobsController_close",
         "parameters": [
           {
@@ -5629,7 +5629,7 @@
     },
     "/api/hiring/jobs/{id}/reopen": {
       "post": {
-        "description": "Needs Jobs → Edit. CLOSED → OPEN, only while positions are left to fill (BR-HIR-006). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes.",
+        "description": "Needs Jobs → Edit. CLOSED → OPEN, only while positions are left to fill (BR-HIR-006). An optional new closingDate extends a job that closed by itself (BR-HIR-051). Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every position is filled — never through these routes. OPEN and ON_HOLD jobs close by themselves once the closing date has passed in the location (BR-HIR-051); open, resume and reopen need a closing date of today or later (409 job.closing_date_passed).",
         "operationId": "JobsController_reopen",
         "parameters": [
           {
@@ -5641,6 +5641,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenJobDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -8497,7 +8507,8 @@
                 "DRAFT",
                 "SENT",
                 "ACCEPTED",
-                "DECLINED"
+                "DECLINED",
+                "EXPIRED"
               ]
             }
           },
@@ -9072,7 +9083,7 @@
     },
     "/api/hiring/offers/{id}/send": {
       "post": {
-        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-012: DRAFT → SENT (or SENT again) with a prepared letter that has no unfilled field; the candidate still at Offer on a job that is not closed or filled. While SENT the candidate cannot be rejected, withdrawn, put on hold or moved out of Offer (BR-HIR-009). Returns the candidate’s private link in `linkUrl` — shown only in this response (only its hash is kept); HR emails it until step 8 sends mail. Sending again issues a new link and the earlier one stops working (BR-HIR-034).",
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-012: DRAFT → SENT (or SENT again) with a prepared letter that has no unfilled field; the candidate still at Offer on a job that is not closed or filled; the expiry date not passed in the location (409 offer.expiry_passed, BR-HIR-050). While SENT the candidate cannot be rejected, withdrawn, put on hold or moved out of Offer (BR-HIR-009). Returns the candidate’s private link in `linkUrl` — shown only in this response (only its hash is kept); HR emails it until step 8 sends mail. Sending again issues a new link and the earlier one stops working (BR-HIR-034).",
         "operationId": "OffersController_send",
         "parameters": [
           {
@@ -9159,7 +9170,7 @@
     },
     "/api/hiring/offers/{id}/withdraw-link": {
       "post": {
-        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-027: SENT → DRAFT, so the letter can be changed or the candidate taken out of the pipeline. The candidate’s link stops working at once (BR-HIR-034). Only a SENT offer (409).",
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-027: SENT or EXPIRED → DRAFT, so the letter can be changed or the candidate taken out of the pipeline (an expired offer cannot be sent again, BR-HIR-050). The candidate’s link stops working at once (BR-HIR-034). Only a SENT or EXPIRED offer (409).",
         "operationId": "OffersController_withdrawLink",
         "parameters": [
           {
@@ -9246,7 +9257,7 @@
     },
     "/api/hiring/offers/{id}/response": {
       "post": {
-        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-028: HR records ACCEPTED or DECLINED on a SENT offer (also after expiry), with an optional note as evidence. BR-HIR-013: accepting makes the candidate HIRED, fills a position and marks the job FILLED when every position is (409 when the job is closed or filled); declining takes the candidate out as WITHDRAWN \"Offer declined\".",
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. BR-HIR-028: HR records ACCEPTED or DECLINED on a SENT or EXPIRED offer (Q6), with an optional note as evidence. BR-HIR-013: accepting makes the candidate HIRED, fills a position and marks the job FILLED when every position is (409 when the job is closed or filled); declining takes the candidate out as WITHDRAWN \"Offer declined\".",
         "operationId": "OffersController_recordResponse",
         "parameters": [
           {
@@ -16858,6 +16869,16 @@
           "closingDate"
         ]
       },
+      "ReopenJobDto": {
+        "type": "object",
+        "properties": {
+          "closingDate": {
+            "type": "string",
+            "example": "2027-02-15",
+            "description": "YYYY-MM-DD; today or later in the job’s location"
+          }
+        }
+      },
       "UpdateJobDto": {
         "type": "object",
         "properties": {
@@ -19544,7 +19565,8 @@
               "DRAFT",
               "SENT",
               "ACCEPTED",
-              "DECLINED"
+              "DECLINED",
+              "EXPIRED"
             ]
           },
           "candidate": {
@@ -19768,6 +19790,11 @@
             "example": 2,
             "description": "Awaiting reply (SENT)"
           },
+          "expired": {
+            "type": "number",
+            "example": 1,
+            "description": "Expired without an answer (EXPIRED, BR-HIR-050)"
+          },
           "accepted": {
             "type": "number",
             "example": 3
@@ -19786,6 +19813,7 @@
         "required": [
           "total",
           "sent",
+          "expired",
           "accepted",
           "acceptedNotOnboarded",
           "waitingForOffer"
@@ -19933,7 +19961,8 @@
               "DRAFT",
               "SENT",
               "ACCEPTED",
-              "DECLINED"
+              "DECLINED",
+              "EXPIRED"
             ]
           },
           "candidate": {
@@ -20257,7 +20286,8 @@
               "DRAFT",
               "SENT",
               "ACCEPTED",
-              "DECLINED"
+              "DECLINED",
+              "EXPIRED"
             ]
           },
           "candidate": {

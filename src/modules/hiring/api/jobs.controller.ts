@@ -15,12 +15,14 @@ import {
   RecruiterPoolResponse,
 } from './dto/job.response.js';
 import { ListJobsQuery } from './dto/list-jobs.query.js';
-import { UpdateJobDto } from './dto/update-job.dto.js';
+import { ReopenJobDto, UpdateJobDto } from './dto/update-job.dto.js';
 
 const FEATURE = PERMISSIONS.hiring.jobs;
 const STATUS_NOTE =
   'Full hiring access only (403 hiring.full_access_required otherwise). FILLED is set by the system when every ' +
-  'position is filled — never through these routes.';
+  'position is filled — never through these routes. OPEN and ON_HOLD jobs close by themselves once the closing ' +
+  'date has passed in the location (BR-HIR-051); open, resume and reopen need a closing date of today or later ' +
+  '(409 job.closing_date_passed).';
 /** BR-HIR-022, shared by the read routes. */
 const SCOPE =
   'With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) every ' +
@@ -167,12 +169,14 @@ export class JobsController {
   @HttpCode(200)
   @ApiOperation({
     summary: 'Reopen a closed job',
-    description: `Needs Jobs → Edit. CLOSED → OPEN, only while positions are left to fill (BR-HIR-006). ${STATUS_NOTE}`,
+    description:
+      'Needs Jobs → Edit. CLOSED → OPEN, only while positions are left to fill (BR-HIR-006). An optional new ' +
+      `closingDate extends a job that closed by itself (BR-HIR-051). ${STATUS_NOTE}`,
   })
   @ApiOkResponse({ type: JobDetailResponse })
   @ApiErrors(400, 401, 403, 404, 409)
-  reopen(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
-    return this.jobs.changeStatus(id, 'reopen', user);
+  reopen(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReopenJobDto, @CurrentUser() user: AuthUser) {
+    return this.jobs.changeStatus(id, 'reopen', user, dto.closingDate);
   }
 
   @RequirePermission(FEATURE, 'edit')

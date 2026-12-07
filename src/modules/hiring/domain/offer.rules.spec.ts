@@ -13,7 +13,10 @@ import {
   declineChange,
   fromMinor,
   hireChange,
+  isOut,
   isOverBudget,
+  offerExpired,
+  assertExpiryAhead,
   missingFields,
   OFFER_STATUSES,
   OFFER_TRANSITIONS,
@@ -92,8 +95,14 @@ describe('BR-HIR-027 offer transitions', () => {
       'SENT>DRAFT',
       'SENT>ACCEPTED',
       'SENT>DECLINED',
+      'SENT>EXPIRED',
       'ACCEPTED>DECLINED',
+      'EXPIRED>DRAFT',
+      'EXPIRED>ACCEPTED',
+      'EXPIRED>DECLINED',
     ]);
+    // BR-HIR-050: an expired offer is not sent again as it is (a later extension will bring it back).
+    expect(code(() => assertTransition('EXPIRED', 'SENT'))).toBe('offer.invalid_transition');
     expect(code(() => assertTransition('DRAFT', 'ACCEPTED'))).toBe('offer.invalid_transition');
     expect(code(() => assertTransition('DECLINED', 'SENT'))).toBe('offer.invalid_transition');
   });
@@ -104,6 +113,7 @@ describe('BR-HIR-012 letter and send', () => {
     expect(code(() => assertCanPrepareLetter('DRAFT'))).toBe('no error');
     expect(code(() => assertCanPrepareLetter('SENT'))).toBe('offer.letter_locked');
     expect(code(() => assertCanPrepareLetter('ACCEPTED'))).toBe('offer.letter_locked');
+    expect(code(() => assertCanPrepareLetter('EXPIRED'))).toBe('offer.letter_locked');
   });
 
   it('sends only with a prepared letter that has no unfilled field', () => {
@@ -122,6 +132,34 @@ describe('BR-HIR-028 HR records the answer', () => {
     expect(code(() => assertCanRecordResponse('SENT', 'DECLINED'))).toBe('no error');
     expect(code(() => assertCanRecordResponse('DRAFT', 'ACCEPTED'))).toBe('offer.not_sent');
     expect(code(() => assertCanRecordResponse('ACCEPTED', 'DECLINED'))).toBe('offer.not_sent');
+  });
+
+  it('also after the offer expired (Q6, BR-HIR-050)', () => {
+    expect(code(() => assertCanRecordResponse('EXPIRED', 'ACCEPTED'))).toBe('no error');
+    expect(code(() => assertCanRecordResponse('EXPIRED', 'DECLINED'))).toBe('no error');
+  });
+});
+
+describe('BR-HIR-050 offers expire', () => {
+  it('a SENT offer expires the day after its expiry date, in the location', () => {
+    expect(offerExpired({ status: 'SENT', expiryDay: '2026-12-10' }, '2026-12-10')).toBe(false);
+    expect(offerExpired({ status: 'SENT', expiryDay: '2026-12-10' }, '2026-12-11')).toBe(true);
+    for (const status of ['DRAFT', 'ACCEPTED', 'DECLINED', 'EXPIRED'] as const)
+      expect(offerExpired({ status, expiryDay: '2026-12-10' }, '2027-01-01')).toBe(false);
+  });
+
+  it('an expired offer is still out with the candidate until withdrawn or answered', () => {
+    expect(isOut('SENT')).toBe(true);
+    expect(isOut('EXPIRED')).toBe(true);
+    expect(isOut('DRAFT')).toBe(false);
+    expect(isOut('ACCEPTED')).toBe(false);
+  });
+
+  it('an offer is never sent once its expiry date has passed in the location', () => {
+    expect(() => assertExpiryAhead('2026-12-10', '2026-12-10')).not.toThrow();
+    expect(() => assertExpiryAhead('2026-12-10', '2026-12-11')).toThrow(
+      expect.objectContaining({ code: 'offer.expiry_passed', status: 409 }),
+    );
   });
 });
 

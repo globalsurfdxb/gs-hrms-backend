@@ -101,7 +101,7 @@ export class JobResponse {
       company: r.company,
       department: r.department,
       designation: j.designation ? { id: j.designation.id, name: j.designation.title } : null,
-      location: r.location,
+      location: { id: r.location.id, name: r.location.name },
       positions: r.positions,
       filled: j.filled,
       employmentType: r.employmentType,

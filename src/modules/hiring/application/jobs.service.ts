@@ -4,7 +4,7 @@ import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
-import { dateOfDay } from '../../../shared/time/calendar-day.js';
+import { dateOfDay, dayOf, todayIn } from '../../../shared/time/calendar-day.js';
 import type { ChangeRecruiterDto } from '../api/dto/change-recruiter.dto.js';
 import type { CreateJobDto } from '../api/dto/create-job.dto.js';
 import type { UpdateJobDto } from '../api/dto/update-job.dto.js';
@@ -20,6 +20,7 @@ import type { ListJobsQuery } from '../api/dto/list-jobs.query.js';
 import {
   applyJobEdit,
   assertCanCreateJob,
+  assertClosingDateAhead,
   checkJobInput,
   jobHistory,
   jobStatusAfter,
@@ -193,7 +194,12 @@ export class JobsService {
   }
 
   /** BR-HIR-006: open, hold, resume, close or reopen. */
-  async changeStatus(id: string, action: JobAction, user: AuthUser): Promise<JobDetailResponse> {
+  async changeStatus(
+    id: string,
+    action: JobAction,
+    user: AuthUser,
+    newClosingDate?: string,
+  ): Promise<JobDetailResponse> {
     const before = await this.found(id, user);
     assertFullHiringAccess(user);
     const { status, verb } = jobStatusAfter(action, {
@@ -201,11 +207,20 @@ export class JobsService {
       filled: before.filled,
       positions: before.requisition.positions,
     });
+    // BR-HIR-051: never open into a passed closing date; reopen may bring a new one.
+    const was = dayOf(before.closingDate);
+    const closingDay = action === 'reopen' && newClosingDate ? newClosingDate : was;
+    assertClosingDateAhead(action, closingDay, todayIn(before.requisition.location.timezone));
+    const moved = closingDay !== was;
     const job = await this.jobs.change(
       before,
-      { status },
-      jobHistory.status(before.status, status),
-      { action: `job.${verb}`, before: { status: before.status }, after: { status } },
+      moved ? { status, closingDate: dateOfDay(closingDay) } : { status },
+      moved ? jobHistory.reopenedUntil(closingDay) : jobHistory.status(before.status, status),
+      {
+        action: `job.${verb}`,
+        before: moved ? { status: before.status, closingDate: was } : { status: before.status },
+        after: moved ? { status, closingDate: closingDay } : { status },
+      },
       actorOf(user),
     );
     return JobDetailResponse.fromDetail(job, await this.viewerOf(user));

@@ -3,7 +3,9 @@ import {
   allowedJobActions,
   applyJobEdit,
   assertCanCreateJob,
+  assertClosingDateAhead,
   checkJobInput,
+  jobClosingPassed,
   jobHistory,
   jobStatusAfter,
   type JobAction,
@@ -141,5 +143,30 @@ describe('BR-HIR-048 changing a job', () => {
       /designation cannot change/,
     );
     expect(() => applyJobEdit({ status: 'OPEN', filled: 1 }, before, { closingDate: '2027-02-01' })).not.toThrow();
+  });
+});
+
+describe('BR-HIR-051 jobs close after their closing date', () => {
+  it('closes an OPEN or ON_HOLD job the day after its closing date, in the location', () => {
+    expect(jobClosingPassed({ status: 'OPEN', closingDay: '2027-01-15' }, '2027-01-15')).toBe(false);
+    expect(jobClosingPassed({ status: 'OPEN', closingDay: '2027-01-15' }, '2027-01-16')).toBe(true);
+    expect(jobClosingPassed({ status: 'ON_HOLD', closingDay: '2027-01-15' }, '2027-01-16')).toBe(true);
+    for (const status of ['DRAFT', 'CLOSED', 'FILLED'] as const)
+      expect(jobClosingPassed({ status, closingDay: '2027-01-15' }, '2027-02-01')).toBe(false);
+  });
+
+  it('opens, resumes and reopens only with a closing date of today or later', () => {
+    for (const a of ['open', 'resume', 'reopen'] as const) {
+      expect(code(() => assertClosingDateAhead(a, '2027-01-15', '2027-01-15'))).toBe('no error');
+      expect(code(() => assertClosingDateAhead(a, '2027-01-14', '2027-01-15'))).toBe('job.closing_date_passed');
+    }
+    expect(code(() => assertClosingDateAhead('hold', '2027-01-14', '2027-01-15'))).toBe('no error');
+    expect(code(() => assertClosingDateAhead('close', '2027-01-14', '2027-01-15'))).toBe('no error');
+  });
+
+  it('says why in the History', () => {
+    expect(jobHistory.autoClosed('ON_HOLD', '2027-01-15')).toBe(
+      'Closed automatically from On Hold: the closing date 2027-01-15 has passed',
+    );
   });
 });

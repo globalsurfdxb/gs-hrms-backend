@@ -153,10 +153,12 @@ export class ApplicationsRepository {
     return this.prisma.application.count({ where: { candidateId, jobId } }).then((n) => n > 0);
   }
 
-  /** Whether the application's offer is out with the candidate (SENT) — it blocks exits and leaving the Offer stage
-      (BR-HIR-009, Q7). */
+  /** Whether the application's offer is out with the candidate (SENT, or EXPIRED and not withdrawn — BR-HIR-050) — it
+      blocks exits and leaving the Offer stage (BR-HIR-009, Q7). */
   offerSent(applicationId: string): Promise<boolean> {
-    return this.prisma.offer.count({ where: { applicationId, status: 'SENT' } }).then((n) => n > 0);
+    return this.prisma.offer
+      .count({ where: { applicationId, status: { in: ['SENT', 'EXPIRED'] } } })
+      .then((n) => n > 0);
   }
 
   /* ---------------------------------------------------------------- writes */

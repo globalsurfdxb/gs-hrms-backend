@@ -11,12 +11,13 @@ get {
 }
 
 docs {
-  Needs Offers → View. The Offers page tiles over what you may see: total, sent (awaiting reply), accepted,
+  Needs Offers → View. The Offers page tiles over what you may see: total, sent (awaiting reply), expired (BR-HIR-050), accepted,
   accepted without an employee yet, candidates at Offer waiting for one. Optional locationId.
 }
 
 tests {
   test("counted (200) — or 403", function () {
     expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.expired).to.be.a("number");
   });
 }

@@ -3,6 +3,7 @@ import { AuditService, type AuditActor } from '../../../core/audit/audit.service
 import { PrismaService } from '../../../core/database/prisma.service.js';
 import type { JobStatus, Prisma } from '../../../generated/prisma/client.js';
 import { conflict } from '../../../shared/errors/app-error.js';
+import { nextUtcDay } from '../../../shared/time/calendar-day.js';
 import type { HiringScope } from '../domain/job-scope.js';
 import { RECRUITER_TITLE, TA_MANAGER_TITLE } from '../domain/recruiter.rules.js';
 import { jobInScope } from './job-scope.where.js';
@@ -68,7 +69,8 @@ const JOB = {
       currency: true,
       company: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },
-      location: { select: { id: true, name: true } },
+      // The timezone decides when the closing date has passed (BR-HIR-051); never returned.
+      location: { select: { id: true, name: true, timezone: true } },
       hiringManager: PERSON,
     },
   },
@@ -83,6 +85,11 @@ export type JobRecord = Prisma.JobGetPayload<{ select: typeof JOB }>;
 export type JobDetailRecord = Prisma.JobGetPayload<{ select: typeof JOB_DETAIL }>;
 
 const AUDIT = { module: 'Hiring', entityType: 'job' } as const;
+
+/** D7 / BR-HIR-051: no offer out with a candidate — accepting it needs the job open. */
+export const NO_OFFER_OUT = {
+  applications: { none: { offer: { is: { status: 'SENT' } } } },
+} satisfies Prisma.JobWhereInput;
 
 /* The only place the hiring module touches Prisma for jobs. Reads are narrowed to the caller's jobs unless they have
    full hiring access (BR-HIR-022). Every change writes a History event (shown to users)
@@ -237,6 +244,22 @@ export class JobsRepository {
   }
 
   /** Applies a change, appends its History line and its audit row. `panelIds`: the new interview panel (BR-HIR-048). */
+  /** BR-HIR-051, the hourly closing run (system, no caller scope): OPEN / ON_HOLD jobs whose closing date may have
+      passed in some location (a day of margin; the service applies each location's own date). A job with an offer
+      still out with a candidate (SENT) is left open — accepting needs an open job (D7); it closes on a later run. */
+  dueForClosing(now: Date, take = 200) {
+    return this.prisma.job.findMany({
+      where: {
+        status: { in: ['OPEN', 'ON_HOLD'] },
+        closingDate: { lt: nextUtcDay(now) },
+        ...NO_OFFER_OUT,
+      },
+      select: JOB_DETAIL,
+      orderBy: [{ closingDate: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  }
+
   change(
     before: JobDetailRecord,
     data: Prisma.JobUncheckedUpdateManyInput,
@@ -244,9 +267,14 @@ export class JobsRepository {
     audit: { action: string; before: Prisma.InputJsonObject; after: Prisma.InputJsonObject },
     actor: AuditActor,
     panelIds?: string[],
+    /** Extra conditions checked in the same statement as the write (e.g. the auto-close's "no offer out"). */
+    guard: Prisma.JobWhereInput = {},
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.job.updateMany({ where: { id: before.id, updatedAt: before.updatedAt }, data });
+      const { count } = await tx.job.updateMany({
+        where: { ...guard, id: before.id, updatedAt: before.updatedAt },
+        data,
+      });
       if (count === 0) throw conflict('job.changed', 'This job was changed by someone else. Reload it and try again.');
       if (panelIds) {
         await tx.jobPanelMember.deleteMany({ where: { jobId: before.id } });

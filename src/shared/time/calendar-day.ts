@@ -17,3 +17,9 @@ export const dayOf = (d: Date): string => d.toISOString().slice(0, 10);
 
 /** "YYYY-MM-DD" to the Date Prisma writes to a DATE column. */
 export const dateOfDay = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
+
+/** Midnight UTC at the start of tomorrow (UTC). A DATE column `< nextUtcDay(now)` keeps every day that may already be
+    over somewhere: no timezone is more than a day ahead of UTC, so "today" anywhere is at most tomorrow in UTC. Callers
+    then apply each location's own `todayIn`. */
+export const nextUtcDay = (now: Date): Date =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));

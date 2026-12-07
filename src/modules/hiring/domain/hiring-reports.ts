@@ -32,7 +32,7 @@ export interface JobFact {
 export interface OfferFact {
   id: string;
   code: string;
-  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'DECLINED';
+  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
   expiryDate: Date;
   joiningDate: Date;
   respondedAt: Date | null;
@@ -80,9 +80,15 @@ export const interviewed = (a: ApplicationFact): boolean =>
 /** Still in the pipeline: not closed out and not hired (frontend `isActiveApp`). */
 export const isActive = (a: ApplicationFact): boolean => !a.exit && a.stage !== 'HIRED';
 
-/** BR-HIR-044: an offer counts as answered when accepted, declined, or sent and past its expiry date. */
+/** BR-HIR-044: an offer counts as answered when accepted, declined, expired, or sent and past its expiry date (not yet
+    marked by the nightly job, BR-HIR-050). */
 export function answered(o: OfferFact, today: string): boolean {
-  return o.status === 'ACCEPTED' || o.status === 'DECLINED' || (o.status === 'SENT' && dateDay(o.expiryDate) < today);
+  return (
+    o.status === 'ACCEPTED' ||
+    o.status === 'DECLINED' ||
+    o.status === 'EXPIRED' ||
+    (o.status === 'SENT' && dateDay(o.expiryDate) < today)
+  );
 }
 
 /** BR-HIR-044: days from applying to accepting the offer, in the job location's timezone; null when not accepted. */
@@ -128,7 +134,7 @@ export function offerFigures(jobs: readonly JobFact[], apps: readonly Applicatio
     acceptanceRate: done.length ? Math.round((accepted.length / done.length) * 100) : null,
     averageDaysToHire: average(times),
     expiring: withOffer
-      .filter((a) => a.offer!.status === 'SENT')
+      .filter((a) => a.offer!.status === 'SENT' || a.offer!.status === 'EXPIRED')
       .map((a) => ({ application: a, offer: a.offer!, daysLeft: daysBetween(today(a), dateDay(a.offer!.expiryDate)) }))
       .filter((x) => x.daysLeft <= 3 && x.daysLeft >= -1)
       .sort((x, y) => x.daysLeft - y.daysLeft),

@@ -16,6 +16,7 @@ import { RequisitionsController } from './api/requisitions.controller.js';
 import { ApplicationsService } from './application/applications.service.js';
 import { CandidatesService } from './application/candidates.service.js';
 import { DocumentsService } from './application/documents.service.js';
+import { HiringExpiryService } from './application/hiring-expiry.service.js';
 import { HiringHandoffService } from './application/hiring-handoff.service.js';
 import { HiringReportsService } from './application/hiring-reports.service.js';
 import { InterviewsService } from './application/interviews.service.js';
@@ -78,6 +79,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     LetterFileConverter,
     MailTemplatesService,
     MailOutboxService,
+    HiringExpiryService,
     MailRepository,
     HiringReportsService,
     HiringReportsRepository,

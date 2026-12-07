@@ -27,6 +27,8 @@ describe('BR-HIR-014 what the candidate’s link shows', () => {
   it('is open while sent and not past the expiry day (location timezone), then expired', () => {
     expect(linkState('SENT', '2026-12-10', '2026-12-10')).toBe('OPEN');
     expect(linkState('SENT', '2026-12-10', '2026-12-11')).toBe('EXPIRED');
+    // BR-HIR-050: once marked EXPIRED the link still says so (not "not found").
+    expect(linkState('EXPIRED', '2026-12-10', '2026-12-11')).toBe('EXPIRED');
   });
 
   it('shows the outcome once answered; a draft has no link', () => {

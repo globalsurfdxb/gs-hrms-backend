@@ -144,7 +144,8 @@ export class OffersController {
     summary: 'Send the offer (or send again)',
     description:
       `Needs Offers → Edit. ${SCOPE} BR-HIR-012: DRAFT → SENT (or SENT again) with a prepared letter that has no ` +
-      'unfilled field; the candidate still at Offer on a job that is not closed or filled. While SENT the candidate ' +
+      'unfilled field; the candidate still at Offer on a job that is not closed or filled; the expiry date not passed in ' +
+      'the location (409 offer.expiry_passed, BR-HIR-050). While SENT the candidate ' +
       'cannot be rejected, withdrawn, put on hold or moved out of Offer (BR-HIR-009). Returns the candidate’s private ' +
       'link in `linkUrl` — shown only in this response (only its hash is kept); HR emails it until step 8 sends ' +
       'mail. Sending again issues a new link and the earlier one stops working (BR-HIR-034).',
@@ -161,8 +162,9 @@ export class OffersController {
   @ApiOperation({
     summary: 'Withdraw a sent offer',
     description:
-      `Needs Offers → Edit. ${SCOPE} BR-HIR-027: SENT → DRAFT, so the letter can be changed or the candidate taken ` +
-      'out of the pipeline. The candidate’s link stops working at once (BR-HIR-034). Only a SENT offer (409).',
+      `Needs Offers → Edit. ${SCOPE} BR-HIR-027: SENT or EXPIRED → DRAFT, so the letter can be ` +
+      'changed or the candidate taken out of the pipeline (an expired offer cannot be sent again, BR-HIR-050). The candidate’s link stops working at once (BR-HIR-034). ' +
+      'Only a SENT or EXPIRED offer (409).',
   })
   @ApiOkResponse({ type: OfferDetailResponse })
   @ApiErrors(400, 401, 403, 404, 409)
@@ -176,7 +178,7 @@ export class OffersController {
   @ApiOperation({
     summary: 'Record the candidate’s answer',
     description:
-      `Needs Offers → Edit. ${SCOPE} BR-HIR-028: HR records ACCEPTED or DECLINED on a SENT offer (also after expiry), ` +
+      `Needs Offers → Edit. ${SCOPE} BR-HIR-028: HR records ACCEPTED or DECLINED on a SENT or EXPIRED offer (Q6), ` +
       'with an optional note as evidence. BR-HIR-013: accepting makes the candidate HIRED, fills a position and ' +
       'marks the job FILLED when every position is (409 when the job is closed or filled); declining takes the ' +
       'candidate out as WITHDRAWN "Offer declined".',

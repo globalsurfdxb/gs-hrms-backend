@@ -6,7 +6,7 @@ meta {
 
 post {
   url: {{baseUrl}}/hiring/jobs/{{jobId}}/reopen
-  body: none
+  body: json
   auth: none
 }
 
@@ -14,9 +14,19 @@ headers {
   Origin: {{origin}}
 }
 
+body:json {
+  {
+    "closingDate": "2027-06-30"
+  }
+}
+
 docs {
   Needs Jobs → Edit (HR, Super Admin). CLOSED → OPEN while positions are left to fill. Any other status → 409 `job.invalid_transition`.
   FILLED is set by the system only.
+
+  BR-HIR-051: an OPEN or ON_HOLD job closes by itself once its closing date has passed (hourly, in the location). Reopen
+  needs a closing date of today or later — send a new `closingDate` (YYYY-MM-DD) to extend it, or 409
+  `job.closing_date_passed`. The body is optional when the current date is still ahead.
 }
 
 tests {

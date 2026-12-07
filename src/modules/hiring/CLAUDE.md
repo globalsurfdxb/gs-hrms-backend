@@ -105,6 +105,13 @@ Before each step, check the frontend for changes since the commit noted in the s
   read-only. The repository loads narrow, scoped facts (never contact details or amounts); the figures are worked out
   in the domain. Dashboard = `@SignedIn` + a section per permission (D1); reports = Hiring reports + full access (D2);
   the CSV export goes through `csv.ts`, audited, throttled.
+- Expiry (Q2 + Q15, 2026-12-07, `application/hiring-expiry.service.ts`, queue `hiring.expiry`, hourly): SENT offers
+  → EXPIRED after the expiry date (BR-HIR-050), then OPEN / ON_HOLD jobs → CLOSED after the closing date
+  (BR-HIR-051), each in its location's calendar, actor `SYSTEM_ACTOR`, one guarded transaction per record. A job with
+  a SENT offer is left open (D7) — `NO_OFFER_OUT` is checked in the read and again in the close's write. EXPIRED behaves like SENT for HR (record the answer, withdraw the link, blocks exits —
+  `isOut`); EXPIRED → SENT is reserved for the later extension: an offer's dates have no edit route, so send refuses a passed
+  expiry date (409 `offer.expiry_passed`) — never let a withdrawn expired offer go out with its old link date. Open / resume / reopen need a closing date of today or
+  later; reopen may carry a new one. Never let a client set EXPIRED or an auto-close.
 - Audit module name: `Hiring`. Business rules BR-HIR-001… with unit tests named after the id.
 
 ## Do not
