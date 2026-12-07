@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { createTestApp } from '../app.js';
@@ -236,6 +236,7 @@ describe('Interviews API', () => {
     const mine = (await w.as.employee.get('/api/me/interviews').expect(200)).body;
     const row = mine.upcoming.find((x: { id: string }) => x.id === i.id);
     expect(row).toMatchObject({
+      candidateId: candidate.id,
       candidateName: candidate.name,
       round: 'TECHNICAL',
       date: day,
@@ -247,6 +248,101 @@ describe('Interviews API', () => {
 
     const notMine = (await w.as.teamLead.get('/api/me/interviews').expect(200)).body;
     expect([...notMine.upcoming, ...notMine.past].some((x: { id: string }) => x.id === i.id)).toBe(false);
+  });
+
+  describe('BR-HIR-049 a candidate I interview (read-only)', () => {
+    it('shows the profile and only my applications and interviews — no contact details, salary or notes', async () => {
+      const { appId, candidate } = await onNewJob({
+        currentCity: 'Sharjah',
+        cvName: 'priya-cv.pdf',
+        currentSalary: '9000',
+        expectedSalary: '12000',
+      });
+      await w.send('hr', 'post', `/candidates/${candidate.id}/notes`, { text: 'Wants 12k, flexible.' }).expect(201);
+      const mine = (await schedule('hr', body(appId, { time: '11:00', panelIds: [w.id.employee] })).expect(201)).body;
+      // Another round on the same application without me, and the same candidate on a second job without me.
+      await schedule('hr', body(appId, { round: 'FINAL', time: '14:00', panelIds: [w.id.hr] })).expect(201);
+      const other = await w.job();
+      const otherApp = (
+        await w.send('hr', 'post', `/candidates/${candidate.id}/applications`, { jobId: other.id }).expect(201)
+      ).body;
+      await schedule('hr', body(otherApp.id, { time: '16:00', panelIds: [w.id.hr] })).expect(201);
+
+      const res = (await w.as.employee.get(`/api/me/candidates/${candidate.id}`).expect(200)).body;
+      expect(res).toEqual({
+        id: candidate.id,
+        name: candidate.name,
+        location: { id: expect.any(String), name: expect.any(String) },
+        currentTitle: 'Network Engineer',
+        currentCompany: 'Emirates Networks LLC',
+        currentCity: 'Sharjah',
+        experienceYears: 4.5,
+        noticeDays: 30,
+        visaStatus: '',
+        cvName: 'priya-cv.pdf',
+        links: '',
+        tags: [],
+        applications: [
+          {
+            id: appId,
+            jobCode: expect.any(String),
+            jobTitle: 'Network Engineer',
+            stage: 'TECHNICAL_INTERVIEW',
+            exit: null,
+            appliedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+            interviews: [
+              {
+                id: mine.id,
+                round: 'TECHNICAL',
+                date: day,
+                time: '11:00',
+                timezone: 'Asia/Dubai',
+                startsAt: expect.any(String),
+                endsAt: expect.any(String),
+                durationMin: 60,
+                mode: 'TEAMS',
+                status: 'SCHEDULED',
+              },
+            ],
+          },
+        ],
+      });
+      const text = JSON.stringify(res);
+      // toEqual above already rules out every other field (salary, source, notes, stage history).
+      for (const hidden of [candidate.email, candidate.phone, 'Wants 12k']) expect(text).not.toContain(hidden);
+    });
+
+    it('still opens after the interview is cancelled', async () => {
+      const { appId, candidate } = await onNewJob();
+      const i = (await schedule('hr', body(appId, { time: '12:00', panelIds: [w.id.employee] })).expect(201)).body;
+      await w.send('hr', 'post', `/interviews/${i.id}/cancel`).expect(200);
+      const res = (await w.as.employee.get(`/api/me/candidates/${candidate.id}`).expect(200)).body;
+      expect(res.applications[0].interviews[0]).toMatchObject({ id: i.id, status: 'CANCELLED' });
+    });
+
+    it('closes as soon as a reschedule takes me off the panel', async () => {
+      const { appId, candidate } = await onNewJob();
+      const i = (await schedule('hr', body(appId, { time: '08:00', panelIds: [w.id.employee] })).expect(201)).body;
+      await w.as.employee.get(`/api/me/candidates/${candidate.id}`).expect(200);
+
+      await w.send('hr', 'put', `/interviews/${i.id}`, { date: day, time: '08:30', panelIds: [w.id.hr] }).expect(200);
+      await w.as.employee.get(`/api/me/candidates/${candidate.id}`).expect(404);
+      // The new panelist sees it instead.
+      await w.as.hr.get(`/api/me/candidates/${candidate.id}`).expect(200);
+    });
+
+    it('is 404 for anyone not on a panel of the candidate, even with hiring access', async () => {
+      const { appId, candidate } = await onNewJob();
+      await schedule('hr', body(appId, { time: '13:00', panelIds: [w.id.employee] })).expect(201);
+      // The hiring manager, HR and the recruiter see the candidate on /hiring, but not through the panel view.
+      for (const who of ['teamLead', 'hr', 'taManager', 'officeAdmin', 'recruiter'] as const)
+        await w.as[who].get(`/api/me/candidates/${candidate.id}`).expect(404);
+      // A candidate with no interview at all, and an unknown id.
+      const { candidate: none } = await onNewJob();
+      await w.as.employee.get(`/api/me/candidates/${none.id}`).expect(404);
+      await w.as.employee.get(`/api/me/candidates/${randomUUID()}`).expect(404);
+      await w.as.employee.get('/api/me/candidates/not-a-uuid').expect(400);
+    });
   });
 
   it('My referrals: status only, and the open roles that take referrals', async () => {

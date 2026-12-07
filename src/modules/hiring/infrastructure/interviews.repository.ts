@@ -192,6 +192,55 @@ export class InterviewsRepository {
     });
   }
 
+  /** BR-HIR-049: a candidate the employee interviews (on the panel of any of their interviews), read-only. Only the
+      applications and interviews the employee is on; no contact details, salary, source, notes or stage history. */
+  candidateForPanelist(id: string, employeeId: string) {
+    const mine = { panel: { some: { employeeId } } } satisfies Prisma.InterviewWhereInput;
+    const onPanel = { interviews: { some: mine } } satisfies Prisma.ApplicationWhereInput;
+    return this.prisma.candidate.findFirst({
+      where: { id, applications: { some: onPanel } },
+      select: {
+        id: true,
+        name: true,
+        location: { select: { id: true, name: true } },
+        currentTitle: true,
+        currentCompany: true,
+        currentCity: true,
+        experienceYears: true,
+        noticeDays: true,
+        visaStatus: true,
+        cvName: true,
+        links: true,
+        tags: true,
+        applications: {
+          where: onPanel,
+          select: {
+            id: true,
+            stage: true,
+            exit: true,
+            appliedAt: true,
+            job: { select: { code: true, requisition: { select: { title: true } } } },
+            interviews: {
+              where: mine,
+              select: {
+                id: true,
+                round: true,
+                startsAt: true,
+                endsAt: true,
+                durationMin: true,
+                timezone: true,
+                mode: true,
+                status: true,
+              },
+              orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+            },
+          },
+          orderBy: [{ appliedAt: 'desc' }, { id: 'asc' }],
+        },
+      },
+    });
+  }
+
   /** The employee's referrals: candidate name and, per application, job title, applied date and where it stands. */
   referralsOf(employeeId: string) {
     return this.prisma.candidate.findMany({
@@ -341,3 +390,5 @@ function auditable(d: InterviewData, panelIds: readonly string[]): Prisma.InputJ
     panelIds: [...panelIds],
   };
 }
+
+export type PanelCandidateRecord = NonNullable<Awaited<ReturnType<InterviewsRepository['candidateForPanelist']>>>;

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { wallClockIn } from '../../../../shared/time/wall-clock.js';
 import { INTERVIEW_DURATIONS, INTERVIEW_MODES, INTERVIEW_ROUNDS } from '../../domain/interview.rules.js';
-import type { InterviewRecord } from '../../infrastructure/interviews.repository.js';
+import type { InterviewRecord, PanelCandidateRecord } from '../../infrastructure/interviews.repository.js';
 import { PersonRefResponse, person, RefResponse } from './common.response.js';
 import { StageMailResponse } from './mail.response.js';
 
@@ -112,6 +112,7 @@ export class InterviewClashesResponse {
 /** My interviews: what a panelist needs — no candidate contact details, salary or stage history. */
 export class MyInterviewResponse extends InterviewTimesResponse {
   @ApiProperty() id: string;
+  @ApiProperty({ description: 'Open the profile with GET /me/candidates/{candidateId}' }) candidateId: string;
   @ApiProperty({ example: 'Priya Nair' }) candidateName: string;
   @ApiProperty({ example: 'Network Engineer' }) jobTitle: string;
   @ApiProperty({ type: RefResponse }) location: RefResponse;
@@ -125,6 +126,7 @@ export class MyInterviewResponse extends InterviewTimesResponse {
   static from(this: void, i: InterviewRecord, meId: string): MyInterviewResponse {
     return {
       id: i.id,
+      candidateId: i.application.candidate.id,
       candidateName: i.application.candidate.name,
       jobTitle: i.application.job.requisition.title,
       location: i.application.job.requisition.location,
@@ -146,7 +148,85 @@ export class MyInterviewsResponse {
   past: MyInterviewResponse[];
 }
 
-function timesOf(i: InterviewRecord): InterviewTimesResponse {
+/* ---------------------------------------------------------------- A candidate I interview (BR-HIR-049) */
+
+export class PanelInterviewResponse extends InterviewTimesResponse {
+  @ApiProperty() id: string;
+  @ApiProperty({ enum: INTERVIEW_ROUNDS }) round: (typeof INTERVIEW_ROUNDS)[number];
+  @ApiProperty({ enum: INTERVIEW_MODES }) mode: (typeof INTERVIEW_MODES)[number];
+  @ApiProperty({ enum: STATUSES }) status: (typeof STATUSES)[number];
+}
+
+export class PanelApplicationResponse {
+  @ApiProperty() id: string;
+  @ApiProperty({ example: 'JOB-0001' }) jobCode: string;
+  @ApiProperty({ example: 'Network Engineer' }) jobTitle: string;
+  @ApiProperty({ example: 'TECHNICAL_INTERVIEW' }) stage: string;
+  @ApiProperty({ type: String, nullable: true, example: null, description: 'Set when the candidate left the pipeline' })
+  exit: string | null;
+  @ApiProperty({ example: '2026-11-20', description: 'Day applied (UTC)' }) appliedOn: string;
+  @ApiProperty({ type: [PanelInterviewResponse], description: 'Only the interviews you are on, earliest first' })
+  interviews: PanelInterviewResponse[];
+}
+
+/** The candidate profile a panelist opens, read-only: no email, phone, salary, source, notes or stage history. */
+export class PanelCandidateResponse {
+  @ApiProperty() id: string;
+  @ApiProperty({ example: 'Priya Nair' }) name: string;
+  @ApiProperty({ type: RefResponse, description: 'The hiring location they are considered for' })
+  location: RefResponse;
+  @ApiProperty({ example: 'Network Engineer' }) currentTitle: string;
+  @ApiProperty({ example: 'Emirates Networks LLC' }) currentCompany: string;
+  @ApiProperty({ example: 'Sharjah' }) currentCity: string;
+  @ApiProperty({ example: 4.5 }) experienceYears: number;
+  @ApiProperty({ example: 30 }) noticeDays: number;
+  @ApiProperty({ example: 'Visit visa', description: 'Empty when not recorded' }) visaStatus: string;
+  @ApiProperty({ type: String, nullable: true, example: 'priya-nair-cv.pdf', description: 'File name only for now' })
+  cvName: string | null;
+  @ApiProperty({ example: 'https://www.linkedin.com/in/example', description: 'Empty when none' }) links: string;
+  @ApiProperty({ type: [String], example: ['Shortlisted'] }) tags: string[];
+  @ApiProperty({
+    type: [PanelApplicationResponse],
+    description: 'Only the applications with an interview you are on, newest first',
+  })
+  applications: PanelApplicationResponse[];
+
+  static from(this: void, c: PanelCandidateRecord): PanelCandidateResponse {
+    return {
+      id: c.id,
+      name: c.name,
+      location: c.location,
+      currentTitle: c.currentTitle,
+      currentCompany: c.currentCompany,
+      currentCity: c.currentCity,
+      experienceYears: c.experienceYears.toNumber(),
+      noticeDays: c.noticeDays,
+      visaStatus: c.visaStatus,
+      cvName: c.cvName,
+      links: c.links,
+      tags: c.tags,
+      applications: c.applications.map((a) => ({
+        id: a.id,
+        jobCode: a.job.code,
+        jobTitle: a.job.requisition.title,
+        stage: a.stage,
+        exit: a.exit,
+        appliedOn: a.appliedAt.toISOString().slice(0, 10),
+        interviews: a.interviews.map((i) => ({
+          id: i.id,
+          round: i.round,
+          ...timesOf(i),
+          mode: i.mode,
+          status: i.status,
+        })),
+      })),
+    };
+  }
+}
+
+type InterviewTimes = Pick<InterviewRecord, 'startsAt' | 'endsAt' | 'timezone' | 'durationMin'>;
+
+function timesOf(i: InterviewTimes): InterviewTimesResponse {
   const local = wallClockIn(i.startsAt, i.timezone);
   return {
     date: local.day,

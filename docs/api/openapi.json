@@ -8021,6 +8021,73 @@
         ]
       }
     },
+    "/api/me/candidates/{id}": {
+      "get": {
+        "description": "Any signed-in employee on the panel of at least one interview of this candidate (any status), whatever their role (BR-HIR-049). Read-only: name, current role, experience, notice, visa status, CV name, links, tags, and only the applications and interviews you are on. No email, phone, salary, source, notes or stage history. Any other candidate is 404.",
+        "operationId": "MyHiringController_candidate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelCandidateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "A candidate I interview",
+        "tags": [
+          "Hiring · My Space"
+        ]
+      }
+    },
     "/api/me/referrals": {
       "get": {
         "description": "Any signed-in employee. Candidates HR recorded with you as the referrer (source Employee Referral), one row per job with the status in plain words only (RECEIVED, IN_PROCESS, OFFER_STAGE, HIRED, NOT_SELECTED, CLOSED), and the open roles that take referrals. Nothing is public: tell HR about the person you refer.",
@@ -18691,6 +18758,10 @@
           "id": {
             "type": "string"
           },
+          "candidateId": {
+            "type": "string",
+            "description": "Open the profile with GET /me/candidates/{candidateId}"
+          },
           "candidateName": {
             "type": "string",
             "example": "Priya Nair"
@@ -18750,6 +18821,7 @@
           "endsAt",
           "durationMin",
           "id",
+          "candidateId",
           "candidateName",
           "jobTitle",
           "location",
@@ -18782,6 +18854,218 @@
         "required": [
           "upcoming",
           "past"
+        ]
+      },
+      "PanelInterviewResponse": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Local day at the location"
+          },
+          "time": {
+            "type": "string",
+            "example": "10:00",
+            "description": "Local time at the location (24-hour)"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Dubai"
+          },
+          "startsAt": {
+            "type": "string",
+            "example": "2026-12-01T06:00:00.000Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "example": "2026-12-01T07:00:00.000Z"
+          },
+          "durationMin": {
+            "type": "number",
+            "enum": [
+              30,
+              45,
+              60,
+              90,
+              120
+            ],
+            "example": 60
+          },
+          "id": {
+            "type": "string"
+          },
+          "round": {
+            "type": "string",
+            "enum": [
+              "SCREENING_CALL",
+              "TECHNICAL",
+              "HR",
+              "FINAL"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "IN_PERSON",
+              "TEAMS",
+              "PHONE"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "time",
+          "timezone",
+          "startsAt",
+          "endsAt",
+          "durationMin",
+          "id",
+          "round",
+          "mode",
+          "status"
+        ]
+      },
+      "PanelApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "jobCode": {
+            "type": "string",
+            "example": "JOB-0001"
+          },
+          "jobTitle": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "stage": {
+            "type": "string",
+            "example": "TECHNICAL_INTERVIEW"
+          },
+          "exit": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "Set when the candidate left the pipeline"
+          },
+          "appliedOn": {
+            "type": "string",
+            "example": "2026-11-20",
+            "description": "Day applied (UTC)"
+          },
+          "interviews": {
+            "description": "Only the interviews you are on, earliest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PanelInterviewResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "jobCode",
+          "jobTitle",
+          "stage",
+          "exit",
+          "appliedOn",
+          "interviews"
+        ]
+      },
+      "PanelCandidateResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Priya Nair"
+          },
+          "location": {
+            "description": "The hiring location they are considered for",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "currentTitle": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "currentCompany": {
+            "type": "string",
+            "example": "Emirates Networks LLC"
+          },
+          "currentCity": {
+            "type": "string",
+            "example": "Sharjah"
+          },
+          "experienceYears": {
+            "type": "number",
+            "example": 4.5
+          },
+          "noticeDays": {
+            "type": "number",
+            "example": 30
+          },
+          "visaStatus": {
+            "type": "string",
+            "example": "Visit visa",
+            "description": "Empty when not recorded"
+          },
+          "cvName": {
+            "type": "string",
+            "nullable": true,
+            "example": "priya-nair-cv.pdf",
+            "description": "File name only for now"
+          },
+          "links": {
+            "type": "string",
+            "example": "https://www.linkedin.com/in/example",
+            "description": "Empty when none"
+          },
+          "tags": {
+            "example": [
+              "Shortlisted"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "applications": {
+            "description": "Only the applications with an interview you are on, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PanelApplicationResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "location",
+          "currentTitle",
+          "currentCompany",
+          "currentCity",
+          "experienceYears",
+          "noticeDays",
+          "visaStatus",
+          "cvName",
+          "links",
+          "tags",
+          "applications"
         ]
       },
       "ReferralRoleResponse": {

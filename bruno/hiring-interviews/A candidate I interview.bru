@@ -1,0 +1,28 @@
+meta {
+  name: A candidate I interview
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/me/candidates/{{panelCandidateId}}
+  body: none
+  auth: none
+}
+
+docs {
+  BR-HIR-049. Any signed-in employee on the panel of at least one interview of this candidate (any status).
+  Read-only: name, current role, experience, notice, visa status, CV name, links, tags, and only the applications
+  and interviews you are on. No email, phone, salary, source, notes or stage history. Anyone else gets 404.
+
+  Run "My interviews" first as a panelist: it saves {{panelCandidateId}}.
+}
+
+tests {
+  test("a candidate I interview (200, no contact details)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.applications).to.be.an("array");
+    expect(res.body).to.not.have.property("email");
+    expect(res.body).to.not.have.property("phone");
+  });
+}

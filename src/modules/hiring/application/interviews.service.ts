@@ -20,6 +20,7 @@ import {
   MyInterviewResponse,
   type MyInterviewsResponse,
   type MyReferralsResponse,
+  PanelCandidateResponse,
   referralStatus,
 } from '../api/dto/interview.response.js';
 import { person } from '../api/dto/common.response.js';
@@ -189,6 +190,13 @@ export class InterviewsService {
         .reverse()
         .map((i) => MyInterviewResponse.from(i, user.employeeId)),
     };
+  }
+
+  /** BR-HIR-049: a candidate the caller is on an interview panel for, read-only; anyone else's is a 404. */
+  async panelCandidate(id: string, user: AuthUser): Promise<PanelCandidateResponse> {
+    const c = await this.interviews.candidateForPanelist(id, user.employeeId);
+    if (!c) throw notFound('candidate');
+    return PanelCandidateResponse.from(c);
   }
 
   /** The caller's referrals (status only) and the open roles that take referrals (any employee). */
