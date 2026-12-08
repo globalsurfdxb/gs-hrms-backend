@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { AppError } from '../../../shared/errors/app-error.js';
 import { MAX_FILE_BYTES, assertStorageKey, type FileStorageProvider } from './file-storage.js';
@@ -24,9 +24,15 @@ export class LocalDiskStorageProvider implements FileStorageProvider {
   get(key: string): Promise<Buffer> {
     const path = this.path(key);
     return this.call('download', async () => {
-      if ((await stat(path)).size > MAX_FILE_BYTES)
-        throw new AppError('file.too_large', 'The stored file exceeds the download limit', 502);
-      return readFile(path);
+      // One open file for the size check and the read, so the file checked is the file read (no race).
+      const file = await open(path, 'r');
+      try {
+        if ((await file.stat()).size > MAX_FILE_BYTES)
+          throw new AppError('file.too_large', 'The stored file exceeds the download limit', 502);
+        return await file.readFile();
+      } finally {
+        await file.close();
+      }
     });
   }
 
