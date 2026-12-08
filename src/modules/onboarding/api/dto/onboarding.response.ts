@@ -104,7 +104,59 @@ export class OnboardingSalaryResponse {
   @ApiProperty({ type: SalaryPreviewResponse }) preview: SalaryPreviewResponse;
 }
 
-export class OnboardingDocumentsResponse {
+export class OnboardingDocumentFileResponse {
+  @ApiProperty({ example: 'passport-front.pdf' }) fileName: string;
+  @ApiProperty({ example: 'application/pdf' }) contentType: string;
+  @ApiProperty({ example: 182044 }) sizeBytes: number;
+  @ApiProperty({ example: '2026-12-08T10:15:00.000Z' }) uploadedAt: string;
+}
+
+export class OnboardingDocumentSlotResponse {
+  @ApiProperty({ example: 'passport-front', description: 'Slot key, used in the document routes' }) slot: string;
+  @ApiProperty({
+    example: 'Passport Copy',
+    description: "The document's name in the location's list (the key of expiries and details)",
+  })
+  document: string;
+  @ApiProperty({ example: 'Passport Copy: Front page' }) label: string;
+  @ApiProperty({ description: 'Counts towards "n of m required" (D10: a warning, never a refusal)' }) required: boolean;
+  @ApiProperty({
+    enum: ['identityBank', 'salary'],
+    nullable: true,
+    description: 'Also needs Identity & bank or Salary: View to download, Edit to upload or remove',
+  })
+  needs: 'identityBank' | 'salary' | null;
+  @ApiProperty({ description: 'PNG or JPG only (photos)' }) imageOnly: boolean;
+  @ApiProperty() uploaded: boolean;
+  @ApiProperty({
+    type: OnboardingDocumentFileResponse,
+    nullable: true,
+    description: 'null when nothing is uploaded, or when you may not download this slot',
+  })
+  file: OnboardingDocumentFileResponse | null;
+  @ApiProperty({ description: 'You may download it (uploaded; Onboarding → View, plus `needs` → View)' })
+  canDownload: boolean;
+  @ApiProperty({
+    description: 'You may upload or remove (DRAFT or SENT_BACK; Onboarding → Edit, plus `needs` → Edit)',
+  })
+  canChange: boolean;
+}
+
+export class RequiredDocumentsResponse {
+  @ApiProperty({ example: 10, description: 'Required documents in the list; a two-sided one counts once' })
+  total: number;
+  @ApiProperty({ example: 7, description: 'Complete (both sides of a two-sided one)' }) uploaded: number;
+  @ApiProperty({ example: ['Labour Card', 'Residence Visa', 'Emirates ID'] }) missing: string[];
+}
+
+/** The case's document slots and the required count (O3, D10). */
+export class OnboardingDocumentSlotsResponse {
+  @ApiProperty({ type: [OnboardingDocumentSlotResponse], description: "The location's list, in the wizard's order" })
+  slots: OnboardingDocumentSlotResponse[];
+  @ApiProperty({ type: RequiredDocumentsResponse }) required: RequiredDocumentsResponse;
+}
+
+export class OnboardingDocumentsResponse extends OnboardingDocumentSlotsResponse {
   @ApiProperty({ example: { 'Passport Copy': '2031-05-01' } }) expiries: Record<string, string>;
   @ApiProperty({
     nullable: true,

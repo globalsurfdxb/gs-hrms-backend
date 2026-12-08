@@ -4,7 +4,7 @@ Spec: `docs/modules/onboarding-offboarding.md` (Part A) and `docs/ONBOARDING_PLA
 Frontend sources: `app/onboarding/**`, `lib/onboardingStore.ts`, `lib/access.ts` (`employee:ops:onboarding`).
 
 Built: **O1a**, the case and its drafts (start, save, preview, discard, list, tiles); **O1b**, submit, approve,
-send back, resubmit and the offer link (hiring 9b).
+send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026-12-08).
 
 ## Rules specific to this module
 
@@ -33,8 +33,17 @@ send back, resubmit and the offer link (hiring 9b).
   draft to its settings (`keptAfterApproval`, D13).
 - The withdraw listener is registered in `OnboardingService.onModuleInit`; it discards the offer's open draft
   (a submitted case cannot be withdrawn — the offer is linked).
+- Documents (O3, `application/onboarding-documents.service.ts`, `api/onboarding-documents.controller.ts`): one
+  file per slot of the location's list (`domain/documents.ts`, mirrors the frontend `docList` / `REQUIRED_DOCS`);
+  link table `onboarding_documents` → `stored_files` (purpose `ONBOARDING_DOCUMENT`) through core/files'
+  `ModuleFilesService` — never `/api/files`, never Prisma on `stored_files` from here. A slot's `needs` adds
+  Identity & bank or Salary (View to download, Edit to change). Upload / remove lock the case row
+  (`lockOpen`) and do not touch `updatedAt`. Required documents are a warning only (D10). Submit hands the files
+  to the employee (`adopt`); a discarded case's files are deleted by the `onboarding.purge-documents` job.
+  Uploading or removing a document counts as editing for BR-ONB-014 (`EDITING_ACTIONS`).
 
 ## Do not
 
 - Discard a case after submit — that goes through Offboarding (D14).
-- Put draft answers in audit `before`/`after` or event notes.
+- Put draft answers in audit `before`/`after` or event notes — nor file names (ids, slots and sizes only).
+- Serve a document as a storage link, or without the slot's `needs` check.

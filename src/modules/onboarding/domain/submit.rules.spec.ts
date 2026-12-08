@@ -143,14 +143,16 @@ describe('case rules (spec §4)', () => {
     expect(() => assertNotOwnSubmission('a', 'b')).not.toThrow();
   });
 
-  it('BR-ONB-014: nobody who saved the case approves it', () => {
+  it('BR-ONB-014: nobody who saved the case or changed its documents approves it', () => {
     const editors = editorsOf([
       { action: 'started', actorId: 's' },
       { action: 'saved', actorId: 'x' },
       { action: 'submitted', actorId: 'y' },
       { action: 'saved', actorId: null },
+      { action: 'document_added', actorId: 'd' },
+      { action: 'document_removed', actorId: 'r' },
     ]);
-    expect([...editors]).toEqual(['x']);
+    expect([...editors]).toEqual(['x', 'd', 'r']);
     expect(() => assertNotEditor(editors, 'x')).toThrow(/did not fill in/);
     expect(() => assertNotEditor(editors, 's')).not.toThrow();
   });

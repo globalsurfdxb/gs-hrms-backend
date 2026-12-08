@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService, type AuditActor } from '../../../core/audit/audit.service.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
-import type { Prisma } from '../../../generated/prisma/client.js';
-import { conflict } from '../../../shared/errors/app-error.js';
-import type { Draft } from '../domain/onboarding-draft.js';
+import type { Prisma, StoredFile } from '../../../generated/prisma/client.js';
+import { conflict, notFound } from '../../../shared/errors/app-error.js';
+import { assertEditable, type CaseStatus, type Draft } from '../domain/onboarding-draft.js';
 
 /* Onboarding cases (O1a). Every change writes an OnboardingEvent and an audit row in the same transaction (rule 11);
    neither ever holds an answer — only which steps changed. Writes are guarded by `updatedAt` (optimistic). */
@@ -43,6 +43,8 @@ const CASE = {
     // actorId: who saved the case (BR-ONB-014: they do not approve it); never returned.
     select: { id: true, at: true, actorId: true, actorLabel: true, action: true, note: true },
   },
+  // The document slots' files (O3); storage fields stay on the server.
+  documents: { orderBy: { createdAt: 'asc' } as const, select: { slot: true, file: true } },
 } as const;
 
 export type CaseRecord = Prisma.OnboardingGetPayload<{ select: typeof CASE }>;
@@ -234,8 +236,15 @@ export class OnboardingRepository {
     });
   }
 
-  /** BR-ONB-010/015: DRAFT → PENDING_APPROVAL. `createEmployee` runs in the same transaction (employee + offer link). */
-  submit(before: CaseRecord, createEmployee: (tx: Tx) => Promise<{ id: string; code: string }>, actor: AuditActor) {
+  /** BR-ONB-010/015: DRAFT → PENDING_APPROVAL. `createEmployee` runs in the same transaction (employee + offer link);
+      then the case's documents become the employee's (`adopt`) — read after the update has locked the case row, so
+      an upload that committed meanwhile is included and a later one sees PENDING_APPROVAL and is refused. */
+  submit(
+    before: CaseRecord,
+    createEmployee: (tx: Tx) => Promise<{ id: string; code: string }>,
+    adopt: (tx: Tx, employeeId: string, fileIds: string[]) => Promise<number>,
+    actor: AuditActor,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const employee = await createEmployee(tx);
       const { count } = await tx.onboarding.updateMany({
@@ -243,6 +252,15 @@ export class OnboardingRepository {
         data: { status: 'PENDING_APPROVAL', employeeId: employee.id, submittedById: actor.id, submittedAt: new Date() },
       });
       if (count === 0) throw changed();
+      const docs = await tx.onboardingDocument.findMany({
+        where: { onboardingId: before.id },
+        select: { fileId: true },
+      });
+      await adopt(
+        tx,
+        employee.id,
+        docs.map((d) => d.fileId),
+      );
       await this.event(tx, before.id, actor, 'submitted', `Employee ${employee.code} created`);
       await this.audit.record(
         {
@@ -251,7 +269,12 @@ export class OnboardingRepository {
           action: 'onboarding.submitted',
           entityId: before.id,
           before: { status: 'DRAFT' },
-          after: { status: 'PENDING_APPROVAL', employeeId: employee.id, employeeCode: employee.code },
+          after: {
+            status: 'PENDING_APPROVAL',
+            employeeId: employee.id,
+            employeeCode: employee.code,
+            documents: docs.length,
+          },
         },
         tx,
       );
@@ -321,13 +344,14 @@ export class OnboardingRepository {
   }
 
   /** BR-ONB-009: the candidate backed out (Hiring withdrew the acceptance) — the offer's open DRAFT is discarded, in
-      Hiring's transaction. A case already submitted cannot be here: Hiring refuses once an employee is linked. */
-  async discardForOffer(tx: Tx, offerId: string, actor: AuditActor) {
+      Hiring's transaction. A case already submitted cannot be here: Hiring refuses once an employee is linked.
+      True when a draft was discarded. */
+  async discardForOffer(tx: Tx, offerId: string, actor: AuditActor): Promise<boolean> {
     const open = await tx.onboarding.findFirst({
       where: { offerId, status: 'DRAFT' },
       select: { id: true },
     });
-    if (!open) return;
+    if (!open) return false;
     await tx.onboarding.update({
       where: { id: open.id },
       data: { status: 'DISCARDED', draft: {}, requestedRoleId: null },
@@ -344,6 +368,120 @@ export class OnboardingRepository {
       },
       tx,
     );
+    return true;
+  }
+
+  /* ---------------------------------------------------------------- documents (O3) */
+
+  /** A file into an empty slot of an open case. The case row is locked first, so the status checked is the one that
+      commits (a submit waits for this, or this sees its PENDING_APPROVAL); `record` writes the file row in this
+      transaction, owned by the case's employee once there is one (a sent-back case). Does not touch `updatedAt`:
+      uploads never conflict with the wizard's saves. */
+  attachDocument(
+    onboardingId: string,
+    slot: { slot: string; label: string },
+    record: (tx: Tx, ownerEmployeeId: string | null) => Promise<{ id: string }>,
+    actor: AuditActor,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, onboardingId);
+      const taken = await tx.onboardingDocument.findUnique({
+        where: { onboardingId_slot: { onboardingId, slot: slot.slot } },
+        select: { fileId: true },
+      });
+      if (taken) {
+        throw conflict('onboarding.document_exists', `${slot.label} is already uploaded. Remove it to upload another.`);
+      }
+      const file = await record(tx, c.employeeId);
+      await tx.onboardingDocument.create({ data: { onboardingId, slot: slot.slot, fileId: file.id } });
+      await this.event(tx, onboardingId, actor, 'document_added', slot.label);
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          action: 'onboarding.document_added',
+          entityId: onboardingId,
+          after: { slot: slot.slot, fileId: file.id },
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Empties a slot of an open case (locked as above). `remove` runs last — the file row, then its bytes — so if the
+      bytes cannot be deleted nothing changes. 404 document.not_found when the slot is empty. */
+  detachDocument(
+    onboardingId: string,
+    slot: { slot: string; label: string },
+    remove: (tx: Tx, file: StoredFile) => Promise<void>,
+    actor: AuditActor,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOpen(tx, onboardingId);
+      const where = { onboardingId_slot: { onboardingId, slot: slot.slot } };
+      const doc = await tx.onboardingDocument.findUnique({ where, select: { file: true } });
+      if (!doc) throw notFound('document');
+      await tx.onboardingDocument.delete({ where });
+      await this.event(tx, onboardingId, actor, 'document_removed', slot.label);
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          action: 'onboarding.document_removed',
+          entityId: onboardingId,
+          before: { slot: slot.slot, fileId: doc.file.id },
+        },
+        tx,
+      );
+      await remove(tx, doc.file);
+    });
+  }
+
+  /** Discarded cases that still have files (the purge job), oldest first. */
+  discardedWithDocuments(take: number) {
+    return this.prisma.onboarding.findMany({
+      where: { status: 'DISCARDED', documents: { some: {} } },
+      orderBy: { updatedAt: 'asc' },
+      take,
+      select: { id: true, documents: { select: { slot: true } } },
+    });
+  }
+
+  /** One file of a discarded case: the link, then `remove` (row, then bytes). False when it is already gone (a job
+      run twice). */
+  purgeDocument(onboardingId: string, slot: string, remove: (tx: Tx, file: StoredFile) => Promise<void>) {
+    return this.prisma.$transaction(async (tx) => {
+      const doc = await tx.onboardingDocument.findFirst({
+        where: { onboardingId, slot, onboarding: { status: 'DISCARDED' } },
+        select: { file: true },
+      });
+      if (!doc) return false;
+      const { count } = await tx.onboardingDocument.deleteMany({ where: { onboardingId, slot } });
+      if (count === 0) return false;
+      await remove(tx, doc.file);
+      return true;
+    });
+  }
+
+  /** History and audit for the files deleted after a discard. */
+  async documentsPurged(onboardingId: string, count: number, actor: AuditActor) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.event(tx, onboardingId, actor, 'documents_deleted', `${count} uploaded document(s) deleted`);
+      await this.audit.record(
+        { ...AUDIT, actor, action: 'onboarding.documents_deleted', entityId: onboardingId, after: { count } },
+        tx,
+      );
+    });
+  }
+
+  /** Locks the case row and checks it is still open (404 / 409 onboarding.not_editable). */
+  private async lockOpen(tx: Tx, onboardingId: string) {
+    const [c] = await tx.$queryRaw<{ status: CaseStatus; employeeId: string | null }[]>`
+      SELECT status::text AS status, employee_id AS "employeeId"
+      FROM onboardings WHERE id = ${onboardingId}::uuid FOR UPDATE`;
+    if (!c) throw notFound('onboarding');
+    assertEditable(c.status);
+    return c;
   }
 
   private event(tx: Tx, onboardingId: string, actor: AuditActor, action: string, note: string | null) {

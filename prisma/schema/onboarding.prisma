@@ -43,14 +43,15 @@ model Onboarding {
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  offer         Offer?            @relation(fields: [offerId], references: [id], onDelete: Restrict)
-  employee      Employee?         @relation("OnboardingEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
-  location      Location          @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  requestedRole Role?             @relation(fields: [requestedRoleId], references: [id], onDelete: Restrict)
-  submittedBy   Employee?         @relation("OnboardingSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
-  decidedBy     Employee?         @relation("OnboardingDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
-  createdBy     Employee          @relation("OnboardingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  offer         Offer?               @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  employee      Employee?            @relation("OnboardingEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  location      Location             @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  requestedRole Role?                @relation(fields: [requestedRoleId], references: [id], onDelete: Restrict)
+  submittedBy   Employee?            @relation("OnboardingSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  decidedBy     Employee?            @relation("OnboardingDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  createdBy     Employee             @relation("OnboardingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   events        OnboardingEvent[]
+  documents     OnboardingDocument[]
 
   @@index([status])
   @@index([locationId])
@@ -74,4 +75,21 @@ model OnboardingEvent {
 
   @@index([onboardingId])
   @@map("onboarding_events")
+}
+
+/// A file in one of the case's document slots (O3): the slots come from the work location's list
+/// (`domain/documents.ts`); the bytes and their metadata are a StoredFile (purpose ONBOARDING_DOCUMENT), served only
+/// by the onboarding routes. One file per slot. Owned by the employee from submit (`stored_files.owner_employee_id`).
+model OnboardingDocument {
+  onboardingId String   @map("onboarding_id") @db.Uuid
+  /// The slot key, e.g. `passport-front`.
+  slot         String   @db.VarChar(40)
+  fileId       String   @unique @map("file_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  onboarding Onboarding @relation(fields: [onboardingId], references: [id], onDelete: Restrict)
+  file       StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([onboardingId, slot])
+  @@map("onboarding_documents")
 }

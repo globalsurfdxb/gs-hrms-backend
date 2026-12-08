@@ -1,8 +1,9 @@
 # Onboarding & offboarding
 
 - Status: Onboarding — decisions D1–D14 approved 2026-12-04 (`docs/ONBOARDING_PLAN.md` §5); **O1 built** (O1a: case and
-  drafts — start, save, salary preview, discard, list, tiles; O1b: submit, approval, send back, resubmit, offer link). Offboarding —
-  planned.
+  drafts — start, save, salary preview, discard, list, tiles; O1b: submit, approval, send back, resubmit, offer link);
+  **O3 documents built** 2026-12-08 (files on Dropbox for now, `docs/files.md`; pre-offer documents still wait for
+  hiring 5a-ii). Offboarding — planned.
 - Phase: 1
 - Source modules: `src/modules/onboarding/`, `src/modules/offboarding/`
 - Frontend checked at `gs-hrms` commit `485b406` (2026-12-03).
@@ -45,6 +46,8 @@ erDiagram
   OFFER |o--o| ONBOARDING : "starts (accepted, not yet linked)"
   ONBOARDING ||--o| EMPLOYEE : "creates on submit"
   ONBOARDING ||--o{ ONBOARDING_EVENT : history
+  ONBOARDING ||--o{ ONBOARDING_DOCUMENT : "one file per slot (O3)"
+  ONBOARDING_DOCUMENT ||--|| STORED_FILE : "core/files"
   ONBOARDING ||--o| JOINING_FORM : "one per onboarding"
   ONBOARDING ||--o| VISA_TRACKER : "UAE only"
 ```
@@ -64,6 +67,12 @@ frontend's per-user draft **and** its `OnboardingRequest` (which had no employee
 **OnboardingEvent** (append-only by trigger): created, saved (step), submitted, approved, sent back, resubmitted,
 discarded, joining-form sent/opened/submitted/imported, visa stage changed — actor, time, note. Feeds the drawer
 history; audit rows are written alongside.
+
+**OnboardingDocument** (`onboarding_documents`, step O3) — one file per slot of the location's list: key
+`(onboardingId, slot)`, `fileId` (unique) → `stored_files` (purpose `ONBOARDING_DOCUMENT`, owned by core/files:
+provider, key, name, type, size, uploader). The slots (`domain/documents.ts`) follow the frontend's `docList`:
+both sides of the passport and Aadhaar, the photos (passport size, two casual), the UAE sales-team documents. The
+file's owner is the employee from submit on; a discarded case's files are deleted.
 
 **Employee** (owned by Employees) — created at submit with status `ONBOARDING`, role `Employee`, and the profile,
 emergency contacts, experience, education, family, identity & bank (encrypted) and salary components the employees
@@ -107,7 +116,9 @@ decides the fields. Key rules (all validated again on the server at submit — B
 - **Salary** (monthly): India Basic (> 0), HRA, Fixed, Other + typed deductions Advance / Other; UAE Basic Salary
   (> 0), Transportation, Accommodation. Statutory employee deductions computed on the server (BR-ONB-007).
 - **Documents**: location checklist (`REQUIRED_DOCS`), two-sided passport / Aadhaar, expiry per expiring document,
-  free-text details. Files wait for step O3 (§11); until then the names are recorded only.
+  free-text details; one uploaded file per slot (O3, `/onboarding/:id/documents/:slot`). Required documents are a
+  warning only (D10): "n of m required uploaded" and the missing ones, never a refusal. Attachments on experience
+  and education rows are not built.
 - **Assets & approval**: asset flags, review, approval chain.
 
 ### Prefill from an accepted offer (`lib/hiringHandoff.ts`)
@@ -183,10 +194,13 @@ Onboarding and Offboarding".
 | BR-ONB-011 | Employee code `GS-NNN` from a database sequence at submit (frontend: max + 1 in the browser)                                                                                                                                                                                                                                                              | employees `onboarding-writer.repository.ts` `nextCode` (sequence `employee_code_seq`)                                                         | `submit.e2e-spec.ts` submit                                  |
 | BR-ONB-012 | Probation end = joining date + 6 months, clamped to the month's last day (31 Aug → 28/29 Feb)                                                                                                                                                                                                                                                             | `domain/submit.rules.ts` `probationEnd`                                                                                                       | `submit.rules.spec.ts`                                       |
 | BR-ONB-013 | The joiner is created with the `Employee` role; the requested role is applied on approval; Super Admin or HR as requested role needs a Super Admin approver (frontend applied any role at once)                                                                                                                                                           | `assertMayGrantRole` + BR-IAM-006 `assertCanAssign`; employees `activate`                                                                     | `submit.rules.spec.ts`, `submit.e2e-spec.ts` requested role  |
-| BR-ONB-014 | The approver is not the person who submitted or last resubmitted it, nor anyone who saved the case (they may send it back); the joiner cannot sign in before approval (security.md §2)                                                                                                                                                                    | `assertNotOwnSubmission`, `assertNotEditor` (`saved` events); `core/auth/sign-in-status.ts`                                                   | `submit.rules.spec.ts`, `submit.e2e-spec.ts` approve         |
+| BR-ONB-014 | The approver is not the person who submitted or last resubmitted it, nor anyone who saved the case or added or removed a document (they may send it back); the joiner cannot sign in before approval (security.md §2)                                                                                                                                     | `assertNotOwnSubmission`, `assertNotEditor` (`EDITING_ACTIONS` events); `core/auth/sign-in-status.ts`                                         | `submit.rules.spec.ts`, `submit.e2e-spec.ts` approve         |
 | BR-ONB-015 | Submit from an offer links the offer to the new employee in the same transaction; an offer already linked → 409, nothing created                                                                                                                                                                                                                          | hiring `handoff.repository.ts` `link` (409 `onboarding.offer_linked`) in the submit transaction                                               | `submit.e2e-spec.ts` the offer                               |
 | BR-ONB-016 | Prefill from an accepted offer (O1a): name, personal email, local mobile digits, company / department / designation / manager, employment type (Full-time → Permanent, Contract → Contract, Intern → Probation), joining date, experience; salary lines mapped to the location's earnings (India yearly ÷ 12), lines that do not map listed as `unmapped` | `domain/prefill.ts`                                                                                                                           | `onboarding-draft.spec.ts`, `onboarding.e2e-spec.ts` start   |
 | BR-ONB-017 | Draft secrets (passport, Emirates ID, Aadhaar, PAN, account number, UAN, document details) are sealed with `FieldCipher` on save and returned masked; a secret left out of a save keeps its value, `""` clears it; audit rows and events never hold an answer                                                                                             | `domain/onboarding-draft.ts` `mergeSecrets` / `mergeDetails`                                                                                  | `onboarding-draft.spec.ts`, `onboarding.e2e-spec.ts` save    |
+| BR-ONB-018 | Documents (O3): one file per slot of the location's list (409 `onboarding.document_exists` — remove it first), PDF / PNG / JPG / DOC / DOCX up to 10 MB with matching type and signature, photos PNG or JPG; identity documents need Identity & bank, pay documents (offer letter, contract, target incentive) Salary — View to download, Edit to change  | `domain/documents.ts`; `application/onboarding-documents.service.ts`; `OnboardingRepository.attachDocument` (case row locked)                 | `documents.spec.ts`, `documents.e2e-spec.ts`                 |
+| BR-ONB-019 | D10: required documents are a warning only — "n of m required uploaded" (a two-sided document counts when both sides are in) and the missing ones; submit and approval are never refused for them                                                                                                                                                         | `domain/documents.ts` `requiredDocuments`                                                                                                     | `documents.spec.ts`                                          |
+| BR-ONB-020 | Submit hands the case's files to the new employee in the submit transaction; a sent-back case's new files belong to the employee at once; a discarded case's files and bytes are deleted (job `onboarding.purge-documents`, after the discard and daily); a new work location keeps the files its list also has, any other must be removed first (409)    | `OnboardingRepository.submit` (`adopt`); `OnboardingDocumentsService.purgeDiscarded`; `OnboardingService.save` (`slotsNotIn`)                 | `documents.e2e-spec.ts`                                      |
 
 ## 6. Access
 
@@ -196,6 +210,7 @@ Onboarding and Offboarding".
 | Start, save, discard, submit, resubmit, joining form | `employee:ops:onboarding` → Add / Edit (Delete for discard after other people saved it — D5)                                                                        | shared case: anyone with the permission (D3) |
 | Identity & bank fields in the wizard                 | additionally `employee:sensitive:identity-bank` → Edit; without it those fields are refused/masked                                                                  | —                                            |
 | Salary step                                          | additionally `employee:sensitive:salary` → Edit; without it omitted                                                                                                 | —                                            |
+| Documents: download / upload, remove (O3)            | `employee:ops:onboarding` → View / Edit (open case); identity documents also Identity & bank, pay documents Salary (View / Edit) — BR-ONB-018                       | shared case                                  |
 | Approve / send back                                  | `employee:ops:onboarding` → Edit and not the submitter; approve also not anyone who saved it (BR-ONB-014); Super Admin for a privileged requested role (BR-ONB-013) | —                                            |
 | Accepted offers waiting                              | `employee:ops:onboarding` → View **and** `hiring:recruiting:offers` → View                                                                                          | —                                            |
 | Joining form page                                    | public, token only, rate-limited                                                                                                                                    | that one form                                |
@@ -214,7 +229,10 @@ and required fields are checked at submit. Submit, approve, send back and resubm
 `details.problems [{ step, field, message }]`. O1b built differences: the requested role must also pass
 BR-IAM-006 (the approver holds every permission it grants); after approval the draft keeps only its settings
 (salary `pfFullWage`, document reminders, asset flags — D13), the answers live on the employee; account number is
-stored once (the "type it twice" check stays in the page). Bruno: `bruno/onboarding/`.
+stored once (the "type it twice" check stays in the page). O3 (2026-12-08): the case's `documents` carries
+`slots` (the location's list with each file, `canDownload`, `canChange`) and `required` (D10); uploads do not
+change `updatedAt`, so they never conflict with the wizard's saves; an empty or unknown slot is 404
+`document.not_found`. Bruno: `bruno/onboarding/`.
 
 | Step | Method  | Path                                  | Access                                | Notes                                                                                 |
 | ---- | ------- | ------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -235,7 +253,9 @@ stored once (the "type it twice" check stays in the page). Bruno: `bruno/onboard
 | O2   | GET     | `/public/joining-forms/:token`        | public                                | form definition + the joiner's non-sensitive answers; sensitive ones shown as "saved" |
 | O2   | PUT     | `/public/joining-forms/:token`        | public                                | autosave answers                                                                      |
 | O2   | POST    | `/public/joining-forms/:token/submit` | public                                | joiner validation set; notify HR                                                      |
-| O3   | …       | documents                             | —                                     | files on candidate/employee storage (Blob + scan), required documents check           |
+| O3   | POST    | `/onboarding/:id/documents/:slot`     | Onboarding → Edit (+ slot's needs)    | multipart `file`; one per slot; DRAFT / SENT_BACK; returns slots + required count     |
+| O3   | GET     | `/onboarding/:id/documents/:slot`     | Onboarding → View (+ slot's needs)    | streams the file as an attachment; audited                                            |
+| O3   | DELETE  | `/onboarding/:id/documents/:slot`     | Onboarding → Edit (+ slot's needs)    | deletes the file and its bytes; returns slots + required count                        |
 | O4   | GET/PUT | `/onboarding/:id/visa`                | Onboarding → Edit                     | UAE visa tracker stage with dates                                                     |
 
 ## 8. Events
@@ -270,8 +290,11 @@ salary — before the person is even an employee.
   discard / withdraw, rate limit + bot check, no echo of saved sensitive values (the frontend reloads Aadhaar / PAN /
   bank into the page for anyone with the link), file type/size checks and scan, audit of open / save / submit, never
   reveals whether a person exists.
-- Uploads (O3): identity documents → private Blob, scanned before use, short-lived download links, audited; do not
-  reuse the Dropbox adapter for these files.
+- Uploads (O3, decided 2026-12-08): Dropbox for now (`docs/files.md`) — private app folder, files streamed through
+  the API after the permission check (never a storage link), type and signature checked, audited (ids, never names).
+  Dropbox has **no malware scan**: an accepted, temporary risk until the move to Azure Blob with Defender
+  (`docs/security.md`). Identity documents need Identity & bank, pay documents Salary; a discarded case's files
+  are deleted.
 
 ## 10. Open questions
 
@@ -283,7 +306,8 @@ Decisions for the lead, with a recommendation each, are in `ONBOARDING_PLAN.md` 
 4. D4 — Is the chain's "Manager review" step enforced? (shown as done today, never happens)
 5. D6 — Is the system role applied only on approval, and privileged roles only by a Super Admin?
 6. D7 — Which validation set wins (wizard vs joining form: age ≥ 18, names without digits, address, passport format)?
-7. D10 — Are required documents a hard rule before submit, before approval, or a warning?
+7. D10 — decided 2026-12-08: **a warning only** (BR-ONB-019); submit and approval are never refused for a missing
+   document.
 8. Where do visa tracker, assets, reminder settings and "PF on full wage" live (all dropped at submit today)?
 9. Cancelling after submit (no-show): through Offboarding, or a "cancel onboarding" that deactivates the employee?
 10. Statutory rates: Kerala PT for every India location? UAE pension contribution base = total salary?
@@ -294,7 +318,7 @@ Decisions for the lead, with a recommendation each, are in `ONBOARDING_PLAN.md` 
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | O1   | Onboarding case: start (offer / by hand), save, discard, prefill, salary preview, submit → employee, approve / send back / resubmit, list, summary, ready offers | employees public write service; hiring public `linkHire` (offer → employee) |
 | O2   | Joining form: link (hashed token, expiry, revoke), public page API, import into the draft; email when `core/mail` exists                                         | rate limiter + bot check on public routes; `core/mail` for the email        |
-| O3   | Documents with files, required-documents check, pre-offer documents carried over (hiring 5a-ii)                                                                  | `core/files` on Azure Blob + scan                                           |
+| O3   | Documents with files, required-documents check (built 2026-12-08); pre-offer documents carried over (waits for hiring 5a-ii)                                     | `core/files` — Dropbox for now (`docs/files.md`), Azure Blob + scan later   |
 | O4   | UAE visa tracker with dates, asset flags, reminder settings, notifications (submit → approvers, approved → payroll)                                              | `core/notifications`, Compliance reminders                                  |
 
 # Part B — Offboarding

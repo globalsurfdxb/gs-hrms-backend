@@ -73,7 +73,7 @@ flowchart LR
     <tr><td>6</td><td>Family</td><td colspan="2">Name, relationship, occupation, date of birth</td></tr>
     <tr><td>7</td><td>Bank &amp; PF</td><td>IBAN (checked), WPS / bank transfer</td><td>Account (typed twice) + IFSC + branch name; PF: already enrolled? → UAN and its linked mobile, previous PF member ID, EPS eligibility</td></tr>
     <tr><td>8</td><td>Salary</td><td>Basic, transport, accommodation. Shows unemployment insurance, pension for UAE nationals (11 % deducted) and gratuity</td><td>Basic, HRA, allowances. Works out EPF, ESI, professional tax (deducted), employer PF / pension / ESI, gratuity and monthly CTC</td></tr>
-    <tr><td>9</td><td>Documents</td><td colspan="2">Required documents for the country, with expiry dates, optional details (passport / Aadhaar numbers, certificate) and reminder settings (90/60/30/7 days; employee, HR, manager)</td></tr>
+    <tr><td>9</td><td>Documents</td><td colspan="2">Required documents for the country, one file each (both sides of the passport and Aadhaar; photos as PNG or JPG), with expiry dates, optional details (passport / Aadhaar numbers, certificate) and reminder settings (90/60/30/7 days; employee, HR, manager). A missing required document is a warning, not a block (decided 8 Dec 2026)</td></tr>
     <tr><td>10</td><td>Assets &amp; approval</td><td colspan="2">Laptop, monitor, phone, access card, SIM, headset, software licence — then submit</td></tr>
   </table>
 
@@ -102,6 +102,12 @@ stateDiagram-v2
       <b>GS-</b> code), and the accepted offer is linked to them so it cannot be used twice.</li>
     <li>The person who submitted (or last sent it again) cannot approve or send back their own onboarding, and nobody
       who filled in any of it can approve it (they can still send it back).</li>
+    <li><b>Built 8 Dec 2026 (backend).</b> Documents are uploaded one file per document (and side) and stored
+      privately — in Dropbox for now. Passport, visa, Emirates ID, labour card, driving licence, Aadhaar, PAN and bank
+      statement also need the Identity &amp; bank permission; the offer letter and contract need Salary. The wizard and
+      the approver see "n of m required documents uploaded" and which are missing — a warning, never a block. On
+      submit the files go to the new employee; discarding a draft deletes them. Adding or removing a document counts as
+      filling in the onboarding.</li>
     <li>The new joiner cannot sign in until the onboarding is approved.</li>
     <li>On approval the employee becomes <b>Active</b> with the requested role. The approver must hold every permission
       that role gives; <b>HR</b> or <b>Super Admin</b> as the role needs a Super Admin to approve.</li>
@@ -132,7 +138,8 @@ stateDiagram-v2
       <li>The joining-form link never expires and the due date is not enforced — the backend must expire it.</li>
       <li>Statutory salary figures are indicative; payroll must confirm the rates before the first pay run.</li>
       <li>The visa tracker, asset choices and reminder settings live only in the draft and are never saved to the employee.</li>
-      <li>Uploaded files (wizard and joining form) are recorded by name only.</li>
+      <li>The wizard's documents are stored by the backend since 8 Dec 2026; the page records names only until it is
+        connected. Uploads in the joining form wait for the joining form itself.</li>
     </ul>
   </div>
 </section>
