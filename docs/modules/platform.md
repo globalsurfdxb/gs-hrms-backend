@@ -182,5 +182,6 @@ the server → 502 `mail.send_failed` (the job retries). Callers send from a job
 typed event from its `*.public.ts`, others listen with `@OnEvent`, without importing each other's internals. Emit
 after the transaction commits.
 
-**Files — to do.** Blob with user-delegation SAS and Defender scan gate. **PDF — done** (hiring 6a): Gotenberg with
+**Files — Dropbox for now** (decision 2026-12-08, [files.md](../files.md)); a local disk store in development and
+tests. Blob with a Defender scan gate when the backend moves to Azure. **PDF — done** (hiring 6a): Gotenberg with
 JavaScript disabled and no network.

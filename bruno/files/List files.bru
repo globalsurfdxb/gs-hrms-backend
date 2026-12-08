@@ -1,0 +1,23 @@
+meta {
+  name: List files
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/files
+  body: none
+  auth: none
+}
+
+docs {
+  Your own files, newest first. Add `?ownerEmployeeId=<uuid>` for an employee in your view scope (404 outside it).
+  Employee files only — an onboarding case's documents are served by the onboarding routes.
+}
+
+tests {
+  test("lists files", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body).to.be.an("array");
+  });
+}

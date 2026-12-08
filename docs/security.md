@@ -47,6 +47,9 @@ Target: **OWASP ASVS Level 2**. The system stores identity documents, bank and s
   every reveal is audited.
 - **Files**: private container, random blob names, permission check before issuing a ≤5-minute user-delegation
   SAS, Defender for Storage malware scan before a file becomes downloadable, content-type sniffing, size limits.
+  **Until the move to Azure** (decision 2026-12-08, [files.md](files.md)): a private Dropbox App Folder, files
+  streamed through the API after the permission check, type and size checks — and no malware scan, an accepted
+  temporary risk that includes identity documents.
 - **Logs**: pino redacts cookies and auth headers. Never log bodies or personal data.
 - **Non-production** uses fictional seed data only. Production data is never copied to dev/staging.
 - **Retention**: candidate data deleted/anonymised after the consent period; audit kept per policy.

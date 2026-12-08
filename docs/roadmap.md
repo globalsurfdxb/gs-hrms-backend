@@ -35,7 +35,8 @@ To do:
 - [ ] `core/jobs`: pg-boss setup, worker process flag, job conventions
 - [ ] `core/notifications`: in-app notices (`toIds`/`toRoles`, read state), rules from DB, event listeners
 - [x] `core/files`: private employee file API + Dropbox App Folder adapter (temporary)
-- [ ] `core/files`: Azure Blob/Azurite adapter, malware scan-status gate, user-delegation SAS
+- [x] `core/files`: local disk store for development and tests; files owned by a module (onboarding documents)
+- [ ] `core/files`: Azure Blob/Azurite adapter, malware scan-status gate — parked, Dropbox for now (2026-12-08)
 - [ ] `core/mail`: SMTP (Mailpit) locally, Microsoft Graph in Azure, mail log
 - [ ] `core/pdf`: Gotenberg client, HTML template rendering
 - [x] `/admin/audit` read API with filters and CSV export

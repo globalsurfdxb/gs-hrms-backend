@@ -1,9 +1,14 @@
 # Secret scan config, read by gitleaks in CI (.github/workflows/ci.yml).
-# Keep the default rules; only allow values that are public by design.
+# Keep the default rules; only allow values that are public by design — each one exactly, never a pattern.
 
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Azurite emulator key: Microsoft's documented, public development key (local only)"
-regexes = ['''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''']
+description = "Values public by design: the Azurite emulator key and fictional ids in tests"
+regexes = [
+  # Azurite emulator key: Microsoft's documented, public development key (local only).
+  '''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''',
+  # Fictional storage key (a UUID) in src/core/files/application/file-rules.spec.ts.
+  '''0190b1c2-7d4e-4a5b-9c6d-7e8f9a0b1c2d''',
+]

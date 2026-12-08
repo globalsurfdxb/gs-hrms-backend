@@ -81,7 +81,7 @@ npm run check             # prettier, oxlint, architecture rules, typecheck, uni
 | [docs/conventions.md](docs/conventions.md)                   | Code, API, database and testing conventions                          |
 | [docs/security.md](docs/security.md)                         | Security model and checklist                                         |
 | [docs/api-guide.md](docs/api-guide.md)                       | How to read and test the API (Swagger UI, Bruno)                     |
-| [docs/files.md](docs/files.md)                               | Private file API, temporary Dropbox setup, Azure migration           |
+| [docs/files.md](docs/files.md)                               | Private file API: Dropbox (for now), local dev store, Azure later    |
 | [flow/](flow/)                                               | Flow diagrams (PDF) of every module, in plain language               |
 | [docs/frontend-integration.md](docs/frontend-integration.md) | How the Next.js app calls the API                                    |
 | [docs/roadmap.md](docs/roadmap.md)                           | Phases, Phase 0 backlog, open decisions                              |

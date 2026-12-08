@@ -1,0 +1,37 @@
+meta {
+  name: Upload file
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/files
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:multipart-form {
+  file: @file(files/sample.pdf)
+}
+
+script:post-response {
+  if (res.status === 201) bru.setEnvVar("fileId", res.body.id);
+}
+
+docs {
+  Any signed-in user uploads a file for themselves; add an `ownerEmployeeId` field to upload for an employee in your
+  edit scope (Team Lead: direct reports; HR, Office Admin, Super Admin: anyone). PDF, PNG, JPG, DOC or DOCX up to
+  10 MB. Needs FILE_STORAGE_PROVIDER=local (development) or dropbox — 503 file.storage_disabled otherwise.
+  Saves the id in `fileId`.
+}
+
+tests {
+  test("uploaded (201)", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.fileName).to.equal("sample.pdf");
+  });
+}

@@ -48,7 +48,11 @@ export const envSchema = z
 
     AZURE_STORAGE_CONNECTION_STRING: z.string().optional(),
     AZURE_STORAGE_ACCOUNT_URL: z.string().optional(),
-    FILE_STORAGE_PROVIDER: z.enum(['disabled', 'dropbox']).default('disabled'),
+    /** Private files (core/files, docs/files.md): where new files are stored. `local` = a folder on this machine, for
+        development and tests only (refused in production). */
+    FILE_STORAGE_PROVIDER: z.enum(['disabled', 'dropbox', 'local']).default('disabled'),
+    /** The local store's folder (git-ignored). */
+    FILE_LOCAL_DIR: z.string().min(1).default('.local-files'),
     DROPBOX_APP_KEY: z.string().optional(),
     DROPBOX_APP_SECRET: z.string().optional(),
     DROPBOX_REFRESH_TOKEN: z.string().optional(),
@@ -76,6 +80,12 @@ export const envSchema = z
     if (e.NODE_ENV !== 'production') return;
     if (e.AUTH_DEV_LOGIN)
       ctx.addIssue({ code: 'custom', path: ['AUTH_DEV_LOGIN'], message: 'dev login must be off in production' });
+    if (e.FILE_STORAGE_PROVIDER === 'local')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FILE_STORAGE_PROVIDER'],
+        message: 'the local file store is for development and tests only',
+      });
     // Microsoft sign-in (ENTRA_*) is optional for now: the email + password form is the way in until it is set up.
     if (!e.APP_ORIGIN.startsWith('https://'))
       ctx.addIssue({ code: 'custom', path: ['APP_ORIGIN'], message: 'must be https in production' });
