@@ -249,9 +249,12 @@ export function assertNotOwnSubmission(submittedById: string | null, deciderId: 
   }
 }
 
-/** The people who typed into the case: everyone with a `saved` event on it. */
+/** Events that put data into the case: a save, and adding or removing a document (O3). */
+export const EDITING_ACTIONS: ReadonlySet<string> = new Set(['saved', 'document_added', 'document_removed']);
+
+/** The people who put data into the case: everyone with a save or a document change on it. */
 export const editorsOf = (events: readonly { action: string; actorId: string | null }[]): Set<string> =>
-  new Set(events.filter((e) => e.action === 'saved' && e.actorId).map((e) => e.actorId!));
+  new Set(events.filter((e) => EDITING_ACTIONS.has(e.action) && e.actorId).map((e) => e.actorId!));
 
 /** BR-ONB-014: nobody approves data they entered themselves — anyone who ever saved the case (security check of
     O1b, M1). They may still send it back. */

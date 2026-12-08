@@ -1,0 +1,24 @@
+meta {
+  name: Download document
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/documents/nda
+  body: none
+  auth: none
+}
+
+docs {
+  Streams the case's Signed NDA as an attachment (no storage link), audited. Needs Onboarding → View; identity
+  documents also need Identity & bank → View, pay documents Salary → View. 404 document.not_found when the slot is
+  empty.
+}
+
+tests {
+  test("downloaded (200), never cached", function () {
+    expect(res.status).to.equal(200);
+    expect(res.headers["cache-control"]).to.equal("private, no-store");
+  });
+}

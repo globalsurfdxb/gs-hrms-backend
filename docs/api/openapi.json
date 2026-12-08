@@ -13300,6 +13300,376 @@
           "Onboarding"
         ]
       }
+    },
+    "/api/onboarding/{id}/documents/{slot}": {
+      "post": {
+        "description": "Needs Onboarding → Edit; a DRAFT or SENT_BACK case (409 onboarding.not_editable). A slot's `needs` adds Identity & bank (passport, Emirates ID, visa, labour card, driving licence, Aadhaar, PAN, bank statement) or Salary (offer letter, employment contract, target incentive) — 403 onboarding.identity_bank_required / onboarding.salary_required. Multipart form field `file`: PDF, PNG, JPG, DOC or DOCX up to 10 MB (400 file.type_not_allowed, 413 file.too_large); photo slots take PNG or JPG only (400 onboarding.photo_type). One file per slot: 409 onboarding.document_exists when it is taken — remove it first. Does not change the case’s updatedAt, so it never conflicts with saving the wizard. Returns the slots and the required count (D10: a warning only — submit and approval are never refused for a missing document).",
+        "operationId": "OnboardingDocumentsController_upload",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "description": "A slot of the case's location list (documents.slots[].slot in the case): e.g. passport-front, passport-back, emirates-id, aadhaar-front, offer-letter, passport-photo. Anything else is 404 document.not_found.",
+            "schema": {
+              "example": "passport-front",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingDocumentSlotsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Upload a document to a slot",
+        "tags": [
+          "Onboarding"
+        ]
+      },
+      "get": {
+        "description": "Needs Onboarding → View. A slot's `needs` adds Identity & bank (passport, Emirates ID, visa, labour card, driving licence, Aadhaar, PAN, bank statement) or Salary (offer letter, employment contract, target incentive) — 403 onboarding.identity_bank_required / onboarding.salary_required. Any status, until a discarded case’s files are deleted. Streamed through the API as an attachment, never as a storage link; audited (file.downloaded). 404 document.not_found when the slot is empty.",
+        "operationId": "OnboardingDocumentsController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "description": "A slot of the case's location list (documents.slots[].slot in the case): e.g. passport-front, passport-back, emirates-id, aadhaar-front, offer-letter, passport-photo. Anything else is 404 document.not_found.",
+            "schema": {
+              "example": "passport-front",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Download a document",
+        "tags": [
+          "Onboarding"
+        ]
+      },
+      "delete": {
+        "description": "Needs Onboarding → Edit; a DRAFT or SENT_BACK case (409 onboarding.not_editable). A slot's `needs` adds Identity & bank (passport, Emirates ID, visa, labour card, driving licence, Aadhaar, PAN, bank statement) or Salary (offer letter, employment contract, target incentive) — 403 onboarding.identity_bank_required / onboarding.salary_required. The file and its stored bytes are deleted; audited. 404 document.not_found when the slot is empty. Returns the slots and the required count.",
+        "operationId": "OnboardingDocumentsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "description": "A slot of the case's location list (documents.slots[].slot in the case): e.g. passport-front, passport-back, emirates-id, aadhaar-front, offer-letter, passport-photo. Anything else is 404 document.not_found.",
+            "schema": {
+              "example": "passport-front",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingDocumentSlotsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Remove a document",
+        "tags": [
+          "Onboarding"
+        ]
+      }
     }
   },
   "info": {
@@ -23716,9 +24086,146 @@
           "preview"
         ]
       },
+      "OnboardingDocumentFileResponse": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "example": "passport-front.pdf"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "application/pdf"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 182044
+          },
+          "uploadedAt": {
+            "type": "string",
+            "example": "2026-12-08T10:15:00.000Z"
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
+      "OnboardingDocumentSlotResponse": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "example": "passport-front",
+            "description": "Slot key, used in the document routes"
+          },
+          "document": {
+            "type": "string",
+            "example": "Passport Copy",
+            "description": "The document's name in the location's list (the key of expiries and details)"
+          },
+          "label": {
+            "type": "string",
+            "example": "Passport Copy: Front page"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Counts towards \"n of m required\" (D10: a warning, never a refusal)"
+          },
+          "needs": {
+            "type": "string",
+            "enum": [
+              "identityBank",
+              "salary"
+            ],
+            "nullable": true,
+            "description": "Also needs Identity & bank or Salary: View to download, Edit to upload or remove"
+          },
+          "imageOnly": {
+            "type": "boolean",
+            "description": "PNG or JPG only (photos)"
+          },
+          "uploaded": {
+            "type": "boolean"
+          },
+          "file": {
+            "nullable": true,
+            "description": "null when nothing is uploaded, or when you may not download this slot",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingDocumentFileResponse"
+              }
+            ]
+          },
+          "canDownload": {
+            "type": "boolean",
+            "description": "You may download it (uploaded; Onboarding → View, plus `needs` → View)"
+          },
+          "canChange": {
+            "type": "boolean",
+            "description": "You may upload or remove (DRAFT or SENT_BACK; Onboarding → Edit, plus `needs` → Edit)"
+          }
+        },
+        "required": [
+          "slot",
+          "document",
+          "label",
+          "required",
+          "needs",
+          "imageOnly",
+          "uploaded",
+          "file",
+          "canDownload",
+          "canChange"
+        ]
+      },
+      "RequiredDocumentsResponse": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 10,
+            "description": "Required documents in the list; a two-sided one counts once"
+          },
+          "uploaded": {
+            "type": "number",
+            "example": 7,
+            "description": "Complete (both sides of a two-sided one)"
+          },
+          "missing": {
+            "example": [
+              "Labour Card",
+              "Residence Visa",
+              "Emirates ID"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "uploaded",
+          "missing"
+        ]
+      },
       "OnboardingDocumentsResponse": {
         "type": "object",
         "properties": {
+          "slots": {
+            "description": "The location's list, in the wizard's order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingDocumentSlotResponse"
+            }
+          },
+          "required": {
+            "$ref": "#/components/schemas/RequiredDocumentsResponse"
+          },
           "expiries": {
             "type": "object",
             "example": {
@@ -23760,6 +24267,8 @@
           }
         },
         "required": [
+          "slots",
+          "required",
           "expiries",
           "details",
           "notifyEmployee",
@@ -24326,6 +24835,25 @@
         "required": [
           "updatedAt",
           "note"
+        ]
+      },
+      "OnboardingDocumentSlotsResponse": {
+        "type": "object",
+        "properties": {
+          "slots": {
+            "description": "The location's list, in the wizard's order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingDocumentSlotResponse"
+            }
+          },
+          "required": {
+            "$ref": "#/components/schemas/RequiredDocumentsResponse"
+          }
+        },
+        "required": [
+          "slots",
+          "required"
         ]
       }
     }

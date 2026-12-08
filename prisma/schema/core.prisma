@@ -114,8 +114,10 @@ model StoredFile {
   sizeBytes       Int                 @map("size_bytes")
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  owner      Employee? @relation("FileOwner", fields: [ownerEmployeeId], references: [id], onDelete: Cascade)
-  uploadedBy Employee  @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  owner              Employee?           @relation("FileOwner", fields: [ownerEmployeeId], references: [id], onDelete: Cascade)
+  uploadedBy         Employee            @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  /// Set when the file is an onboarding case's document (purpose ONBOARDING_DOCUMENT).
+  onboardingDocument OnboardingDocument?
 
   @@index([ownerEmployeeId, createdAt])
   @@index([uploadedById])

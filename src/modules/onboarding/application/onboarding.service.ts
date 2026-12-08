@@ -61,6 +61,8 @@ import {
   requiredProblems,
   type SubmitProblem,
 } from '../domain/submit.rules.js';
+import { slotsNotIn } from '../domain/documents.js';
+import { documentsView, OnboardingDocumentsService } from './onboarding-documents.service.js';
 import { toNewEmployee } from './new-employee.mapper.js';
 import { OnboardingRepository, type CaseRecord } from '../infrastructure/onboarding.repository.js';
 
@@ -84,11 +86,15 @@ export class OnboardingService implements OnModuleInit {
     private readonly locations: LocationsService,
     private readonly cipher: FieldCipher,
     private readonly employees: EmployeesOnboardingWriter,
+    private readonly documents: OnboardingDocumentsService,
   ) {}
 
-  /** BR-ONB-009: when Hiring withdraws an acceptance, the offer's draft is discarded in Hiring's transaction. */
+  /** BR-ONB-009: when Hiring withdraws an acceptance, the offer's draft is discarded in Hiring's transaction; its
+      files are deleted by a job once that has committed. */
   onModuleInit() {
-    this.hiring.onAcceptanceWithdrawn((offerId, actor, tx) => this.cases.discardForOffer(tx, offerId, actor));
+    this.hiring.onAcceptanceWithdrawn(async (offerId, actor, tx) => {
+      if (await this.cases.discardForOffer(tx, offerId, actor)) await this.documents.purgeLater();
+    });
   }
 
   async list(q: ListOnboardingQuery): Promise<OnboardingListResponse> {
@@ -202,6 +208,19 @@ export class OnboardingService implements OnModuleInit {
         throw conflict('onboarding.location_from_offer', 'The work location comes from the offer');
       }
       const loc = await this.location(dto.locationId);
+      // Uploaded files stay when the new location's list has their slot; any other must be removed first (O3).
+      const stranded = slotsNotIn(
+        loc.template,
+        before.documents.map((d) => d.slot),
+      );
+      if (stranded.length) {
+        throw new AppError(
+          'onboarding.documents_not_in_location',
+          'Remove the uploaded documents the new work location does not use first',
+          409,
+          { slots: stranded },
+        );
+      }
       const moved = afterLocationChange(draft);
       // A move clears identity, bank, document details and salary: only someone who may change them may do that.
       if (
@@ -295,6 +314,7 @@ export class OnboardingService implements OnModuleInit {
     }
     stale(before, q.updatedAt);
     await this.cases.discard(before, null, actorOf(user));
+    if (before.documents.length) await this.documents.purgeSoon();
   }
 
   /** BR-ONB-010/011/012/015: every step checked; the employee (ONBOARDING, role Employee, GS-NNN) is created with
@@ -315,6 +335,7 @@ export class OnboardingService implements OnModuleInit {
         }
         return { id: e.id, code: e.employeeCode };
       },
+      (tx, employeeId, fileIds) => this.documents.adopt(tx, employeeId, fileIds, actor),
       actor,
     );
     return this.response(saved, user);
@@ -492,6 +513,7 @@ export class OnboardingService implements OnModuleInit {
               }
             : null,
       documents: {
+        ...documentsView(c, user),
         expiries: docs?.expiries ?? {},
         details: idView
           ? Object.fromEntries(Object.entries(docs?.details ?? {}).map(([k, v]) => [k, shown(v)!]))

@@ -1,0 +1,29 @@
+meta {
+  name: Remove document
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/documents/nda
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Removes the case's Signed NDA: the file and its stored bytes are deleted, audited. Needs Onboarding → Edit and a
+  DRAFT or SENT_BACK case (plus Identity & bank or Salary → Edit for those documents). 404 document.not_found when
+  the slot is empty.
+}
+
+tests {
+  test("removed (200)", function () {
+    expect(res.status).to.equal(200);
+    const nda = res.body.slots.find((s) => s.slot === "nda");
+    expect(nda.uploaded).to.equal(false);
+  });
+}

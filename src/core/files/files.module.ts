@@ -12,6 +12,7 @@ import { LocalDiskStorageProvider } from './infrastructure/local-disk-storage.pr
 import { FilesRepository } from './infrastructure/files.repository.js';
 import { FilesController } from './api/files.controller.js';
 import { FilesService } from './application/files.service.js';
+import { ModuleFilesService } from './application/module-files.service.js';
 
 const CURRENT: Record<Env['FILE_STORAGE_PROVIDER'], StorageProviderName | null> = {
   disabled: null,
@@ -31,8 +32,15 @@ function fileStores(config: ConfigService<Env, true>): FileStores {
   return new FileStores(stores, CURRENT[config.get('FILE_STORAGE_PROVIDER', { infer: true })]);
 }
 
+/** Employee files (`/api/files`) and, for modules, `ModuleFilesService` (their own files, served by their routes). */
 @Module({
   controllers: [FilesController],
-  providers: [FilesService, FilesRepository, { provide: FILE_STORES, inject: [ConfigService], useFactory: fileStores }],
+  providers: [
+    FilesService,
+    ModuleFilesService,
+    FilesRepository,
+    { provide: FILE_STORES, inject: [ConfigService], useFactory: fileStores },
+  ],
+  exports: [ModuleFilesService],
 })
 export class FilesModule {}

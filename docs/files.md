@@ -62,6 +62,17 @@ types — never file names or contents).
 `ownerEmployeeId` may be null) are never served by `/api/files`; the module's own routes serve them under its
 permissions. A database check keeps every `EMPLOYEE_FILE` tied to an employee.
 
+Modules use `ModuleFilesService` (exported by `FilesModule`, `application/module-files.service.ts`):
+
+- upload — `checkUpload`, then `put` (bytes into the current store), then `record` inside the module's own
+  transaction (file row + audit row with the module's change); `abandon` the bytes if that transaction fails;
+- delete — `remove` as the last step of the module's transaction: the row and its audit row, then the bytes, so a
+  failed delete rolls everything back and deleting again is safe;
+- read — `read` (bytes, then a `file.downloaded` audit row); `assignOwner` hands files to an employee
+  (`file.owner_assigned`).
+
+Onboarding (O3) is the first user: `/api/onboarding/:id/documents/:slot` (`docs/modules/onboarding-offboarding.md`).
+
 ## Later: Azure Blob
 
 When the backend moves to Azure: add an Azure Blob provider behind `FileStorageProvider` (Managed Identity, private

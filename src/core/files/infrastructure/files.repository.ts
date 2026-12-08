@@ -11,7 +11,13 @@ export interface FileAuditContext {
   ip?: string;
 }
 
-/* Audit rows hold ids, sizes and types — never file names or contents. */
+export type NewStoredFile = Prisma.StoredFileUncheckedCreateInput & { id: string; purpose: FilePurpose };
+
+type Tx = Prisma.TransactionClient;
+
+/* Audit rows hold ids, sizes and types — never file names or contents. The `…In(tx)` methods write inside a
+   transaction the caller (a module's repository) opened, so the file row, its audit row and the module's own change
+   commit together. */
 @Injectable()
 export class FilesRepository {
   constructor(
@@ -35,46 +41,76 @@ export class FilesRepository {
     return this.prisma.storedFile.findFirst({ where: { id, purpose: 'EMPLOYEE_FILE' } });
   }
 
-  create(data: Prisma.StoredFileUncheckedCreateInput & { id: string; purpose: FilePurpose }, ctx: FileAuditContext) {
-    return this.prisma.$transaction(async (tx) => {
-      const file = await tx.storedFile.create({ data });
-      await this.audit.record(
-        {
-          actor: ctx.actor,
-          module: AUDIT_MODULE[file.purpose],
-          action: 'file.uploaded',
-          entityType: 'file',
-          entityId: file.id,
-          after: {
-            purpose: file.purpose,
-            ownerEmployeeId: file.ownerEmployeeId,
-            sizeBytes: file.sizeBytes,
-            contentType: file.contentType,
-          },
-          ip: ctx.ip,
+  create(data: NewStoredFile, ctx: FileAuditContext) {
+    return this.prisma.$transaction((tx) => this.createIn(tx, data, ctx));
+  }
+
+  async createIn(tx: Tx, data: NewStoredFile, ctx: FileAuditContext): Promise<StoredFile> {
+    const file = await tx.storedFile.create({ data });
+    await this.audit.record(
+      {
+        actor: ctx.actor,
+        module: AUDIT_MODULE[file.purpose],
+        action: 'file.uploaded',
+        entityType: 'file',
+        entityId: file.id,
+        after: {
+          purpose: file.purpose,
+          ownerEmployeeId: file.ownerEmployeeId,
+          sizeBytes: file.sizeBytes,
+          contentType: file.contentType,
         },
-        tx,
-      );
-      return file;
-    });
+        ip: ctx.ip,
+      },
+      tx,
+    );
+    return file;
   }
 
   remove(file: StoredFile, ctx: FileAuditContext) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.storedFile.delete({ where: { id: file.id } });
+    return this.prisma.$transaction((tx) => this.removeIn(tx, file, ctx));
+  }
+
+  async removeIn(tx: Tx, file: StoredFile, ctx: FileAuditContext): Promise<void> {
+    await tx.storedFile.delete({ where: { id: file.id } });
+    await this.audit.record(
+      {
+        actor: ctx.actor,
+        module: AUDIT_MODULE[file.purpose],
+        action: 'file.deleted',
+        entityType: 'file',
+        entityId: file.id,
+        before: { purpose: file.purpose, ownerEmployeeId: file.ownerEmployeeId },
+        ip: ctx.ip,
+      },
+      tx,
+    );
+  }
+
+  /** A module's files that belong to no employee yet now belong to this one (an onboarding case's submit). */
+  async assignOwnerIn(tx: Tx, fileIds: string[], ownerEmployeeId: string, ctx: FileAuditContext): Promise<number> {
+    const files = await tx.storedFile.findMany({
+      where: { id: { in: fileIds }, purpose: { not: 'EMPLOYEE_FILE' }, ownerEmployeeId: null },
+      select: { id: true, purpose: true },
+    });
+    if (!files.length) return 0;
+    await tx.storedFile.updateMany({ where: { id: { in: files.map((f) => f.id) } }, data: { ownerEmployeeId } });
+    for (const file of files) {
       await this.audit.record(
         {
           actor: ctx.actor,
           module: AUDIT_MODULE[file.purpose],
-          action: 'file.deleted',
+          action: 'file.owner_assigned',
           entityType: 'file',
           entityId: file.id,
-          before: { purpose: file.purpose, ownerEmployeeId: file.ownerEmployeeId },
+          before: { ownerEmployeeId: null },
+          after: { purpose: file.purpose, ownerEmployeeId },
           ip: ctx.ip,
         },
         tx,
       );
-    });
+    }
+    return files.length;
   }
 
   recordDownload(file: StoredFile, ctx: FileAuditContext) {

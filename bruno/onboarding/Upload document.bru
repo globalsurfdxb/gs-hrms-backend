@@ -1,0 +1,37 @@
+meta {
+  name: Upload document
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/documents/nda
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:multipart-form {
+  file: @file(files/sample.pdf)
+}
+
+docs {
+  Uploads the Signed NDA of the case in `onboardingId` (change the last path segment for another slot; the case's
+  `documents.slots[].slot` lists them for its location). Needs Onboarding → Edit and a DRAFT or SENT_BACK case.
+  Identity documents (passport, Emirates ID, visa, labour card, driving licence, Aadhaar, PAN, bank statement) also
+  need Identity & bank → Edit; the offer letter, employment contract and target incentive need Salary → Edit. PDF,
+  PNG, JPG, DOC or DOCX up to 10 MB; photos PNG or JPG. One file per slot: 409 onboarding.document_exists — remove it
+  first. Needs FILE_STORAGE_PROVIDER=local (development) or dropbox (503 file.storage_disabled otherwise).
+}
+
+tests {
+  test("uploaded (201), counted", function () {
+    expect(res.status).to.equal(201);
+    const nda = res.body.slots.find((s) => s.slot === "nda");
+    expect(nda.uploaded).to.equal(true);
+    expect(res.body.required.total).to.be.a("number");
+  });
+}
