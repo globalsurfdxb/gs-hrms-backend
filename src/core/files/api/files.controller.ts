@@ -31,7 +31,8 @@ import type { AuthUser, HrmsRequest } from '../../auth/auth-user.js';
 import { CurrentUser } from '../../auth/current-user.decorator.js';
 import { ApiErrors } from '../../http/api-docs.js';
 import { SignedIn } from '../../iam/access.decorators.js';
-import { MAX_FILE_BYTES, FilesService, type MultipartUpload } from '../application/files.service.js';
+import { MAX_FILE_BYTES, type MultipartUpload } from '../application/file-rules.js';
+import { FilesService } from '../application/files.service.js';
 import { FileResponse } from './file.response.js';
 import { UploadFileDto } from './upload-file.dto.js';
 
@@ -43,15 +44,21 @@ export class FilesController {
 
   @SignedIn()
   @Get()
-  @ApiOperation({ summary: 'List files in the signed-in user’s employee scope' })
+  @ApiOperation({
+    summary: 'List an employee’s files',
+    description:
+      'Any signed-in user: their own files, or (ownerEmployeeId) those of an employee in their view scope; 404 ' +
+      'outside it. Newest first. Employee files only: documents that belong to a module (an onboarding case) are ' +
+      'served by that module.',
+  })
   @ApiQuery({ name: 'ownerEmployeeId', required: false, format: 'uuid' })
   @ApiOkResponse({ type: FileResponse, isArray: true })
   @ApiErrors(401, 404)
-  list(
+  async list(
     @CurrentUser() user: AuthUser,
     @Query('ownerEmployeeId', new ParseUUIDPipe({ optional: true })) ownerEmployeeId?: string,
-  ) {
-    return this.files.list(user, ownerEmployeeId);
+  ): Promise<FileResponse[]> {
+    return (await this.files.list(user, ownerEmployeeId)).map((file) => FileResponse.from(file));
   }
 
   @SignedIn()
@@ -64,8 +71,9 @@ export class FilesController {
   @ApiOperation({
     summary: 'Upload a private employee file',
     description:
-      'Multipart form field `file`. PDF, PNG, JPG, DOC, and DOCX up to 10 MB. ' +
-      'Omit ownerEmployeeId to upload for yourself. Files are stored privately and served only after employee-scope checks.',
+      'Any signed-in user, for themselves (omit ownerEmployeeId) or for an employee in their edit scope (404 ' +
+      'outside it). Multipart form field `file`: PDF, PNG, JPG, DOC or DOCX up to 10 MB; the extension, type and ' +
+      'first bytes must agree. Stored privately (Dropbox; a local folder in development); audited.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -79,22 +87,27 @@ export class FilesController {
     },
   })
   @ApiCreatedResponse({ type: FileResponse })
-  @ApiErrors(400, 401, 404, 413, 503)
-  upload(
+  @ApiErrors(400, 401, 404, 413, 502, 503)
+  async upload(
     @UploadedFile() file: MultipartUpload | undefined,
     @Body() dto: UploadFileDto,
     @CurrentUser() user: AuthUser,
     @Req() req: HrmsRequest,
-  ) {
-    return this.files.upload(file, dto.ownerEmployeeId, user, req.ip);
+  ): Promise<FileResponse> {
+    return FileResponse.from(await this.files.upload(file, dto.ownerEmployeeId, user, req.ip));
   }
 
   @SignedIn()
   @Get(':id/download')
-  @ApiOperation({ summary: 'Download a file after checking the caller’s employee scope' })
+  @ApiOperation({
+    summary: 'Download a file',
+    description:
+      'Any signed-in user, for a file of an employee in their view scope (404 otherwise). Streamed through the API ' +
+      'as an attachment, never as a storage link; audited.',
+  })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOkResponse({ description: 'File bytes', schema: { type: 'string', format: 'binary' } })
-  @ApiErrors(401, 404, 503)
+  @ApiErrors(401, 404, 502, 503)
   async download(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,
@@ -118,10 +131,13 @@ export class FilesController {
   @SignedIn()
   @Delete(':id')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Delete a file in the caller’s employee scope' })
+  @ApiOperation({
+    summary: 'Delete a file',
+    description: 'Any signed-in user, for a file of an employee in their edit scope (404 otherwise). Audited.',
+  })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiNoContentResponse()
-  @ApiErrors(401, 404, 503)
+  @ApiErrors(401, 404, 502, 503)
   async delete(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,

@@ -1276,6 +1276,7 @@
     },
     "/api/files": {
       "get": {
+        "description": "Any signed-in user: their own files, or (ownerEmployeeId) those of an employee in their view scope; 404 outside it. Newest first. Employee files only: documents that belong to a module (an onboarding case) are served by that module.",
         "operationId": "FilesController_list",
         "parameters": [
           {
@@ -1328,13 +1329,13 @@
             "cookie": []
           }
         ],
-        "summary": "List files in the signed-in user’s employee scope",
+        "summary": "List an employee’s files",
         "tags": [
           "Files"
         ]
       },
       "post": {
-        "description": "Multipart form field `file`. PDF, PNG, JPG, DOC, and DOCX up to 10 MB. Omit ownerEmployeeId to upload for yourself. Files are stored privately and served only after employee-scope checks.",
+        "description": "Any signed-in user, for themselves (omit ownerEmployeeId) or for an employee in their edit scope (404 outside it). Multipart form field `file`: PDF, PNG, JPG, DOC or DOCX up to 10 MB; the extension, type and first bytes must agree. Stored privately (Dropbox; a local folder in development); audited.",
         "operationId": "FilesController_upload",
         "parameters": [],
         "requestBody": {
@@ -1411,6 +1412,16 @@
               }
             }
           },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
@@ -1435,6 +1446,7 @@
     },
     "/api/files/{id}/download": {
       "get": {
+        "description": "Any signed-in user, for a file of an employee in their view scope (404 otherwise). Streamed through the API as an attachment, never as a storage link; audited.",
         "operationId": "FilesController_download",
         "parameters": [
           {
@@ -1479,6 +1491,16 @@
               }
             }
           },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
@@ -1495,7 +1517,7 @@
             "cookie": []
           }
         ],
-        "summary": "Download a file after checking the caller’s employee scope",
+        "summary": "Download a file",
         "tags": [
           "Files"
         ]
@@ -1503,6 +1525,7 @@
     },
     "/api/files/{id}": {
       "delete": {
+        "description": "Any signed-in user, for a file of an employee in their edit scope (404 otherwise). Audited.",
         "operationId": "FilesController_delete",
         "parameters": [
           {
@@ -1539,6 +1562,16 @@
               }
             }
           },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Feature not configured yet, or a service it needs is unavailable",
             "content": {
@@ -1555,7 +1588,7 @@
             "cookie": []
           }
         ],
-        "summary": "Delete a file in the caller’s employee scope",
+        "summary": "Delete a file",
         "tags": [
           "Files"
         ]
@@ -13830,13 +13863,16 @@
             "format": "uuid"
           },
           "fileName": {
-            "type": "string"
+            "type": "string",
+            "example": "Passport.pdf"
           },
           "contentType": {
-            "type": "string"
+            "type": "string",
+            "example": "application/pdf"
           },
           "sizeBytes": {
-            "type": "number"
+            "type": "number",
+            "example": 182044
           },
           "uploadedAt": {
             "format": "date-time",

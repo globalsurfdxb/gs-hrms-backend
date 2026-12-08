@@ -1,0 +1,23 @@
+meta {
+  name: Download file
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/files/{{fileId}}/download
+  body: none
+  auth: none
+}
+
+docs {
+  Streams the file from `Upload file` as an attachment (no storage link), audited. Employees in your view scope only
+  (404 otherwise).
+}
+
+tests {
+  test("downloaded (200), never cached", function () {
+    expect(res.status).to.equal(200);
+    expect(res.headers["cache-control"]).to.equal("private, no-store");
+  });
+}

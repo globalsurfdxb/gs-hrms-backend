@@ -41,3 +41,16 @@ describe('database URLs', () => {
     expect(() => validateEnv({ ...rest, DIRECT_DATABASE_URL: 'postgresql://u:s3cret@x/db' })).not.toThrow(/s3cret/);
   });
 });
+
+describe('file storage', () => {
+  const development = { ...production, NODE_ENV: 'development', APP_ORIGIN: 'http://localhost:3000' };
+
+  it('keeps the local disk store to development and tests', () => {
+    expect(validateEnv({ ...development, FILE_STORAGE_PROVIDER: 'local' }).FILE_LOCAL_DIR).toBe('.local-files');
+    expect(() => validateEnv({ ...production, FILE_STORAGE_PROVIDER: 'local' })).toThrow(/FILE_STORAGE_PROVIDER/);
+  });
+
+  it('needs the Dropbox credentials for Dropbox', () => {
+    expect(() => validateEnv({ ...production, FILE_STORAGE_PROVIDER: 'dropbox' })).toThrow(/DROPBOX_REFRESH_TOKEN/);
+  });
+});

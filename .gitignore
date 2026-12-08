@@ -32,3 +32,6 @@ tmp/
 
 # personal Docker overrides (e.g. Postgres on another port)
 docker-compose.override.yml
+
+# development / test file store (core/files, FILE_STORAGE_PROVIDER=local) — may hold uploaded documents
+.local-files/

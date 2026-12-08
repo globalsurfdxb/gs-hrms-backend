@@ -81,11 +81,23 @@ model AuditLog {
   @@map("audit_logs")
 }
 
+/// LOCAL: the development and test disk store (refused in production).
 enum FileStorageProvider {
   DROPBOX
   AZURE_BLOB
+  LOCAL
 
   @@map("file_storage_provider")
+}
+
+/// What a file is for. EMPLOYEE_FILE files are the employee's own (`/api/files`) and always have an owner. A module's
+/// files (an onboarding case's documents, before the employee exists) are served only by that module's routes, under
+/// its permissions — never by `/api/files`.
+enum FilePurpose {
+  EMPLOYEE_FILE
+  ONBOARDING_DOCUMENT
+
+  @@map("file_purpose")
 }
 
 /// File bytes live in a private storage provider; the database owns authorization and provider-independent metadata.
@@ -93,15 +105,17 @@ model StoredFile {
   id              String              @id @default(uuid(7)) @db.Uuid
   provider        FileStorageProvider
   storageKey      String              @unique @map("storage_key")
-  ownerEmployeeId String              @map("owner_employee_id") @db.Uuid
+  purpose         FilePurpose
+  /// Null only for a module's files that belong to no employee yet (CHECK: EMPLOYEE_FILE always has an owner).
+  ownerEmployeeId String?             @map("owner_employee_id") @db.Uuid
   uploadedById    String              @map("uploaded_by_id") @db.Uuid
   originalName    String              @map("original_name")
   contentType     String              @map("content_type")
   sizeBytes       Int                 @map("size_bytes")
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  owner      Employee @relation("FileOwner", fields: [ownerEmployeeId], references: [id], onDelete: Cascade)
-  uploadedBy Employee @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  owner      Employee? @relation("FileOwner", fields: [ownerEmployeeId], references: [id], onDelete: Cascade)
+  uploadedBy Employee  @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
 
   @@index([ownerEmployeeId, createdAt])
   @@index([uploadedById])

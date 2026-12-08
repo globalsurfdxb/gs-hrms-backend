@@ -1,0 +1,26 @@
+meta {
+  name: Delete file
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/files/{{fileId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Deletes the file from `Upload file` and its stored bytes, audited. Employees in your edit scope only (404
+  otherwise); a second delete is 404.
+}
+
+tests {
+  test("deleted (204)", function () {
+    expect(res.status).to.equal(204);
+  });
+}

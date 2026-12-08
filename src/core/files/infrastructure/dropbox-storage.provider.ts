@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../config/env.js';
 import { AppError } from '../../../shared/errors/app-error.js';
-import type { FileStorageProvider } from './file-storage.js';
+import { MAX_FILE_BYTES, assertStorageKey, type FileStorageProvider } from './file-storage.js';
 
 interface DropboxTokenResponse {
   access_token: string;
@@ -45,7 +45,7 @@ export class DropboxStorageProvider implements FileStorageProvider {
     );
     if (!response.ok) throw this.storageError('download');
     const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.byteLength > 10 * 1024 * 1024)
+    if (bytes.byteLength > MAX_FILE_BYTES)
       throw new AppError('file.too_large', 'The stored file exceeds the download limit', 502);
     return bytes;
   }
@@ -62,8 +62,7 @@ export class DropboxStorageProvider implements FileStorageProvider {
   }
 
   private path(key: string): string {
-    // The generated storage key is a UUID; never accept a Dropbox path from an API caller.
-    if (!/^[0-9a-f-]{36}$/i.test(key)) throw new AppError('file.invalid_key', 'Invalid file key', 400);
+    assertStorageKey(key);
     return `/${key}`;
   }
 
