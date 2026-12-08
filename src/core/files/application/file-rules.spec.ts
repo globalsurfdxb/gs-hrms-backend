@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppError } from '../../../shared/errors/app-error.js';
@@ -92,6 +92,12 @@ describe('LocalDiskStorageProvider', () => {
     await expect(store.put(key, png, 'image/png')).rejects.toMatchObject({ code: 'file.storage_failed' });
     expect(await store.get(key)).toEqual(pdf);
     await expect(store.put('../escape', pdf, 'application/pdf')).rejects.toMatchObject({ code: 'file.invalid_key' });
+  });
+
+  it('refuses to read a stored file over the download limit', async () => {
+    const store = new LocalDiskStorageProvider(dir);
+    await writeFile(join(dir, key), Buffer.alloc(MAX_FILE_BYTES + 1));
+    await expect(store.get(key)).rejects.toMatchObject({ code: 'file.too_large' });
   });
 });
 
