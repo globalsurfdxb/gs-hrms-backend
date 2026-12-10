@@ -20,10 +20,18 @@ body:json {
   }
 }
 
+script:post-response {
+  // The link is shown only in this response; keep its token for the "Hiring · Documents link (candidate)" requests.
+  if (res.status === 200 && res.body.linkUrl) {
+    bru.setVar("docsToken", res.body.linkUrl.split("/offer/documents/")[1]);
+  }
+}
+
 docs {
   Needs Offers → Edit (BR-HIR-024). Only at the HR interview or Offer stage, candidate still in the pipeline,
   before any offer. First call makes the request with the country's checklist; later calls set a new due date.
-  dueDate optional (default five days ahead), not in the past.
+  dueDate optional (default five days ahead), not in the past. Every call issues a new candidate link, returned once
+  as `linkUrl` (saved as the runtime variable `docsToken`); the earlier link stops working.
 }
 
 tests {

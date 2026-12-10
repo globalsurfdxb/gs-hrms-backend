@@ -20,6 +20,11 @@ parked until the move to Azure. Onboarding documents — including passport, Emi
 copies — go to Dropbox too. Dropbox has **no malware scan** (the type and signature checks do not detect malware), so
 this is a temporary, accepted risk: revisit it before real employee documents are stored.
 
+**Candidates' pre-offer documents (decided 2026-12-10, hiring Q18):** the same applies to the files candidates upload
+on their documents link (passport, Aadhaar, PAN, payslips of people who are not employees yet) — Dropbox, no malware
+scan, PDF / PNG / JPG only. HR downloads them through the API as attachments (`nosniff`); open them in the browser's
+viewer. Files of candidates who are not hired are deleted 90 days after the application ends (Q20).
+
 ## Local development and tests
 
 In `.env`:
@@ -59,8 +64,11 @@ bytes must agree. Uploads, downloads and deletes are audited in the same transac
 types — never file names or contents).
 
 **A module's files** (`ONBOARDING_DOCUMENT`: an onboarding case's documents, which exist before the employee does, so
-`ownerEmployeeId` may be null) are never served by `/api/files`; the module's own routes serve them under its
-permissions. A database check keeps every `EMPLOYEE_FILE` tied to an employee.
+`ownerEmployeeId` may be null; `PREOFFER_DOCUMENT`: a candidate's pre-offer documents, hiring step 5a-ii) are never
+served by `/api/files`; the module's own routes serve them under its permissions. A database check keeps every
+`EMPLOYEE_FILE` tied to an employee; another keeps an uploader employee on every file except `PREOFFER_DOCUMENT`
+(the candidate uploads those on their link — the audit actor is "Candidate (documents link)" with the IP). A module
+may accept fewer types than `checkUpload`'s default (`checkUpload(file, ['.pdf', '.png', '.jpg', '.jpeg'])`).
 
 Modules use `ModuleFilesService` (exported by `FilesModule`, `application/module-files.service.ts`):
 

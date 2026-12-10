@@ -456,34 +456,89 @@ model DocRequest {
   waivedReason  String?          @map("waived_reason")
   waivedById    String?          @map("waived_by_id") @db.Uuid
   waivedAt      DateTime?        @map("waived_at") @db.Timestamptz(3)
-  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  sentBy      Employee    @relation("DocRequestSentBy", fields: [sentById], references: [id], onDelete: Restrict)
-  waivedBy    Employee?   @relation("DocRequestWaivedBy", fields: [waivedById], references: [id], onDelete: Restrict)
-  items       DocItem[]
+  /// Step 5a-ii: the candidate's link — SHA-256 of a 256-bit token, shown once. A new one on every request, request
+  /// again and reopen; dead once VERIFIED, WAIVED or DECLINED, the application ends or an offer exists.
+  linkTokenHash   String?           @unique @map("link_token_hash") @db.VarChar(64)
+  linkIssuedAt    DateTime?         @map("link_issued_at") @db.Timestamptz(3)
+  /// First time the candidate opened the link.
+  openedAt        DateTime?         @map("opened_at") @db.Timestamptz(3)
+  submittedAt     DateTime?         @map("submitted_at") @db.Timestamptz(3)
+  /// The candidate confirmed they are willing to share the documents (BR-HIR-024). "No" is a decline.
+  willingAt       DateTime?         @map("willing_at") @db.Timestamptz(3)
+  /// BR-HIR-026: the candidate declined on the link (optional reason).
+  declineReason   String?           @map("decline_reason")
+  declinedAt      DateTime?         @map("declined_at") @db.Timestamptz(3)
+  verifiedAt      DateTime?         @map("verified_at") @db.Timestamptz(3)
+  verifiedById    String?           @map("verified_by_id") @db.Uuid
+  /// The background-verification referral (a previous manager or HR contact).
+  refName         String?           @map("ref_name") @db.VarChar(120)
+  refDesignation  String?           @map("ref_designation") @db.VarChar(120)
+  /// Digits with an optional leading +, 7–15 digits (spaces and dashes removed).
+  refPhone        String?           @map("ref_phone") @db.VarChar(16)
+  refStatus       DocReferralStatus @default(PENDING) @map("ref_status")
+  refNote         String?           @map("ref_note")
+  refVerifiedById String?           @map("ref_verified_by_id") @db.Uuid
+  refVerifiedAt   DateTime?         @map("ref_verified_at") @db.Timestamptz(3)
+  /// Q20: the files were deleted 90 days after the application ended without a hire. The record stays.
+  filesPurgedAt   DateTime?         @map("files_purged_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  sentBy        Employee    @relation("DocRequestSentBy", fields: [sentById], references: [id], onDelete: Restrict)
+  waivedBy      Employee?   @relation("DocRequestWaivedBy", fields: [waivedById], references: [id], onDelete: Restrict)
+  verifiedBy    Employee?   @relation("DocRequestVerifiedBy", fields: [verifiedById], references: [id], onDelete: Restrict)
+  refVerifiedBy Employee?   @relation("DocReferralVerifiedBy", fields: [refVerifiedById], references: [id], onDelete: Restrict)
+  items         DocItem[]
 
   @@index([status])
   @@map("doc_requests")
 }
 
+enum DocReferralStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+
+  @@map("doc_referral_status")
+}
+
 /// One line of the fixed per-country checklist (BR-HIR-023), copied onto the request when it is first made.
 model DocItem {
-  requestId String        @map("request_id") @db.Uuid
-  key       String        @db.VarChar(40)
-  position  Int
-  label     String
-  hint      String        @default("")
-  required  Boolean
-  status    DocItemStatus @default(PENDING)
+  requestId    String        @map("request_id") @db.Uuid
+  key          String        @db.VarChar(40)
+  position     Int
+  label        String
+  hint         String        @default("")
+  required     Boolean
+  status       DocItemStatus @default(PENDING)
   /// Why HR sent it back (step 5a-ii).
-  note      String?
+  note         String?
+  verifiedById String?       @map("verified_by_id") @db.Uuid
+  verifiedAt   DateTime?     @map("verified_at") @db.Timestamptz(3)
 
-  request DocRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  request    DocRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  verifiedBy Employee?  @relation("DocItemVerifiedBy", fields: [verifiedById], references: [id], onDelete: Restrict)
+  files      DocFile[]
 
   @@id([requestId, key])
   @@map("doc_items")
+}
+
+/// A file the candidate attached to a checklist item (step 5a-ii; several per item, up to the limit in the rules).
+model DocFile {
+  requestId String   @map("request_id") @db.Uuid
+  itemKey   String   @map("item_key") @db.VarChar(40)
+  fileId    String   @id @map("file_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  item DocItem    @relation(fields: [requestId, itemKey], references: [requestId, key], onDelete: Cascade)
+  file StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, itemKey, createdAt])
+  @@map("doc_files")
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -8525,6 +8525,570 @@
         ]
       }
     },
+    "/api/public/documents": {
+      "get": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/documents/<token>) goes in the X-Docs-Token header. An unknown, replaced or closed link is 404 docs_link.invalid. The checklist of the job’s country with each item’s status, HR’s note on anything sent back and the names and sizes of the files attached (never a download), the referral and the limits. Every open is audited with the IP; the first marks the request OPENED.",
+        "operationId": "DocumentsLinkController_open",
+        "parameters": [
+          {
+            "name": "X-Docs-Token",
+            "in": "header",
+            "description": "The token from the candidate’s documents link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsLinkResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open the documents page (candidate)",
+        "tags": [
+          "Hiring · Documents link (candidate, public)"
+        ]
+      }
+    },
+    "/api/public/documents/draft": {
+      "put": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/documents/<token>) goes in the X-Docs-Token header. An unknown, replaced or closed link is 404 docs_link.invalid. Only while REQUESTED, OPENED or NEEDS_CHANGES (409 docs_link.submitted while HR reviews); a verified item never changes (409 docs_link.item_verified). Willing (yes) and the background-verification referral: name, designation (≤120 characters), phone of 7–15 digits (400 docs_link.phone_invalid). Only the fields sent change; null or \"\" clears one. Save on blur or after a pause, not on every key (rate limit 30 a minute). Audited by field name, never the values.",
+        "operationId": "DocumentsLinkController_saveDraft",
+        "parameters": [
+          {
+            "name": "X-Docs-Token",
+            "in": "header",
+            "description": "The token from the candidate’s documents link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDocumentsDraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save answers (candidate)",
+        "tags": [
+          "Hiring · Documents link (candidate, public)"
+        ]
+      }
+    },
+    "/api/public/documents/files": {
+      "post": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/documents/<token>) goes in the X-Docs-Token header. An unknown, replaced or closed link is 404 docs_link.invalid. Only while REQUESTED, OPENED or NEEDS_CHANGES (409 docs_link.submitted while HR reviews); a verified item never changes (409 docs_link.item_verified). Multipart form: `itemKey` and `file` — PDF, PNG or JPG up to 10 MB, checked by content (400 file.type_not_allowed, 413 file.too_large); at most five files per item (409 docs_link.too_many_files). A sent-back item becomes RECEIVED again. Audited with the IP. 503 file.storage_disabled when file storage is not set up.",
+        "operationId": "DocumentsLinkController_addFile",
+        "parameters": [
+          {
+            "name": "X-Docs-Token",
+            "in": "header",
+            "description": "The token from the candidate’s documents link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "itemKey",
+                  "file"
+                ],
+                "properties": {
+                  "itemKey": {
+                    "type": "string",
+                    "example": "passport"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach a file to an item (candidate)",
+        "tags": [
+          "Hiring · Documents link (candidate, public)"
+        ]
+      }
+    },
+    "/api/public/documents/files/{fileId}": {
+      "delete": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/documents/<token>) goes in the X-Docs-Token header. An unknown, replaced or closed link is 404 docs_link.invalid. Only while REQUESTED, OPENED or NEEDS_CHANGES (409 docs_link.submitted while HR reviews); a verified item never changes (409 docs_link.item_verified). The file and its stored bytes are deleted; audited with the IP. 404 document_file.not_found when the file is not on this request.",
+        "operationId": "DocumentsLinkController_removeFile",
+        "parameters": [
+          {
+            "name": "X-Docs-Token",
+            "in": "header",
+            "description": "The token from the candidate’s documents link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove a file (candidate)",
+        "tags": [
+          "Hiring · Documents link (candidate, public)"
+        ]
+      }
+    },
+    "/api/public/documents/submit": {
+      "post": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/documents/<token>) goes in the X-Docs-Token header. An unknown, replaced or closed link is 404 docs_link.invalid. BR-HIR-024: needs willing = yes, at least one file on every required item, every sent-back item changed and a complete referral — otherwise 400 docs_link.incomplete with `details.problems` (a list in words). The request becomes SUBMITTED and is read-only while HR reviews it. Audited with the IP.",
+        "operationId": "DocumentsLinkController_submit",
+        "parameters": [
+          {
+            "name": "X-Docs-Token",
+            "in": "header",
+            "description": "The token from the candidate’s documents link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit the documents (candidate)",
+        "tags": [
+          "Hiring · Documents link (candidate, public)"
+        ]
+      }
+    },
+    "/api/public/documents/decline": {
+      "post": {
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/documents/<token>) goes in the X-Docs-Token header. An unknown, replaced or closed link is 404 docs_link.invalid. BR-HIR-026: an optional reason (≤500 characters). The request becomes DECLINED and the link stops working; HR may reopen it. The candidate stays in the pipeline. Audited with the IP.",
+        "operationId": "DocumentsLinkController_decline",
+        "parameters": [
+          {
+            "name": "X-Docs-Token",
+            "in": "header",
+            "description": "The token from the candidate’s documents link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineDocumentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Declined"
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Decline to share the documents (candidate)",
+        "tags": [
+          "Hiring · Documents link (candidate, public)"
+        ]
+      }
+    },
     "/api/hiring/offers": {
       "get": {
         "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any offer; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Salary (lines, total, over-budget flag, India breakup, the letter) is included only for full access or the job’s hiring manager or recruiter; a view of it is audited. Newest first; filter by status, location, job or application (the candidate page), or search by candidate name or offer code.",
@@ -19716,6 +20280,93 @@
           "at"
         ]
       },
+      "DocDeclineResponse": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "example": "I have accepted another offer"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "at"
+        ]
+      },
+      "DocReferralResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Meera Nair"
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true,
+            "example": "HR Manager"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+971501234567"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "VERIFIED",
+              "REJECTED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why HR rejected it"
+          }
+        },
+        "required": [
+          "name",
+          "designation",
+          "phone",
+          "status",
+          "note"
+        ]
+      },
+      "DocFileResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "passport.pdf"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 482133
+          },
+          "contentType": {
+            "type": "string",
+            "example": "application/pdf"
+          },
+          "uploadedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sizeBytes",
+          "contentType",
+          "uploadedAt"
+        ]
+      },
       "DocItemResponse": {
         "type": "object",
         "properties": {
@@ -19749,6 +20400,13 @@
             "type": "string",
             "nullable": true,
             "description": "Why HR sent it back (step 5a-ii)"
+          },
+          "files": {
+            "description": "What the candidate attached (download: step 5a-ii, PR 2)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocFileResponse"
+            }
           }
         },
         "required": [
@@ -19757,7 +20415,8 @@
           "hint",
           "required",
           "status",
-          "note"
+          "note",
+          "files"
         ]
       },
       "DocRequestResponse": {
@@ -19799,6 +20458,51 @@
               }
             ]
           },
+          "linkActive": {
+            "type": "boolean",
+            "description": "The candidate has a working link (it is shown only when issued — see linkUrl)"
+          },
+          "linkIssuedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the current link was issued"
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "First time the candidate opened the link"
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "willing": {
+            "type": "boolean",
+            "description": "The candidate confirmed they are willing to share the documents"
+          },
+          "declined": {
+            "nullable": true,
+            "description": "BR-HIR-026: declined on the link",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocDeclineResponse"
+              }
+            ]
+          },
+          "referral": {
+            "description": "The background-verification referral",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocReferralResponse"
+              }
+            ]
+          },
+          "filesDeletedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Q20: files deleted 90 days after the application ended"
+          },
           "items": {
             "description": "The country’s checklist (BR-HIR-023)",
             "type": "array",
@@ -19820,6 +20524,14 @@
           "sentAt",
           "sentBy",
           "waived",
+          "linkActive",
+          "linkIssuedAt",
+          "openedAt",
+          "submittedAt",
+          "willing",
+          "declined",
+          "referral",
+          "filesDeletedAt",
           "items",
           "createdAt",
           "updatedAt"
@@ -19902,6 +20614,12 @@
           },
           "viewer": {
             "$ref": "#/components/schemas/DocumentsViewerResponse"
+          },
+          "linkUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://hrms.example.com/offer/documents/3q2-7wJ_uV0aY9Qb1x4kZcR8tLmN5pOe6sDf0gHiJkA",
+            "description": "The candidate’s private link — only in the response that issued it (request, request again, reopen); null otherwise. Only its hash is kept; the earlier link stops working. Send it to the candidate yourself until the documents emails arrive (step 5a-ii, PR 3)."
           }
         },
         "required": [
@@ -19909,7 +20627,8 @@
           "request",
           "cleared",
           "checklist",
-          "viewer"
+          "viewer",
+          "linkUrl"
         ]
       },
       "RequestDocumentsDto": {
@@ -19934,6 +20653,259 @@
         "required": [
           "reason"
         ]
+      },
+      "DocumentsLinkFileResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "To remove it (DELETE /public/documents/files/:fileId)"
+          },
+          "name": {
+            "type": "string",
+            "example": "passport.pdf"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 482133
+          },
+          "contentType": {
+            "type": "string",
+            "example": "application/pdf"
+          },
+          "uploadedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sizeBytes",
+          "contentType",
+          "uploadedAt"
+        ]
+      },
+      "DocumentsLinkItemResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "passport"
+          },
+          "label": {
+            "type": "string",
+            "example": "Passport copy"
+          },
+          "hint": {
+            "type": "string",
+            "example": "The photo page and the last page"
+          },
+          "required": {
+            "type": "boolean",
+            "example": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "RECEIVED",
+              "VERIFIED",
+              "REJECTED"
+            ],
+            "description": "PENDING: no file. RECEIVED: attached. VERIFIED: checked by HR, locked. REJECTED: sent back — see note"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why HR sent it back"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentsLinkFileResponse"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "hint",
+          "required",
+          "status",
+          "note",
+          "files"
+        ]
+      },
+      "DocumentsLinkReferralResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+971501234567"
+          }
+        },
+        "required": [
+          "name",
+          "designation",
+          "phone"
+        ]
+      },
+      "DocumentsLinkLimitsResponse": {
+        "type": "object",
+        "properties": {
+          "filesPerItem": {
+            "type": "number",
+            "example": 5
+          },
+          "fileBytes": {
+            "type": "number",
+            "example": 10485760
+          },
+          "types": {
+            "example": [
+              ".pdf",
+              ".png",
+              ".jpg",
+              ".jpeg"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "filesPerItem",
+          "fileBytes",
+          "types"
+        ]
+      },
+      "DocumentsLinkResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "OPENED",
+              "SUBMITTED",
+              "NEEDS_CHANGES"
+            ],
+            "description": "REQUESTED / OPENED: fill in and submit. NEEDS_CHANGES: replace what was sent back, then submit again. SUBMITTED: read-only while HR reviews (decline is still possible)"
+          },
+          "canEdit": {
+            "type": "boolean",
+            "description": "Answers and files may change (not while SUBMITTED)"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "Hamza"
+          },
+          "jobTitle": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "company": {
+            "type": "string",
+            "example": "Global Surf IT LLC"
+          },
+          "location": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-15",
+            "description": "\"Send by\" date — shown only"
+          },
+          "willing": {
+            "type": "boolean",
+            "description": "Confirmed willing to share the documents"
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentsLinkItemResponse"
+            }
+          },
+          "referral": {
+            "description": "The background-verification referral",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentsLinkReferralResponse"
+              }
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/DocumentsLinkLimitsResponse"
+          }
+        },
+        "required": [
+          "status",
+          "canEdit",
+          "firstName",
+          "jobTitle",
+          "company",
+          "location",
+          "dueDate",
+          "willing",
+          "submittedAt",
+          "items",
+          "referral",
+          "limits"
+        ]
+      },
+      "SaveDocumentsDraftDto": {
+        "type": "object",
+        "properties": {
+          "willing": {
+            "type": "boolean",
+            "example": true,
+            "description": "Yes = willing to share the documents. To say no, decline instead (POST /public/documents/decline)"
+          },
+          "referralName": {
+            "type": "object",
+            "example": "Meera Nair",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "referralDesignation": {
+            "type": "object",
+            "example": "HR Manager",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "referralPhone": {
+            "type": "object",
+            "example": "+971 50 123 4567",
+            "maxLength": 25,
+            "nullable": true,
+            "description": "7–15 digits, optional leading +; spaces, dashes, dots and brackets are removed (400 when invalid)"
+          }
+        }
+      },
+      "DeclineDocumentsDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "I have accepted another offer",
+            "maxLength": 500
+          }
+        }
       },
       "OfferJobResponse": {
         "type": "object",

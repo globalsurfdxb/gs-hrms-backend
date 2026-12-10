@@ -96,6 +96,8 @@ enum FileStorageProvider {
 enum FilePurpose {
   EMPLOYEE_FILE
   ONBOARDING_DOCUMENT
+  /// A candidate's pre-offer document (hiring step 5a-ii), uploaded on the candidate's link — no uploader employee.
+  PREOFFER_DOCUMENT
 
   @@map("file_purpose")
 }
@@ -108,16 +110,19 @@ model StoredFile {
   purpose         FilePurpose
   /// Null only for a module's files that belong to no employee yet (CHECK: EMPLOYEE_FILE always has an owner).
   ownerEmployeeId String?             @map("owner_employee_id") @db.Uuid
-  uploadedById    String              @map("uploaded_by_id") @db.Uuid
+  /// Null only for PREOFFER_DOCUMENT files, which the candidate uploads on their link (CHECK).
+  uploadedById    String?             @map("uploaded_by_id") @db.Uuid
   originalName    String              @map("original_name")
   contentType     String              @map("content_type")
   sizeBytes       Int                 @map("size_bytes")
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
   owner              Employee?           @relation("FileOwner", fields: [ownerEmployeeId], references: [id], onDelete: Cascade)
-  uploadedBy         Employee            @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedBy         Employee?           @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
   /// Set when the file is an onboarding case's document (purpose ONBOARDING_DOCUMENT).
   onboardingDocument OnboardingDocument?
+  /// Set when the file is a candidate's pre-offer document (purpose PREOFFER_DOCUMENT).
+  docFile            DocFile?
 
   @@index([ownerEmployeeId, createdAt])
   @@index([uploadedById])

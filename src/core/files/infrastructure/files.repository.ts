@@ -4,7 +4,11 @@ import { AuditService, type AuditActor } from '../../audit/audit.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 
 /** Frontend audit module of each kind of file. */
-const AUDIT_MODULE: Record<FilePurpose, string> = { EMPLOYEE_FILE: 'Employee', ONBOARDING_DOCUMENT: 'Onboarding' };
+const AUDIT_MODULE: Record<FilePurpose, string> = {
+  EMPLOYEE_FILE: 'Employee',
+  ONBOARDING_DOCUMENT: 'Onboarding',
+  PREOFFER_DOCUMENT: 'Hiring',
+};
 
 export interface FileAuditContext {
   actor: AuditActor;

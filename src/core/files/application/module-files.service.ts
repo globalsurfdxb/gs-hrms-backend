@@ -5,7 +5,13 @@ import { FILE_STORES, type FileStores, type StorageProviderName } from '../infra
 import { FilesRepository, type FileAuditContext } from '../infrastructure/files.repository.js';
 import type { CheckedUpload } from './file-rules.js';
 
-export { checkUpload, MAX_FILE_BYTES, type CheckedUpload, type MultipartUpload } from './file-rules.js';
+export {
+  checkUpload,
+  MAX_FILE_BYTES,
+  type CheckedUpload,
+  type MultipartUpload,
+  type UploadExtension,
+} from './file-rules.js';
 export type { FileAuditContext } from '../infrastructure/files.repository.js';
 
 export type ModuleFilePurpose = Exclude<FilePurpose, 'EMPLOYEE_FILE'>;
@@ -56,7 +62,8 @@ export class ModuleFilesService {
   record(
     tx: Tx,
     file: PendingFile,
-    meta: { purpose: ModuleFilePurpose; ownerEmployeeId: string | null; uploadedById: string },
+    /** uploadedById is null only for a candidate's PREOFFER_DOCUMENT (uploaded on their link; CHECK in the database). */
+    meta: { purpose: ModuleFilePurpose; ownerEmployeeId: string | null; uploadedById: string | null },
     ctx: FileAuditContext,
   ): Promise<StoredFile> {
     return this.files.createIn(
