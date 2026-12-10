@@ -6,7 +6,10 @@ import type { Env } from '../../../config/env.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { notFound } from '../../../shared/errors/app-error.js';
 import { dateOfDay, todayIn } from '../../../shared/time/calendar-day.js';
-import type { RequestDocumentsDto, WaiveDocumentsDto } from '../api/dto/document.dto.js';
+import { ModuleFilesService } from '../../../core/files/application/module-files.service.js';
+import type { StoredFile } from '../../../generated/prisma/client.js';
+import type { RequestDocumentsDto, ReviewNoteDto, WaiveDocumentsDto } from '../api/dto/document.dto.js';
+import { assertCanReview, assertItemHasFiles, reviewNote, reviewOutcome } from '../domain/document-review.js';
 import { ApplicationDocumentsResponse } from '../api/dto/document.response.js';
 import {
   addDays,
@@ -36,6 +39,7 @@ export class DocumentsService {
   constructor(
     private readonly documents: DocumentsRepository,
     private readonly config: ConfigService<Env, true>,
+    private readonly files: ModuleFilesService,
   ) {}
 
   async get(applicationId: string, user: AuthUser): Promise<ApplicationDocumentsResponse> {
@@ -87,6 +91,102 @@ export class DocumentsService {
     return this.respond({ ...app, docRequest: after }, user, this.linkUrl(token));
   }
 
+  /* ------------------------------------------------ HR's review (step 5a-ii PR 2, BR-HIR-024, D1) */
+
+  /** Verify one item that has files, while the request is SUBMITTED (may be changed until the review is complete). */
+  verifyItem(applicationId: string, key: string, user: AuthUser) {
+    return this.decideItem(applicationId, key, { status: 'VERIFIED', note: null }, user);
+  }
+
+  /** Send one item back with a note for the candidate. */
+  sendBackItem(applicationId: string, key: string, dto: ReviewNoteDto, user: AuthUser) {
+    return this.decideItem(applicationId, key, { status: 'REJECTED', note: reviewNote(dto.note) }, user);
+  }
+
+  verifyReferral(applicationId: string, user: AuthUser) {
+    return this.decideReferral(applicationId, { status: 'VERIFIED', note: null }, user);
+  }
+
+  sendBackReferral(applicationId: string, dto: ReviewNoteDto, user: AuthUser) {
+    return this.decideReferral(applicationId, { status: 'REJECTED', note: reviewNote(dto.note) }, user);
+  }
+
+  /** D1: every item with files and the referral decided → VERIFIED (the offer may be created) or NEEDS_CHANGES (the
+      candidate fixes what was sent back on the same link). */
+  async completeReview(applicationId: string, user: AuthUser) {
+    const { app, request } = await this.reviewable(applicationId, user);
+    const after = await this.documents.completeReview(
+      request.id,
+      (l) => {
+        assertCanReview(l.status);
+        return reviewOutcome({
+          items: l.items.map((i) => ({ label: i.label, status: i.status, fileCount: i._count.files })),
+          referral: l.refStatus,
+        });
+      },
+      actorOf(user),
+    );
+    return this.respond({ ...app, docRequest: after }, user);
+  }
+
+  /** A file the candidate attached, streamed through the API (never a storage link); audited (file.downloaded). */
+  async download(
+    applicationId: string,
+    fileId: string,
+    user: AuthUser,
+    ip?: string,
+  ): Promise<{ file: StoredFile; bytes: Buffer }> {
+    const app = await this.found(applicationId, user);
+    if (!app.docRequest) throw notFound('document_file');
+    const file = await this.documents.fileOf(app.docRequest.id, fileId);
+    return { file, bytes: await this.files.read(file, { actor: actorOf(user), ip }) };
+  }
+
+  private async decideItem(
+    applicationId: string,
+    key: string,
+    decision: { status: 'VERIFIED' | 'REJECTED'; note: string | null },
+    user: AuthUser,
+  ) {
+    const { app, request } = await this.reviewable(applicationId, user);
+    const after = await this.documents.decideItem(
+      request.id,
+      key,
+      (l) => {
+        assertCanReview(l.status);
+        const item = l.items.find((i) => i.key === key);
+        if (!item) throw notFound('document_item');
+        assertItemHasFiles(item, item._count.files);
+      },
+      decision,
+      actorOf(user),
+    );
+    return this.respond({ ...app, docRequest: after }, user);
+  }
+
+  private async decideReferral(
+    applicationId: string,
+    decision: { status: 'VERIFIED' | 'REJECTED'; note: string | null },
+    user: AuthUser,
+  ) {
+    const { app, request } = await this.reviewable(applicationId, user);
+    const after = await this.documents.decideReferral(
+      request.id,
+      (l) => assertCanReview(l.status),
+      decision,
+      actorOf(user),
+    );
+    return this.respond({ ...app, docRequest: after }, user);
+  }
+
+  /** The application (scoped) with its request, for a candidate still in the pipeline before any offer. */
+  private async reviewable(applicationId: string, user: AuthUser) {
+    const app = await this.found(applicationId, user);
+    if (!app.docRequest) throw notFound('doc_request');
+    assertCanCollect(stateOf(app));
+    return { app, request: app.docRequest };
+  }
+
   /* ---------------------------------------------------------------- helpers */
 
   private async found(applicationId: string, user: AuthUser): Promise<DocumentsApplication> {
@@ -116,6 +216,8 @@ export class DocumentsService {
         canRequest: canEdit && passes(() => (assertCanCollect(state), r && assertCanRequestAgain(r.status))),
         canWaive: canEdit && passes(() => (assertCanCollect(state), checkWaive(r?.status ?? null, 'x'))),
         canReopen: canEdit && !!r && passes(() => checkReopen(r.status, state)),
+        canReview: canEdit && !!r && r.status === 'SUBMITTED' && passes(() => assertCanCollect(state)),
+        canDownload: !!r && r.filesPurgedAt === null,
       },
       linkUrl,
     );

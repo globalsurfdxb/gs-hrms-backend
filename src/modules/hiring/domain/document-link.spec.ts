@@ -1,6 +1,7 @@
 import type { AppError } from '../../../shared/errors/app-error.js';
 import {
   assertCanDecline,
+  assertReferralChangeable,
   assertCandidateCanEdit,
   assertItemChangeable,
   assertRoomForFile,
@@ -23,7 +24,7 @@ const code = (fn: () => unknown) => {
 };
 
 const active = { stage: 'OFFER' as const, exit: null, hasOffer: false };
-const referral = { name: 'Meera Nair', designation: 'HR Manager', phone: '+971501234567' };
+const referral = { name: 'Meera Nair', designation: 'HR Manager', phone: '+971501234567', status: 'PENDING' as const };
 
 describe('Q18 documents link: when it works', () => {
   it('works while the candidate is being asked, for an active application without an offer', () => {
@@ -107,6 +108,16 @@ describe('BR-HIR-024 submit', () => {
       'Passport copy: attach at least one file',
       'PAN card: replace the file the HR team sent back',
       'Referral: give a phone number of 7 to 15 digits',
+    ]);
+  });
+});
+
+describe('BR-HIR-024 the referral after HR review', () => {
+  it('a verified referral is locked; a sent-back one must be changed before submitting again', () => {
+    expect(code(() => assertReferralChangeable('VERIFIED'))).toBe('docs_link.referral_verified');
+    expect(code(() => assertReferralChangeable('REJECTED'))).toBe('ok');
+    expect(submitProblems({ willing: true, items: [], referral: { ...referral, status: 'REJECTED' } })).toEqual([
+      'Referral: update the referral the HR team sent back',
     ]);
   });
 });

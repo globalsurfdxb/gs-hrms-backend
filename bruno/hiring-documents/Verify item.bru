@@ -1,0 +1,28 @@
+meta {
+  name: Verify item
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/hiring/applications/{{applicationId}}/documents/items/passport/verify
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-024, D1). Verifies the passport item (change the key in the path: request.items[].key). Only while the request is SUBMITTED (409 documents.not_submitted). A decision may be changed until the review
+  is completed. Only an
+  item with files (409 documents.item_empty).
+}
+
+tests {
+  test("verified (200) — or 404 / 409", function () {
+    expect([200, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.request.items.find((i) => i.key === "passport").status).to.equal("VERIFIED");
+  });
+}

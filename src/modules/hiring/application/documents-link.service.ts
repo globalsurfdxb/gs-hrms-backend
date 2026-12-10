@@ -12,6 +12,7 @@ import {
   assertCanDecline,
   assertCandidateCanEdit,
   assertItemChangeable,
+  assertReferralChangeable,
   assertRoomForFile,
   itemStatusAfterChange,
   linkOpen,
@@ -57,17 +58,33 @@ export class DocumentsLinkService {
     return this.view(token);
   }
 
-  /** The candidate's answers: willing, the referral. Only the fields sent change. */
+  /** The candidate's answers: willing, the referral. Only the fields sent change. A verified referral is locked; a
+      sent-back one is open for review again once changed. */
   async saveDraft(token: unknown, dto: SaveDocumentsDraftDto, ip?: string): Promise<DocumentsLinkResponse> {
     const r = await this.byToken(token);
     assertCandidateCanEdit(r.status);
-    const data: DraftChange = {};
-    if (dto.willing !== undefined) data.willingAt = dto.willing ? (r.willingAt ?? new Date()) : null;
-    if (dto.referralName !== undefined) data.refName = dto.referralName || null;
-    if (dto.referralDesignation !== undefined) data.refDesignation = dto.referralDesignation || null;
-    if (dto.referralPhone !== undefined) data.refPhone = phoneForDraft(dto.referralPhone);
-    if (Object.keys(data).length) {
-      await this.documents.saveDraft(r.id, (l) => assertCandidateCanEdit(l.status), data, CANDIDATE, ip);
+    const referral: DraftChange = {};
+    if (dto.referralName !== undefined) referral.refName = dto.referralName || null;
+    if (dto.referralDesignation !== undefined) referral.refDesignation = dto.referralDesignation || null;
+    if (dto.referralPhone !== undefined) referral.refPhone = phoneForDraft(dto.referralPhone);
+    const changesReferral = Object.keys(referral).length > 0;
+    if (changesReferral) assertReferralChangeable(r.refStatus);
+    if (dto.willing !== undefined || changesReferral) {
+      await this.documents.saveDraft(
+        r.id,
+        (l) => {
+          assertCandidateCanEdit(l.status);
+          const data: DraftChange = { ...referral };
+          if (dto.willing !== undefined) data.willingAt = dto.willing ? (l.willingAt ?? new Date()) : null;
+          if (changesReferral) {
+            assertReferralChangeable(l.refStatus);
+            if (l.refStatus === 'REJECTED') data.refStatus = 'PENDING';
+          }
+          return data;
+        },
+        CANDIDATE,
+        ip,
+      );
     }
     return this.view(token);
   }
@@ -143,7 +160,7 @@ export class DocumentsLinkService {
         const problems = submitProblems({
           willing: l.willingAt !== null,
           items: l.items.map((i) => ({ ...i, fileCount: i._count.files })),
-          referral: { name: l.refName, designation: l.refDesignation, phone: l.refPhone },
+          referral: { name: l.refName, designation: l.refDesignation, phone: l.refPhone, status: l.refStatus },
         });
         if (problems.length) {
           throw new AppError('docs_link.incomplete', 'Some documents or details are still missing', 400, { problems });

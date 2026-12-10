@@ -1,0 +1,32 @@
+meta {
+  name: Send referral back
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/hiring/applications/{{applicationId}}/documents/referral/send-back
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "note": "The phone number does not answer"
+  }
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-024, D1). Sends the referral back with a note. Only while the request is SUBMITTED (409 documents.not_submitted). A decision may be changed until the review
+  is completed.
+}
+
+tests {
+  test("sent back (200) — or 404 / 409", function () {
+    expect([200, 404, 409]).to.include(res.status);
+  });
+}
