@@ -354,3 +354,13 @@ export class SendBackOnboardingDto extends OnboardingVersionDto {
   @MaxLength(500)
   note: string;
 }
+
+/** Hiring 5a-ii PR 4 (Q19): which pre-offer file to put into the slot. */
+export class UsePreOfferDocumentDto {
+  @ApiProperty({
+    example: '0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10',
+    description: 'documents.preOffer.items[].files[].fileId of the case — a verified file only',
+  })
+  @IsUUID()
+  fileId: string;
+}

@@ -23,6 +23,8 @@ body:json {
 
 script:post-response {
   if (res.status === 201) {
+    const usable = (res.body.documents.preOffer?.items ?? []).flatMap((i) => i.files).find((f) => f.canUse);
+    if (usable) bru.setVar("preOfferFileId", usable.fileId);
     bru.setEnvVar("onboardingId", res.body.id);
     bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
   }

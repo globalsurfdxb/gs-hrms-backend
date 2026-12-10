@@ -547,7 +547,11 @@ export class DocumentsRepository {
         await this.lock(tx, requestId);
         const due = await tx.docRequest.count({ where: { id: requestId, ...purgeDueWhere(cutoff) } });
         if (!due) return 0;
-        const docs = await tx.docFile.findMany({ where: { requestId }, select: { file: true } });
+        // A file given to an employee (onboarding reuse, step 5a-ii PR 4) is theirs now: never deleted here.
+        const docs = await tx.docFile.findMany({
+          where: { requestId, file: { ownerEmployeeId: null } },
+          select: { file: true },
+        });
         for (const d of docs) await remove(tx, d.file);
         await tx.docRequest.update({ where: { id: requestId }, data: { filesPurgedAt: new Date() } });
         await this.audit.record(
@@ -667,7 +671,7 @@ const ENDED = ['REJECTED', 'WITHDRAWN'] as const;
 function purgeDueWhere(cutoff: Date): Prisma.DocRequestWhereInput {
   return {
     filesPurgedAt: null,
-    items: { some: { files: { some: {} } } },
+    items: { some: { files: { some: { file: { ownerEmployeeId: null } } } } },
     application: {
       exit: { in: [...ENDED] },
       stage: { not: 'HIRED' },

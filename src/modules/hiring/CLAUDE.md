@@ -80,7 +80,9 @@ Before each step, check the frontend for changes since the commit noted in the s
   link, waive, decline or verified skips waiting documents emails. D5: submit / decline queue `hiring.docs.notice`
   to the job's recruiter (else TA Manager) — internal, never the documents, referral or decline reason. Q20:
   `hiring.preoffer-files.purge` (daily 03:40) deletes files 90 days after a REJECTED / WITHDRAWN application's latest
-  exit, re-checked under the row lock; the request stays. PR 4 onboarding reuse (Q19).
+  exit, re-checked under the row lock; the request stays; never a file an employee owns. **PR 4 built** — onboarding reuse
+  (Q19): `HiringHandoffService.preOfferDocuments` gives onboarding the items, files and referral; onboarding links
+  the same stored files into its slots (never copies) and gives the verified ones to the employee on submit.
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes

@@ -3,5 +3,10 @@
    meant for this module's own controllers. */
 export { HiringModule } from './hiring.module.js';
 export { HiringHandoffService } from './application/hiring-handoff.service.js';
-export type { AcceptanceWithdrawnListener, HandoffOffer } from './application/hiring-handoff.service.js';
+export type {
+  AcceptanceWithdrawnListener,
+  HandoffOffer,
+  PreOfferDocuments,
+  PreOfferFile,
+} from './application/hiring-handoff.service.js';
 export { hasFullHiringAccess } from './application/hiring-access.js';

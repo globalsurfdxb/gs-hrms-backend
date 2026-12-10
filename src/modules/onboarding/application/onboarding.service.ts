@@ -61,7 +61,8 @@ import {
   requiredProblems,
   type SubmitProblem,
 } from '../domain/submit.rules.js';
-import { slotsNotIn } from '../domain/documents.js';
+import { slotsFor, slotsNotIn } from '../domain/documents.js';
+import { autoFill, verifiedFileIds } from '../domain/pre-offer.js';
 import { documentsView, OnboardingDocumentsService } from './onboarding-documents.service.js';
 import { toNewEmployee } from './new-employee.mapper.js';
 import { OnboardingRepository, type CaseRecord } from '../infrastructure/onboarding.repository.js';
@@ -158,6 +159,9 @@ export class OnboardingService implements OnModuleInit {
         });
       }
       const loc = await this.location(offer.locationId);
+      // Q19 (hiring 5a-ii PR 4): verified pre-offer files with an obvious slot fill it — linked, not copied. They no
+      // longer change once an offer exists (hiring refuses document changes then).
+      const pre = await this.hiring.preOfferDocuments(offer.offerId);
       const saved = await this.cases.create(
         {
           offerId: offer.offerId,
@@ -165,6 +169,7 @@ export class OnboardingService implements OnModuleInit {
           name: offer.candidate.name.trim(),
           joiningDate: new Date(`${offer.joiningDate}T00:00:00Z`),
           draft: prefillDraft(offer, loc),
+          reused: autoFill(slotsFor(loc.template), pre?.items ?? []),
         },
         actorOf(user),
       );
@@ -326,6 +331,8 @@ export class OnboardingService implements OnModuleInit {
     stale(before, dto.updatedAt);
     const employee = await this.checked(before);
     const actor = actorOf(user);
+    // Q19: every verified pre-offer file becomes the employee's too, not only those in a slot.
+    const preOffer = verifiedFileIds((await this.documents.preOffer(before))?.items ?? []);
     const saved = await this.cases.submit(
       before,
       async (tx) => {
@@ -335,7 +342,7 @@ export class OnboardingService implements OnModuleInit {
         }
         return { id: e.id, code: e.employeeCode };
       },
-      (tx, employeeId, fileIds) => this.documents.adopt(tx, employeeId, fileIds, actor),
+      (tx, employeeId, fileIds) => this.documents.adopt(tx, employeeId, [...new Set([...fileIds, ...preOffer])], actor),
       actor,
     );
     return this.response(saved, user);
@@ -454,7 +461,8 @@ export class OnboardingService implements OnModuleInit {
     }
   }
 
-  private response(c: CaseRecord, user: AuthUser): OnboardingResponse {
+  private async response(c: CaseRecord, user: AuthUser): Promise<OnboardingResponse> {
+    const pre = await this.documents.preOffer(c);
     const d = c.draft as Draft;
     const may = (f: string, a: 'view' | 'edit') => hasPermission(user.permissions, f, a);
     const idView = may(PERMISSIONS.employee.identityBank, 'view');
@@ -513,7 +521,7 @@ export class OnboardingService implements OnModuleInit {
               }
             : null,
       documents: {
-        ...documentsView(c, user),
+        ...documentsView(c, user, pre),
         expiries: docs?.expiries ?? {},
         details: idView
           ? Object.fromEntries(Object.entries(docs?.details ?? {}).map(([k, v]) => [k, shown(v)!]))
