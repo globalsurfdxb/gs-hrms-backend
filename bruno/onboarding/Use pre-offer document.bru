@@ -1,0 +1,39 @@
+meta {
+  name: Use pre-offer document
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/documents/education-certificate/pre-offer
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "fileId": "{{preOfferFileId}}"
+  }
+}
+
+docs {
+  Puts a verified pre-offer file (hiring step 5a-ii) into an empty slot — linked, not copied; removing it from the slot
+  or discarding the case only unlinks it (D10). Needs Onboarding → Edit, a DRAFT or SENT_BACK case started from an
+  offer, the slot's `needs` → Edit and the item's → View (passport, visa, PAN, Aadhaar: Identity & bank; payslips:
+  Salary). `preOfferFileId` is saved by "Start onboarding" / "Get onboarding" (the first usable file). 404
+  pre_offer_file.not_found for any other file; 409 onboarding.document_exists / onboarding.pre_offer_used.
+}
+
+tests {
+  test("used (201) — or 404 / 409 when there is no usable file or the slot is taken", function () {
+    expect([201, 404, 409]).to.include(res.status);
+    if (res.status === 201) {
+      const s = res.body.slots.find((x) => x.slot === "education-certificate");
+      expect(s.uploaded).to.equal(true);
+    }
+  });
+}

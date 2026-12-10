@@ -50,6 +50,42 @@ export class HandoffRepository {
     return this.prisma.offer.findUnique({ where: { id }, select: HANDOFF });
   }
 
+  /** Step 5a-ii PR 4 (Q19): the pre-offer documents of the offer's application — items with their files and the
+      referral. `tx` when read inside onboarding's transaction. */
+  preOffer(offerId: string, tx: Prisma.TransactionClient = this.prisma) {
+    return tx.offer.findUnique({
+      where: { id: offerId },
+      select: {
+        application: {
+          select: {
+            docRequest: {
+              select: {
+                status: true,
+                filesPurgedAt: true,
+                refName: true,
+                refDesignation: true,
+                refPhone: true,
+                refStatus: true,
+                items: {
+                  orderBy: { position: 'asc' },
+                  select: {
+                    key: true,
+                    label: true,
+                    status: true,
+                    files: {
+                      orderBy: { createdAt: 'asc' },
+                      select: { file: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
   /** Accepted offers not yet linked to an employee, soonest joining first. */
   acceptedNotLinked() {
     return this.prisma.offer.findMany({

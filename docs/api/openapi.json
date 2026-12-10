@@ -14779,7 +14779,7 @@
         ]
       },
       "delete": {
-        "description": "Needs Onboarding → Edit; a DRAFT or SENT_BACK case (409 onboarding.not_editable). A slot's `needs` adds Identity & bank (passport, Emirates ID, visa, labour card, driving licence, Aadhaar, PAN, bank statement) or Salary (offer letter, employment contract, target incentive) — 403 onboarding.identity_bank_required / onboarding.salary_required. The file and its stored bytes are deleted; audited. 404 document.not_found when the slot is empty. Returns the slots and the required count.",
+        "description": "Needs Onboarding → Edit; a DRAFT or SENT_BACK case (409 onboarding.not_editable). A slot's `needs` adds Identity & bank (passport, Emirates ID, visa, labour card, driving licence, Aadhaar, PAN, bank statement) or Salary (offer letter, employment contract, target incentive) — 403 onboarding.identity_bank_required / onboarding.salary_required. The file and its stored bytes are deleted; audited — except a pre-offer file used for the slot, which is only unlinked (hiring keeps it, D10). 404 document.not_found when the slot is empty. Returns the slots and the required count.",
         "operationId": "OnboardingDocumentsController_remove",
         "parameters": [
           {
@@ -14890,6 +14890,114 @@
           }
         ],
         "summary": "Remove a document",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/{id}/documents/{slot}/pre-offer": {
+      "post": {
+        "description": "Needs Onboarding → Edit; a DRAFT or SENT_BACK case started from an offer (409 onboarding.not_editable). A slot's `needs` adds Identity & bank (passport, Emirates ID, visa, labour card, driving licence, Aadhaar, PAN, bank statement) or Salary (offer letter, employment contract, target incentive) — 403 onboarding.identity_bank_required / onboarding.salary_required. Seeing the pre-offer file needs the same for its item (passport, visa, PAN, Aadhaar: Identity & bank → View; payslips: Salary → View). Puts a file the candidate sent before the offer letter, and HR verified, into an empty slot (hiring step 5a-ii, Q19) — linked, not copied: removing it from the slot or discarding the case only unlinks it. 404 pre_offer_file.not_found for any file that is not a verified pre-offer file of this case's offer; 409 onboarding.document_exists when the slot is taken, onboarding.pre_offer_used when the file is in another slot; 400 onboarding.photo_type for a photo slot, onboarding.pre_offer_slot when the slot is not guarded by the permission the item needs (a passport only into an Identity & bank slot, payslips only into a Salary slot). On a sent-back case the file becomes the employee’s. Returns the slots, the required count and the pre-offer documents.",
+        "operationId": "OnboardingDocumentsController_usePreOffer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "description": "A slot of the case's location list (documents.slots[].slot in the case): e.g. passport-front, passport-back, emirates-id, aadhaar-front, offer-letter, passport-photo. Anything else is 404 document.not_found.",
+            "schema": {
+              "example": "passport-front",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsePreOfferDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingDocumentSlotsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Use a pre-offer document for a slot",
         "tags": [
           "Onboarding"
         ]
@@ -25954,6 +26062,150 @@
           "missing"
         ]
       },
+      "PreOfferFileResponse": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10",
+            "description": "Send as fileId to use it for a slot"
+          },
+          "fileName": {
+            "type": "string",
+            "example": "passport.pdf"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "application/pdf"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 182044
+          },
+          "uploadedAt": {
+            "type": "string",
+            "example": "2026-11-02T09:30:00.000Z"
+          },
+          "usedIn": {
+            "type": "string",
+            "nullable": true,
+            "example": "passport-front",
+            "description": "The slot it fills, if any"
+          },
+          "canUse": {
+            "type": "boolean",
+            "description": "You may put it into an empty slot (verified, not in a slot yet, case open; Onboarding → Edit, plus the item’s `needs` → View and the slot’s `needs` → Edit)"
+          }
+        },
+        "required": [
+          "fileId",
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt",
+          "usedIn",
+          "canUse"
+        ]
+      },
+      "PreOfferItemResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "passport",
+            "description": "The hiring checklist key"
+          },
+          "label": {
+            "type": "string",
+            "example": "Passport copy"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Verified by HR before the offer — only verified files may be reused"
+          },
+          "needs": {
+            "type": "string",
+            "enum": [
+              "identityBank",
+              "salary"
+            ],
+            "nullable": true,
+            "description": "Identity documents need Identity & bank → View to see the files; payslips Salary → View"
+          },
+          "fileCount": {
+            "type": "number",
+            "example": 1
+          },
+          "files": {
+            "description": "Empty when you may not see this item’s files",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreOfferFileResponse"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "verified",
+          "needs",
+          "fileCount",
+          "files"
+        ]
+      },
+      "PreOfferReferralResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Meera Nair"
+          },
+          "designation": {
+            "type": "string",
+            "example": "HR Manager"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+971501234567",
+            "description": "The referee’s work contact (hiring D6)"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "designation",
+          "phone",
+          "verified"
+        ]
+      },
+      "PreOfferDocumentsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Items with files, in checklist order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreOfferItemResponse"
+            }
+          },
+          "referral": {
+            "nullable": true,
+            "description": "The background-verification referral",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PreOfferReferralResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "referral"
+        ]
+      },
       "OnboardingDocumentsResponse": {
         "type": "object",
         "properties": {
@@ -25966,6 +26218,16 @@
           },
           "required": {
             "$ref": "#/components/schemas/RequiredDocumentsResponse"
+          },
+          "preOffer": {
+            "nullable": true,
+            "description": "Collected before the offer letter (hiring step 5a-ii; null for a case started by hand or when nothing was collected). Verified files with an obvious slot fill it when the case starts; use the others with POST …/documents/:slot/pre-offer. A reused file is linked, not copied: removing it from a slot only unlinks it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PreOfferDocumentsResponse"
+              }
+            ]
           },
           "expiries": {
             "type": "object",
@@ -26010,6 +26272,7 @@
         "required": [
           "slots",
           "required",
+          "preOffer",
           "expiries",
           "details",
           "notifyEmployee",
@@ -26590,11 +26853,35 @@
           },
           "required": {
             "$ref": "#/components/schemas/RequiredDocumentsResponse"
+          },
+          "preOffer": {
+            "nullable": true,
+            "description": "Collected before the offer letter (hiring step 5a-ii; null for a case started by hand or when nothing was collected). Verified files with an obvious slot fill it when the case starts; use the others with POST …/documents/:slot/pre-offer. A reused file is linked, not copied: removing it from a slot only unlinks it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PreOfferDocumentsResponse"
+              }
+            ]
           }
         },
         "required": [
           "slots",
-          "required"
+          "required",
+          "preOffer"
+        ]
+      },
+      "UsePreOfferDocumentDto": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10",
+            "description": "documents.preOffer.items[].files[].fileId of the case — a verified file only"
+          }
+        },
+        "required": [
+          "fileId"
         ]
       }
     }

@@ -38,7 +38,48 @@ export interface HandoffOffer {
   lines: { label: string; amount: string }[];
 }
 
+/** Step 5a-ii PR 4 (Q19): what was collected before the offer letter. Files are never copied: onboarding links the
+    same stored file (purpose PREOFFER_DOCUMENT) into a slot. Only VERIFIED items' files may be reused. */
+export interface PreOfferFile {
+  fileId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedAt: Date;
+}
+
+export interface PreOfferDocuments {
+  /** Items with at least one file, in checklist order. */
+  items: { key: string; label: string; verified: boolean; files: PreOfferFile[] }[];
+  /** The background-verification referral, when the candidate gave one. The phone is a referee's work contact (D6). */
+  referral: { name: string; designation: string; phone: string; verified: boolean } | null;
+}
+
 type Row = NonNullable<Awaited<ReturnType<HandoffRepository['offer']>>>;
+type PreOfferRow = NonNullable<
+  NonNullable<Awaited<ReturnType<HandoffRepository['preOffer']>>>['application']['docRequest']
+>;
+
+const toPreOffer = (r: PreOfferRow): PreOfferDocuments => ({
+  items: (r.filesPurgedAt ? [] : r.items)
+    .filter((i) => i.files.length)
+    .map((i) => ({
+      key: i.key,
+      label: i.label,
+      verified: i.status === 'VERIFIED',
+      files: i.files.map(({ file: f }) => ({
+        fileId: f.id,
+        fileName: f.originalName,
+        contentType: f.contentType,
+        sizeBytes: f.sizeBytes,
+        uploadedAt: f.createdAt,
+      })),
+    })),
+  referral:
+    r.refName && r.refDesignation && r.refPhone
+      ? { name: r.refName, designation: r.refDesignation, phone: r.refPhone, verified: r.refStatus === 'VERIFIED' }
+      : null,
+});
 
 const toHandoff = (o: Row): HandoffOffer => {
   const job = o.application.job;
@@ -96,6 +137,12 @@ export class HiringHandoffService {
     tx: Prisma.TransactionClient,
   ): Promise<void> {
     return this.handoff.link(tx, offerId, employee, actor);
+  }
+
+  /** Q19: the offer's pre-offer documents (null when none were asked for). `tx` inside onboarding's transaction. */
+  async preOfferDocuments(offerId: string, tx?: Prisma.TransactionClient): Promise<PreOfferDocuments | null> {
+    const r = (await this.handoff.preOffer(offerId, tx))?.application.docRequest;
+    return r ? toPreOffer(r) : null;
   }
 
   /** Onboarding registers here (at start-up) to discard its draft when the candidate backs out. */

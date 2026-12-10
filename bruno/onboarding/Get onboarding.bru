@@ -11,7 +11,11 @@ get {
 }
 
 script:post-response {
-  if (res.status === 200) bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
+  if (res.status === 200) {
+    bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
+    const usable = (res.body.documents.preOffer?.items ?? []).flatMap((i) => i.files).find((f) => f.canUse);
+    if (usable) bru.setVar("preOfferFileId", usable.fileId);
+  }
 }
 
 docs {

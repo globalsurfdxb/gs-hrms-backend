@@ -149,11 +149,68 @@ export class RequiredDocumentsResponse {
   @ApiProperty({ example: ['Labour Card', 'Residence Visa', 'Emirates ID'] }) missing: string[];
 }
 
+export class PreOfferFileResponse {
+  @ApiProperty({ example: '0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10', description: 'Send as fileId to use it for a slot' })
+  fileId: string;
+  @ApiProperty({ example: 'passport.pdf' }) fileName: string;
+  @ApiProperty({ example: 'application/pdf' }) contentType: string;
+  @ApiProperty({ example: 182044 }) sizeBytes: number;
+  @ApiProperty({ example: '2026-11-02T09:30:00.000Z' }) uploadedAt: string;
+  @ApiProperty({ type: String, nullable: true, example: 'passport-front', description: 'The slot it fills, if any' })
+  usedIn: string | null;
+  @ApiProperty({
+    description:
+      'You may put it into an empty slot (verified, not in a slot yet, case open; Onboarding → Edit, plus the ' +
+      'item’s `needs` → View and the slot’s `needs` → Edit)',
+  })
+  canUse: boolean;
+}
+
+export class PreOfferItemResponse {
+  @ApiProperty({ example: 'passport', description: 'The hiring checklist key' }) key: string;
+  @ApiProperty({ example: 'Passport copy' }) label: string;
+  @ApiProperty({ description: 'Verified by HR before the offer — only verified files may be reused' })
+  verified: boolean;
+  @ApiProperty({
+    enum: ['identityBank', 'salary'],
+    nullable: true,
+    description: 'Identity documents need Identity & bank → View to see the files; payslips Salary → View',
+  })
+  needs: 'identityBank' | 'salary' | null;
+  @ApiProperty({ example: 1 }) fileCount: number;
+  @ApiProperty({ type: [PreOfferFileResponse], description: 'Empty when you may not see this item’s files' })
+  files: PreOfferFileResponse[];
+}
+
+export class PreOfferReferralResponse {
+  @ApiProperty({ example: 'Meera Nair' }) name: string;
+  @ApiProperty({ example: 'HR Manager' }) designation: string;
+  @ApiProperty({ example: '+971501234567', description: 'The referee’s work contact (hiring D6)' }) phone: string;
+  @ApiProperty() verified: boolean;
+}
+
+/** Hiring 5a-ii PR 4 (Q19): what was collected before the offer letter, for a case started from an offer. */
+export class PreOfferDocumentsResponse {
+  @ApiProperty({ type: [PreOfferItemResponse], description: 'Items with files, in checklist order' })
+  items: PreOfferItemResponse[];
+  @ApiProperty({ type: PreOfferReferralResponse, nullable: true, description: 'The background-verification referral' })
+  referral: PreOfferReferralResponse | null;
+}
+
 /** The case's document slots and the required count (O3, D10). */
 export class OnboardingDocumentSlotsResponse {
   @ApiProperty({ type: [OnboardingDocumentSlotResponse], description: "The location's list, in the wizard's order" })
   slots: OnboardingDocumentSlotResponse[];
   @ApiProperty({ type: RequiredDocumentsResponse }) required: RequiredDocumentsResponse;
+  @ApiProperty({
+    type: PreOfferDocumentsResponse,
+    nullable: true,
+    description:
+      'Collected before the offer letter (hiring step 5a-ii; null for a case started by hand or when nothing was ' +
+      'collected). Verified files with an obvious slot fill it when the case starts; use the others with POST ' +
+      '…/documents/:slot/pre-offer. A reused file is linked, not copied: removing it from a slot only unlinks it.',
+  })
+  preOffer: PreOfferDocumentsResponse | null;
 }
 
 export class OnboardingDocumentsResponse extends OnboardingDocumentSlotsResponse {

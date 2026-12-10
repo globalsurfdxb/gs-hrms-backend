@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -29,6 +30,7 @@ import { ApiErrors } from '../../../core/http/api-docs.js';
 import { RequirePermission } from '../../../core/iam/access.decorators.js';
 import { PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { OnboardingDocumentsService } from '../application/onboarding-documents.service.js';
+import { UsePreOfferDocumentDto } from './dto/onboarding.dto.js';
 import { OnboardingDocumentSlotsResponse } from './dto/onboarding.response.js';
 
 const FEATURE = PERMISSIONS.employee.onboarding;
@@ -124,13 +126,44 @@ export class OnboardingDocumentsController {
   }
 
   @RequirePermission(FEATURE, 'edit')
+  @Post(':slot/pre-offer')
+  @ApiOperation({
+    summary: 'Use a pre-offer document for a slot',
+    description:
+      'Needs Onboarding → Edit; a DRAFT or SENT_BACK case started from an offer (409 onboarding.not_editable). ' +
+      NEEDS +
+      ' Seeing the pre-offer file needs the same for its item (passport, visa, PAN, Aadhaar: Identity & bank → View; ' +
+      'payslips: Salary → View). Puts a file the candidate sent before the offer letter, and HR verified, into an ' +
+      'empty slot (hiring step 5a-ii, Q19) — linked, not copied: removing it from the slot or discarding the case ' +
+      'only unlinks it. 404 pre_offer_file.not_found for any file that is not a verified pre-offer file of this ' +
+      "case's offer; 409 onboarding.document_exists when the slot is taken, onboarding.pre_offer_used when the file " +
+      'is in another slot; 400 onboarding.photo_type for a photo slot, onboarding.pre_offer_slot when the slot is ' +
+      'not guarded by the permission the item needs (a passport only into an Identity & bank slot, payslips only into ' +
+      'a Salary slot). On a sent-back case the file becomes the ' +
+      'employee’s. Returns the slots, the required count and the pre-offer documents.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiParam(SLOT)
+  @ApiCreatedResponse({ type: OnboardingDocumentSlotsResponse })
+  @ApiErrors(400, 401, 403, 404, 409)
+  usePreOffer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('slot') slot: string,
+    @Body() dto: UsePreOfferDocumentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<OnboardingDocumentSlotsResponse> {
+    return this.documents.usePreOffer(id, slot, dto.fileId, user);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
   @Delete(':slot')
   @ApiOperation({
     summary: 'Remove a document',
     description:
       'Needs Onboarding → Edit; a DRAFT or SENT_BACK case (409 onboarding.not_editable). ' +
       NEEDS +
-      ' The file and its stored bytes are deleted; audited. 404 document.not_found when the slot is empty. Returns ' +
+      ' The file and its stored bytes are deleted; audited — except a pre-offer file used for the slot, which is only ' +
+      'unlinked (hiring keeps it, D10). 404 document.not_found when the slot is empty. Returns ' +
       'the slots and the required count.',
   })
   @ApiParam({ name: 'id', format: 'uuid' })

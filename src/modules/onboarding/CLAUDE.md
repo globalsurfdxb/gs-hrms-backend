@@ -41,6 +41,11 @@ send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026
   (`lockOpen`) and do not touch `updatedAt`. Required documents are a warning only (D10). Submit hands the files
   to the employee (`adopt`); a discarded case's files are deleted by the `onboarding.purge-documents` job.
   Uploading or removing a document counts as editing for BR-ONB-014 (`EDITING_ACTIONS`).
+- Pre-offer documents (hiring 5a-ii PR 4, BR-ONB-021, `domain/pre-offer.ts`): read through
+  `HiringHandoffService.preOfferDocuments` (never hiring tables). Verified files fill obvious slots at start and HR
+  uses others (`POST …/documents/:slot/pre-offer`) — a link to hiring's PREOFFER_DOCUMENT file, never a copy. Never
+  delete one: removing it from a slot, a discard (`unlinkPreOffer`, in the discard transaction) and the purge only
+  unlink it (`removeOwn`). Submit gives every verified pre-offer file to the employee.
 
 ## Do not
 

@@ -20,6 +20,8 @@ import {
   type SlotNeeds,
 } from '../domain/documents.js';
 import { assertEditable, EDITABLE, type Template } from '../domain/onboarding-draft.js';
+import { preOfferNeeds, slotGuards } from '../domain/pre-offer.js';
+import { HiringHandoffService, type PreOfferDocuments } from '../../hiring/hiring.public.js';
 import { OnboardingRepository, type CaseRecord } from '../infrastructure/onboarding.repository.js';
 
 /* Onboarding documents (O3, spec onboarding-offboarding.md §3 / §9, decided 2026-12-08): one file per slot of the
@@ -29,7 +31,10 @@ import { OnboardingRepository, type CaseRecord } from '../infrastructure/onboard
      Identity & bank or Salary (View / Edit). Required documents are a warning only (D10).
    - Every change writes an OnboardingEvent and audit rows (the case's and the file's) in one transaction.
    - Submit hands the files to the new employee (`adopt`); a discarded case's files are deleted by the
-     `onboarding.purge-documents` job (right after a discard, and daily as a safety net). */
+     `onboarding.purge-documents` job (right after a discard, and daily as a safety net).
+   - Pre-offer documents (hiring 5a-ii PR 4, Q19 / D10): a verified file collected before the offer may fill a slot —
+     linked, never copied (purpose PREOFFER_DOCUMENT, still hiring's). Removing it, discarding the case or the purge
+     only unlinks it; hiring's 90-day retention applies to it, not ours. */
 
 const PURGE_QUEUE = 'onboarding.purge-documents';
 const PURGE_BATCH = 50;
@@ -44,6 +49,7 @@ export class OnboardingDocumentsService implements OnModuleInit {
     private readonly cases: OnboardingRepository,
     private readonly files: ModuleFilesService,
     private readonly jobs: JobsService,
+    private readonly hiring: HiringHandoffService,
   ) {}
 
   onModuleInit(): void {
@@ -85,7 +91,7 @@ export class OnboardingDocumentsService implements OnModuleInit {
       await this.files.abandon(pending);
       throw error;
     }
-    return documentsView(await this.found(id), user);
+    return this.view(await this.found(id), user);
   }
 
   async download(
@@ -108,8 +114,63 @@ export class OnboardingDocumentsService implements OnModuleInit {
     assertEditable(c.status);
     assertNeeds(slot.needs, user, 'edit');
     const actor = actorOf(user);
-    await this.cases.detachDocument(c.id, slot, (tx, file) => this.files.remove(tx, file, { actor, ip }), actor);
-    return documentsView(await this.found(id), user);
+    await this.cases.detachDocument(c.id, slot, (tx, file) => this.removeOwn(tx, file, { actor, ip }), actor);
+    return this.view(await this.found(id), user);
+  }
+
+  /** Q19: put a verified pre-offer file of the case's offer into an empty slot ("Use for this slot"). Needs the
+      slot's `needs` → Edit and the item's → View. 404 pre_offer_file.not_found for any other file. */
+  async usePreOffer(
+    id: string,
+    slotKey: string,
+    fileId: string,
+    user: AuthUser,
+  ): Promise<OnboardingDocumentSlotsResponse> {
+    const c = await this.found(id);
+    const slot = this.slot(c, slotKey);
+    assertEditable(c.status);
+    assertNeeds(slot.needs, user, 'edit');
+    const found = (pre: PreOfferDocuments | null) => {
+      for (const item of pre?.items ?? []) {
+        const file = item.verified ? item.files.find((f) => f.fileId === fileId) : undefined;
+        if (file) return { item, file };
+      }
+      throw notFound('pre_offer_file');
+    };
+    if (!c.offerId) throw notFound('pre_offer_file');
+    const offerId = c.offerId;
+    const { item, file } = found(await this.hiring.preOfferDocuments(offerId));
+    const needs = preOfferNeeds(item.key);
+    assertNeeds(needs, user, 'view');
+    if (!slotGuards(needs, slot.needs)) {
+      throw new AppError(
+        'onboarding.pre_offer_slot',
+        `${item.label} needs ${needs === 'salary' ? 'Salary' : 'Identity & bank'} to open, so it can only go into a document that needs the same`,
+      );
+    }
+    if (slot.imageOnly && !isImage(file.contentType)) {
+      throw new AppError('onboarding.photo_type', `${slot.label} must be a PNG or JPG picture`);
+    }
+    const actor = actorOf(user);
+    await this.cases.attachPreOffer(
+      c.id,
+      slot,
+      fileId,
+      async (tx) => void found(await this.hiring.preOfferDocuments(offerId, tx)),
+      (tx, employeeId) => this.files.assignOwner(tx, [fileId], employeeId, { actor }),
+      actor,
+    );
+    return this.view(await this.found(id), user);
+  }
+
+  /** The documents panel: the slots, the required count and the pre-offer documents. */
+  async view(c: CaseRecord, user: AuthUser): Promise<OnboardingDocumentSlotsResponse> {
+    return documentsView(c, user, await this.preOffer(c));
+  }
+
+  /** Q19: the case's offer's pre-offer documents (null for a case started by hand). */
+  preOffer(c: Pick<CaseRecord, 'offerId'>): Promise<PreOfferDocuments | null> {
+    return c.offerId ? this.hiring.preOfferDocuments(c.offerId) : Promise.resolve(null);
   }
 
   /** Submit: the case's files now belong to the new employee (inside the submit transaction). */
@@ -135,7 +196,7 @@ export class OnboardingDocumentsService implements OnModuleInit {
       let count = 0;
       for (const d of c.documents) {
         const done = await this.cases.purgeDocument(c.id, d.slot, (tx, file) =>
-          this.files.remove(tx, file, { actor: SYSTEM_ACTOR }),
+          this.removeOwn(tx, file, { actor: SYSTEM_ACTOR }),
         );
         if (done) count += 1;
       }
@@ -144,6 +205,11 @@ export class OnboardingDocumentsService implements OnModuleInit {
     }
     if (deleted) this.log.log({ deleted }, 'Deleted the documents of discarded onboarding cases');
     return deleted;
+  }
+
+  /** D10: deletes the case's own upload; a reused pre-offer file is only unlinked (the caller removed the link). */
+  private removeOwn(tx: Tx, file: StoredFile, ctx: { actor: AuditActor; ip?: string }): Promise<void> {
+    return file.purpose === 'PREOFFER_DOCUMENT' ? Promise.resolve() : this.files.remove(tx, file, ctx);
   }
 
   private async found(id: string): Promise<CaseRecord> {
@@ -182,6 +248,7 @@ function assertNeeds(needs: SlotNeeds, user: AuthUser, action: 'view' | 'edit') 
 export function documentsView(
   c: Pick<CaseRecord, 'status' | 'location' | 'documents'>,
   user: AuthUser,
+  pre: PreOfferDocuments | null = null,
 ): OnboardingDocumentSlotsResponse {
   const template = c.location.template as Template;
   const files = new Map(c.documents.map((d) => [d.slot, d.file]));
@@ -213,5 +280,41 @@ export function documentsView(
       };
     }),
     required: requiredDocuments(template, new Set(files.keys())),
+    preOffer: pre && (pre.items.length || pre.referral) ? preOfferView(pre, c, user, edit) : null,
+  };
+}
+
+/** Q19: the pre-offer documents for this viewer — a file's details only with the item's `needs` → View. */
+function preOfferView(
+  pre: PreOfferDocuments,
+  c: Pick<CaseRecord, 'documents'>,
+  user: AuthUser,
+  edit: boolean,
+): NonNullable<OnboardingDocumentSlotsResponse['preOffer']> {
+  const usedIn = new Map(c.documents.map((d) => [d.file.id, d.slot]));
+  return {
+    items: pre.items.map((i) => {
+      const needs = preOfferNeeds(i.key);
+      const readable = mayUse(needs, user, 'view');
+      return {
+        key: i.key,
+        label: i.label,
+        verified: i.verified,
+        needs,
+        fileCount: i.files.length,
+        files: readable
+          ? i.files.map((f) => ({
+              fileId: f.fileId,
+              fileName: f.fileName,
+              contentType: f.contentType,
+              sizeBytes: f.sizeBytes,
+              uploadedAt: f.uploadedAt.toISOString(),
+              usedIn: usedIn.get(f.fileId) ?? null,
+              canUse: edit && i.verified && !usedIn.has(f.fileId),
+            }))
+          : [],
+      };
+    }),
+    referral: pre.referral,
   };
 }

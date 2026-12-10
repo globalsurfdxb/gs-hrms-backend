@@ -74,6 +74,8 @@ export interface NewCase {
   name: string;
   joiningDate: Date | null;
   draft: Draft;
+  /** Q19 (hiring 5a-ii PR 4): verified pre-offer files linked into slots at the start — never copied. */
+  reused?: { slot: string; fileId: string }[];
 }
 
 export interface CaseChange {
@@ -182,7 +184,22 @@ export class OnboardingRepository {
           },
           tx,
         );
-        return saved;
+        if (!c.reused?.length) return saved;
+        await tx.onboardingDocument.createMany({
+          data: c.reused.map((r) => ({ onboardingId: saved.id, slot: r.slot, fileId: r.fileId })),
+        });
+        await this.event(tx, saved.id, actor, 'documents_reused', `${c.reused.length} from the pre-offer documents`);
+        await this.audit.record(
+          {
+            ...AUDIT,
+            actor,
+            action: 'onboarding.documents_reused',
+            entityId: saved.id,
+            after: { documents: c.reused.map((r) => ({ slot: r.slot, fileId: r.fileId })) },
+          },
+          tx,
+        );
+        return tx.onboarding.findUniqueOrThrow({ where: { id: saved.id }, select: CASE });
       });
     } catch (e) {
       // Two people starting the same offer at once: the partial unique index (BR-ONB-001) lets one through.
@@ -356,6 +373,7 @@ export class OnboardingRepository {
       where: { id: open.id },
       data: { status: 'DISCARDED', draft: {}, requestedRoleId: null },
     });
+    const unlinked = await this.unlinkPreOffer(tx, open.id);
     await this.event(tx, open.id, actor, 'discarded', 'The candidate backed out (offer acceptance withdrawn)');
     await this.audit.record(
       {
@@ -364,7 +382,7 @@ export class OnboardingRepository {
         action: 'onboarding.discarded',
         entityId: open.id,
         before: { status: 'DRAFT' },
-        after: { status: 'DISCARDED', reason: 'offer_acceptance_withdrawn' },
+        after: { status: 'DISCARDED', reason: 'offer_acceptance_withdrawn', preOfferUnlinked: unlinked },
       },
       tx,
     );
@@ -402,6 +420,48 @@ export class OnboardingRepository {
           action: 'onboarding.document_added',
           entityId: onboardingId,
           after: { slot: slot.slot, fileId: file.id },
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Q19: a verified pre-offer file into an empty slot of an open case (locked as above), linked — not copied.
+      `check` runs under the lock (the file is one of the case's offer's verified files); `adopt` gives it to the
+      case's employee once there is one (a sent-back case). 409 when the slot is taken or the file is in another slot. */
+  attachPreOffer(
+    onboardingId: string,
+    slot: { slot: string; label: string },
+    fileId: string,
+    check: (tx: Tx) => Promise<void>,
+    adopt: (tx: Tx, employeeId: string) => Promise<unknown>,
+    actor: AuditActor,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const c = await this.lockOpen(tx, onboardingId);
+      await check(tx);
+      const [taken, used] = await Promise.all([
+        tx.onboardingDocument.findUnique({
+          where: { onboardingId_slot: { onboardingId, slot: slot.slot } },
+          select: { fileId: true },
+        }),
+        tx.onboardingDocument.findUnique({ where: { fileId }, select: { slot: true } }),
+      ]);
+      if (taken) {
+        throw conflict('onboarding.document_exists', `${slot.label} is already uploaded. Remove it to use another.`);
+      }
+      if (used)
+        throw conflict('onboarding.pre_offer_used', 'This file is already in another document of this onboarding');
+      await tx.onboardingDocument.create({ data: { onboardingId, slot: slot.slot, fileId } });
+      if (c.employeeId) await adopt(tx, c.employeeId);
+      await this.event(tx, onboardingId, actor, 'document_added', `${slot.label} (from the pre-offer documents)`);
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          action: 'onboarding.document_added',
+          entityId: onboardingId,
+          after: { slot: slot.slot, fileId, from: 'pre_offer' },
         },
         tx,
       );
@@ -474,6 +534,15 @@ export class OnboardingRepository {
     });
   }
 
+  /** D10: a discarded case lets go of the pre-offer files it reused — the link only; hiring keeps the file until its
+      own retention (Q20). The case's own uploads are deleted by the purge job. */
+  private async unlinkPreOffer(tx: Tx, onboardingId: string): Promise<number> {
+    const { count } = await tx.onboardingDocument.deleteMany({
+      where: { onboardingId, file: { purpose: 'PREOFFER_DOCUMENT' } },
+    });
+    return count;
+  }
+
   /** Locks the case row and checks it is still open (404 / 409 onboarding.not_editable). */
   private async lockOpen(tx: Tx, onboardingId: string) {
     const [c] = await tx.$queryRaw<{ status: CaseStatus; employeeId: string | null }[]>`
@@ -498,6 +567,7 @@ export class OnboardingRepository {
         data: { status: 'DISCARDED', draft: {}, requestedRoleId: null },
       });
       if (count === 0) throw changed();
+      const unlinked = await this.unlinkPreOffer(tx, before.id);
       await tx.onboardingEvent.create({
         data: {
           onboardingId: before.id,
@@ -508,7 +578,14 @@ export class OnboardingRepository {
         },
       });
       await this.audit.record(
-        { ...AUDIT, actor, action: 'onboarding.discarded', entityId: before.id, before: { status: before.status } },
+        {
+          ...AUDIT,
+          actor,
+          action: 'onboarding.discarded',
+          entityId: before.id,
+          before: { status: before.status },
+          after: { status: 'DISCARDED', preOfferUnlinked: unlinked },
+        },
         tx,
       );
     });
