@@ -1,0 +1,31 @@
+meta {
+  name: Submit documents
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/public/documents/submit
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Docs-Token: {{docsToken}}
+}
+
+docs {
+  Public — run "Hiring · Pre-offer documents → Request documents" first: it saves the link token as `docsToken`.
+  No sign-in is needed (run "zz-session → Sign out" to try it as the candidate). Invalid / replaced / closed link:
+  404 docs_link.invalid.
+  Needs willing, a file on every required item, every sent-back item changed and a complete referral — otherwise
+  400 docs_link.incomplete with `details.problems`. The request becomes SUBMITTED (read-only while HR reviews).
+}
+
+tests {
+  test("submitted (200) — or 400 with what is missing", function () {
+    expect([200, 400, 404, 409]).to.include(res.status);
+    if (res.status === 400) expect(res.body.details.problems).to.be.an("array");
+  });
+}

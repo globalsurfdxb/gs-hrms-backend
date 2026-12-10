@@ -1,0 +1,36 @@
+meta {
+  name: Decline documents
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/public/documents/decline
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Docs-Token: {{docsToken}}
+}
+
+body:json {
+  {
+    "reason": "I have accepted another offer"
+  }
+}
+
+docs {
+  Public — run "Hiring · Pre-offer documents → Request documents" first: it saves the link token as `docsToken`.
+  No sign-in is needed (run "zz-session → Sign out" to try it as the candidate). Invalid / replaced / closed link:
+  404 docs_link.invalid.
+  BR-HIR-026: the request becomes DECLINED and the link stops working; HR may reopen it (a new link). The candidate
+  stays in the pipeline.
+}
+
+tests {
+  test("declined (204) — or 404 for an invalid link", function () {
+    expect([204, 404]).to.include(res.status);
+  });
+}

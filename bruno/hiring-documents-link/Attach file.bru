@@ -1,0 +1,40 @@
+meta {
+  name: Attach file
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/public/documents/files
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Docs-Token: {{docsToken}}
+}
+
+body:multipart-form {
+  itemKey: passport
+  file: @file(files/sample.pdf)
+}
+
+docs {
+  Public — run "Hiring · Pre-offer documents → Request documents" first: it saves the link token as `docsToken`.
+  No sign-in is needed (run "zz-session → Sign out" to try it as the candidate). Invalid / replaced / closed link:
+  404 docs_link.invalid.
+  Attaches a file to a checklist item (`itemKey`: passport, education, experience, payslips, visa, resignation for
+  the UAE; education, aadhaar, pan, experience, payslips, resignation for India). PDF, PNG or JPG up to 10 MB, at most
+  five per item. Needs FILE_STORAGE_PROVIDER=local (development) or dropbox (503 file.storage_disabled otherwise).
+}
+
+tests {
+  test("attached (200) — or 404 / 409", function () {
+    expect([200, 404, 409]).to.include(res.status);
+    if (res.status === 200) {
+      const files = res.body.items.find((i) => i.key === "passport").files;
+      bru.setVar("docsFileId", files[files.length - 1].id);
+    }
+  });
+}

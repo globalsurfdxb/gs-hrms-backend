@@ -36,16 +36,31 @@ export interface CheckedUpload {
   contentType: string;
 }
 
-/** PDF, PNG, JPG, DOC or DOCX up to 10 MB: the extension, the declared type and the file's first bytes must agree. */
-export function checkUpload(file: MultipartUpload | undefined): CheckedUpload {
+export type UploadExtension = '.pdf' | '.png' | '.jpg' | '.jpeg' | '.doc' | '.docx';
+
+const ALL_TYPES = Object.keys(TYPES) as UploadExtension[];
+
+/** PDF, PNG, JPG, DOC or DOCX up to 10 MB: the extension, the declared type and the file's first bytes must agree.
+    A module may allow fewer types (`only`, e.g. a candidate's pre-offer documents: PDF, PNG and JPG). */
+export function checkUpload(
+  file: MultipartUpload | undefined,
+  only: readonly UploadExtension[] = ALL_TYPES,
+): CheckedUpload {
   if (!file?.buffer?.length) throw new AppError('file.required', 'Choose a file to upload', 400);
   if (file.size > MAX_FILE_BYTES || file.buffer.byteLength > MAX_FILE_BYTES)
     throw new AppError('file.too_large', 'Files must be 10 MB or smaller', 413);
   const originalName = safeFileName(file.originalname);
-  const type = TYPES[originalName.toLowerCase().slice(originalName.lastIndexOf('.'))];
+  const extension = originalName.toLowerCase().slice(originalName.lastIndexOf('.')) as UploadExtension;
+  const type = only.includes(extension) ? TYPES[extension] : undefined;
   if (!type || file.mimetype !== type.mime || !type.signature(file.buffer))
-    throw new AppError('file.type_not_allowed', 'Only valid PDF, PNG, JPG, DOC, and DOCX files are allowed', 400);
+    throw new AppError('file.type_not_allowed', `Only valid ${typeNames(only)} files are allowed`, 400);
   return { bytes: file.buffer, originalName, contentType: type.mime };
+}
+
+/** "PDF, PNG, JPG, DOC, and DOCX" — .jpeg is shown as JPG. */
+function typeNames(only: readonly UploadExtension[]): string {
+  const names = [...new Set(only.map((e) => (e === '.jpeg' ? 'JPG' : e.slice(1).toUpperCase())))];
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}` : (names[0] ?? '');
 }
 
 /** The base name without control characters; 1–180 characters with an extension. */

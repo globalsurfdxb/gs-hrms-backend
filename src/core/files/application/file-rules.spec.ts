@@ -47,6 +47,16 @@ describe('checkUpload', () => {
     );
   });
 
+  it('keeps to the types a module allows, and names them', () => {
+    const only = ['.pdf', '.png', '.jpg', '.jpeg'] as const;
+    expect(checkUpload(upload('scan.png', 'image/png', png), only).contentType).toBe('image/png');
+    const docx = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0]);
+    const mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    expect(code(() => checkUpload(upload('cv.docx', mime, docx)))).toBe('ok');
+    expect(code(() => checkUpload(upload('cv.docx', mime, docx), only))).toBe('file.type_not_allowed');
+    expect(() => checkUpload(upload('cv.docx', mime, docx), only)).toThrow('Only valid PDF, PNG, and JPG files');
+  });
+
   it('needs a file and keeps to 10 MB', () => {
     expect(code(() => checkUpload(undefined))).toBe('file.required');
     expect(code(() => checkUpload(upload('a.pdf', 'application/pdf', Buffer.alloc(0))))).toBe('file.required');

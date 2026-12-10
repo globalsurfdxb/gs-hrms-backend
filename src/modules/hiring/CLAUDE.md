@@ -61,12 +61,19 @@ Before each step, check the frontend for changes since the commit noted in the s
   salary, source, notes or history fields.
 - Salary (current/expected/offered) only for full hiring access + that job's hiring manager and recruiter — omit the fields
   otherwise; never in audit amounts or logs (spec Q8); a view of a record with salary writes an audit row.
-- Pre-offer documents (step 5a) gate offer creation (VERIFIED or WAIVED); their files are identity documents —
-  private Blob, scanned, short-lived download links, audited. Split (D1, 2026-12-03): **5a-i built** — one
-  `DocRequest` per application with the country checklist (`domain/document.rules.ts`), HR request / request again /
-  waive / reopen under `/hiring/applications/:id/documents`, scoped through the application; refused once an offer
-  exists. **5a-ii** (files, verify, referral, token page) waits for candidate-owned, scanned storage — do not reuse
-  `core/files` (Dropbox today) for these files as it is. Until then only WAIVED clears the gate.
+- Pre-offer documents (step 5a) gate offer creation (VERIFIED or WAIVED); their files are identity documents.
+  Split (D1, 2026-12-03): **5a-i built** — one `DocRequest` per application with the country checklist
+  (`domain/document.rules.ts`), HR request / request again / waive / reopen under
+  `/hiring/applications/:id/documents`, scoped through the application; refused once an offer exists. **5a-ii**
+  (Q18–Q20 decided 2026-12-10, plan `PREOFFER_DOCS_PLAN.md`): files go through `core/files` as `PREOFFER_DOCUMENT`
+  (Dropbox, **no malware scan — accepted risk**; PDF / PNG / JPG only, ≤5 per item; no uploader employee), always
+  streamed through the API, never a storage link; the candidate never downloads them (D7). **PR 1 built** — the
+  candidate's link (`api/documents-link.controller.ts`, `application/documents-link.service.ts`,
+  `domain/document-link.ts`): token in `X-Docs-Token`, hashed (same scheme as the offer link), new on request /
+  request again / reopen and returned once as `linkUrl`, dead once VERIFIED / WAIVED / DECLINED, when the
+  application ends or an offer exists; every candidate write locks the request row and re-checks the rules; audited
+  as "Candidate (documents link)" with the IP, draft answers by field name only. PR 2 HR review + download, PR 3
+  emails + 90-day deletion (Q20), PR 4 onboarding reuse (Q19).
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes

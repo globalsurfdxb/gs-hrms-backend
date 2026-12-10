@@ -1,0 +1,40 @@
+meta {
+  name: Save answers
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/public/documents/draft
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Docs-Token: {{docsToken}}
+}
+
+body:json {
+  {
+    "willing": true,
+    "referralName": "Meera Nair",
+    "referralDesignation": "HR Manager",
+    "referralPhone": "+971 50 123 4567"
+  }
+}
+
+docs {
+  Public — run "Hiring · Pre-offer documents → Request documents" first: it saves the link token as `docsToken`.
+  No sign-in is needed (run "zz-session → Sign out" to try it as the candidate). Invalid / replaced / closed link:
+  404 docs_link.invalid.
+  Willing and the background-verification referral; only the fields sent change, null or "" clears one. Phone:
+  7–15 digits (400 docs_link.phone_invalid). 409 docs_link.submitted while HR reviews.
+}
+
+tests {
+  test("saved (200) — or 404 / 409", function () {
+    expect([200, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.willing).to.equal(true);
+  });
+}

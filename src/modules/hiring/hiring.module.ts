@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+import { FilesModule } from '../../core/files/files.module.js';
 import { OrgModule } from '../org/org.public.js';
 import { ApplicationsController } from './api/applications.controller.js';
 import { CandidatesController } from './api/candidates.controller.js';
+import { DocumentsLinkController } from './api/documents-link.controller.js';
 import { DocumentsController } from './api/documents.controller.js';
 import { HiringReportsController } from './api/hiring-reports.controller.js';
 import { InterviewsController } from './api/interviews.controller.js';
@@ -15,6 +17,7 @@ import { OffersController } from './api/offers.controller.js';
 import { RequisitionsController } from './api/requisitions.controller.js';
 import { ApplicationsService } from './application/applications.service.js';
 import { CandidatesService } from './application/candidates.service.js';
+import { DocumentsLinkService } from './application/documents-link.service.js';
 import { DocumentsService } from './application/documents.service.js';
 import { HiringExpiryService } from './application/hiring-expiry.service.js';
 import { HiringHandoffService } from './application/hiring-handoff.service.js';
@@ -40,9 +43,9 @@ import { MailRepository } from './infrastructure/mail.repository.js';
 import { OffersRepository } from './infrastructure/offers.repository.js';
 import { RequisitionsRepository } from './infrastructure/requisitions.repository.js';
 
-// Built step by step — see docs/modules/hiring.md §11. Step 1: requisitions. Step 2: jobs. Step 3: candidates and pipeline. Step 4: interviews. Step 5a-i: pre-offer documents (request, waive, reopen). Step 5: offers. Step 6a: letter templates, settings, PDF. Step 6b: the candidate’s offer link and e-signature. Step 8b: candidate email (templates, stage rules, settings, outbox, log). Step 9a: dashboard and reports.
+// Built step by step — see docs/modules/hiring.md §11. Step 1: requisitions. Step 2: jobs. Step 3: candidates and pipeline. Step 4: interviews. Step 5a-i: pre-offer documents (request, waive, reopen). Step 5a-ii: the candidate's documents link and files. Step 5: offers. Step 6a: letter templates, settings, PDF. Step 6b: the candidate’s offer link and e-signature. Step 8b: candidate email (templates, stage rules, settings, outbox, log). Step 9a: dashboard and reports.
 @Module({
-  imports: [OrgModule],
+  imports: [OrgModule, FilesModule],
   controllers: [
     RequisitionsController,
     JobsController,
@@ -51,6 +54,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     InterviewsController,
     MyHiringController,
     DocumentsController,
+    DocumentsLinkController,
     OffersController,
     OfferLinkController,
     LettersController,
@@ -70,6 +74,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     InterviewsService,
     InterviewsRepository,
     DocumentsService,
+    DocumentsLinkService,
     DocumentsRepository,
     OffersService,
     OfferLinkService,

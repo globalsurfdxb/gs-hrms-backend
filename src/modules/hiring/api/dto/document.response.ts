@@ -4,10 +4,20 @@ import type { DocSlot } from '../../domain/document.rules.js';
 import type { DocRequestRecord } from '../../infrastructure/documents.repository.js';
 import { PersonRefResponse, person } from './common.response.js';
 
-/* Explicit response shapes for pre-offer documents (step 5a-i). Enums are returned as stored (UPPER_SNAKE). */
+/* Explicit response shapes for pre-offer documents (steps 5a-i, 5a-ii). Enums are returned as stored (UPPER_SNAKE).
+   The referral phone is a referee's work contact, shown to whoever may see the request (D6). */
 
 const REQUEST_STATUSES = ['REQUESTED', 'OPENED', 'SUBMITTED', 'NEEDS_CHANGES', 'VERIFIED', 'DECLINED', 'WAIVED'];
 const ITEM_STATUSES = ['PENDING', 'RECEIVED', 'VERIFIED', 'REJECTED'];
+const REFERRAL_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'];
+
+export class DocFileResponse {
+  @ApiProperty() id: string;
+  @ApiProperty({ example: 'passport.pdf' }) name: string;
+  @ApiProperty({ example: 482133 }) sizeBytes: number;
+  @ApiProperty({ example: 'application/pdf' }) contentType: string;
+  @ApiProperty() uploadedAt: string;
+}
 
 export class DocChecklistItemResponse {
   @ApiProperty({ example: 'passport' }) key: string;
@@ -19,6 +29,21 @@ export class DocChecklistItemResponse {
 export class DocItemResponse extends DocChecklistItemResponse {
   @ApiProperty({ enum: ITEM_STATUSES, example: 'PENDING' }) status: string;
   @ApiProperty({ type: String, nullable: true, description: 'Why HR sent it back (step 5a-ii)' }) note: string | null;
+  @ApiProperty({ type: [DocFileResponse], description: 'What the candidate attached (download: step 5a-ii, PR 2)' })
+  files: DocFileResponse[];
+}
+
+export class DocReferralResponse {
+  @ApiProperty({ type: String, nullable: true, example: 'Meera Nair' }) name: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'HR Manager' }) designation: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '+971501234567' }) phone: string | null;
+  @ApiProperty({ enum: REFERRAL_STATUSES }) status: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Why HR rejected it' }) note: string | null;
+}
+
+export class DocDeclineResponse {
+  @ApiProperty({ type: String, nullable: true, example: 'I have accepted another offer' }) reason: string | null;
+  @ApiProperty() at: string;
 }
 
 export class DocWaiverResponse {
@@ -35,6 +60,20 @@ export class DocRequestResponse {
   @ApiProperty() sentAt: string;
   @ApiProperty({ type: PersonRefResponse }) sentBy: PersonRefResponse;
   @ApiProperty({ type: DocWaiverResponse, nullable: true }) waived: DocWaiverResponse | null;
+  @ApiProperty({ description: 'The candidate has a working link (it is shown only when issued — see linkUrl)' })
+  linkActive: boolean;
+  @ApiProperty({ type: String, nullable: true, description: 'When the current link was issued' })
+  linkIssuedAt: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'First time the candidate opened the link' })
+  openedAt: string | null;
+  @ApiProperty({ type: String, nullable: true }) submittedAt: string | null;
+  @ApiProperty({ description: 'The candidate confirmed they are willing to share the documents' }) willing: boolean;
+  @ApiProperty({ type: DocDeclineResponse, nullable: true, description: 'BR-HIR-026: declined on the link' })
+  declined: DocDeclineResponse | null;
+  @ApiProperty({ type: DocReferralResponse, description: 'The background-verification referral' })
+  referral: DocReferralResponse;
+  @ApiProperty({ type: String, nullable: true, description: 'Q20: files deleted 90 days after the application ended' })
+  filesDeletedAt: string | null;
   @ApiProperty({ type: [DocItemResponse], description: 'The country’s checklist (BR-HIR-023)' })
   items: DocItemResponse[];
   @ApiProperty() createdAt: string;
@@ -51,6 +90,21 @@ export class DocRequestResponse {
         r.status === 'WAIVED' && r.waivedBy && r.waivedAt
           ? { reason: r.waivedReason ?? '', by: person(r.waivedBy), at: r.waivedAt.toISOString() }
           : null,
+      linkActive: r.linkIssuedAt !== null && ['REQUESTED', 'OPENED', 'SUBMITTED', 'NEEDS_CHANGES'].includes(r.status),
+      linkIssuedAt: r.linkIssuedAt?.toISOString() ?? null,
+      openedAt: r.openedAt?.toISOString() ?? null,
+      submittedAt: r.submittedAt?.toISOString() ?? null,
+      willing: r.willingAt !== null,
+      declined:
+        r.status === 'DECLINED' && r.declinedAt ? { reason: r.declineReason, at: r.declinedAt.toISOString() } : null,
+      referral: {
+        name: r.refName,
+        designation: r.refDesignation,
+        phone: r.refPhone,
+        status: r.refStatus,
+        note: r.refNote,
+      },
+      filesDeletedAt: r.filesPurgedAt?.toISOString() ?? null,
       items: r.items.map((i) => ({
         key: i.key,
         label: i.label,
@@ -58,6 +112,13 @@ export class DocRequestResponse {
         required: i.required,
         status: i.status,
         note: i.note,
+        files: i.files.map((f) => ({
+          id: f.file.id,
+          name: f.file.originalName,
+          sizeBytes: f.file.sizeBytes,
+          contentType: f.file.contentType,
+          uploadedAt: f.createdAt.toISOString(),
+        })),
       })),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
@@ -81,6 +142,16 @@ export class ApplicationDocumentsResponse {
   @ApiProperty({ type: [DocChecklistItemResponse], description: 'What the candidate will be asked for (BR-HIR-023)' })
   checklist: DocChecklistItemResponse[];
   @ApiProperty({ type: DocumentsViewerResponse }) viewer: DocumentsViewerResponse;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'https://hrms.example.com/offer/documents/3q2-7wJ_uV0aY9Qb1x4kZcR8tLmN5pOe6sDf0gHiJkA',
+    description:
+      'The candidate’s private link — only in the response that issued it (request, request again, reopen); null ' +
+      'otherwise. Only its hash is kept; the earlier link stops working. Send it to the candidate yourself until the ' +
+      'documents emails arrive (step 5a-ii, PR 3).',
+  })
+  linkUrl: string | null;
 
   static from(
     this: void,
@@ -89,6 +160,7 @@ export class ApplicationDocumentsResponse {
     cleared: boolean,
     checklist: readonly DocSlot[],
     viewer: DocumentsViewerResponse,
+    linkUrl: string | null = null,
   ): ApplicationDocumentsResponse {
     return {
       applicationId,
@@ -96,6 +168,7 @@ export class ApplicationDocumentsResponse {
       cleared,
       checklist: checklist.map((s) => ({ key: s.key, label: s.label, hint: s.hint, required: s.required })),
       viewer,
+      linkUrl,
     };
   }
 }

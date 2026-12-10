@@ -1,0 +1,29 @@
+meta {
+  name: Remove file
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/public/documents/files/{{docsFileId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Docs-Token: {{docsToken}}
+}
+
+docs {
+  Public — run "Hiring · Pre-offer documents → Request documents" first: it saves the link token as `docsToken`.
+  No sign-in is needed (run "zz-session → Sign out" to try it as the candidate). Invalid / replaced / closed link:
+  404 docs_link.invalid.
+  Removes the file saved by "Attach file" (`docsFileId`). Not on a verified item; not while HR reviews.
+}
+
+tests {
+  test("removed (200) — or 404 / 409", function () {
+    expect([200, 404, 409]).to.include(res.status);
+  });
+}
