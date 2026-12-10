@@ -781,6 +781,10 @@ enum MailRuleKey {
   REJECTED
   INTERVIEW_SCHEDULED
   INTERVIEW_RESCHEDULED
+  /// Pre-offer documents (step 5a-ii PR 3): asked for (with a new link), sent back, verified.
+  DOCS_REQUESTED
+  DOCS_NEEDS_CHANGES
+  DOCS_VERIFIED
 
   @@map("mail_rule_key")
 }
@@ -835,6 +839,9 @@ enum MailTrigger {
   REJECTED
   INTERVIEW_SCHEDULED
   INTERVIEW_RESCHEDULED
+  DOCS_REQUESTED
+  DOCS_NEEDS_CHANGES
+  DOCS_VERIFIED
   MANUAL
 
   @@map("mail_trigger")

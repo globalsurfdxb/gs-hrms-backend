@@ -65,3 +65,33 @@ describe('BR-HIR-039 email values', () => {
     expect(mailDate('2026-03-05')).toBe('5 Mar 2026');
   });
 });
+
+describe('step 5a-ii PR 3: documents values', () => {
+  const docs: MailContextData['docs'] = {
+    dueDate: new Date('2026-11-05T00:00:00Z'),
+    items: [
+      { label: 'Passport', hint: 'Front and back pages', required: true, status: 'REJECTED', note: 'Blurred' },
+      { label: 'Experience letters', hint: '', required: false, status: 'VERIFIED', note: null },
+      { label: 'PAN card', hint: '', required: true, status: 'REJECTED', note: null },
+    ],
+    referral: { status: 'REJECTED', note: null },
+  };
+
+  it('fills the due date, the checklist (frontend slotList) and what was sent back (issuesText)', () => {
+    const v = mailValues({ ...base, docs });
+    expect(v['docs.dueDate']).toBe('5 Nov 2026');
+    expect(v['docs.list']).toBe('- Passport (front and back pages)\n- Experience letters [optional]\n- PAN card');
+    expect(v['docs.issues']).toBe(
+      '- Passport: Blurred\n- PAN card: please send a clearer or correct copy\n' +
+        '- Background verification referral: please check the contact details',
+    );
+  });
+
+  it('leaves docs.issues empty (unfilled) when nothing was sent back, and every docs field without a request', () => {
+    const clean = { ...docs!, items: [docs!.items[1]!], referral: { status: 'VERIFIED', note: null } };
+    expect(mailValues({ ...base, docs: clean })['docs.issues']).toBeUndefined();
+    const v = mailValues({ ...base, docs: null });
+    expect(v['docs.list']).toBeUndefined();
+    expect(v['docs.dueDate']).toBeUndefined();
+  });
+});

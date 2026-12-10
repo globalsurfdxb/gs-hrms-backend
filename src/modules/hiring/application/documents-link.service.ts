@@ -26,6 +26,8 @@ import {
   type DraftChange,
   type LockedDocRequest,
 } from '../infrastructure/documents.repository.js';
+import { DocumentsNoticeService } from './documents-notice.service.js';
+import { MailOutboxService } from './mail-outbox.service.js';
 import { hashLinkToken, looksLikeLinkToken } from './offer-link.token.js';
 
 /* The candidate's pre-offer documents link (step 5a-ii, BR-HIR-023, 024, 026; decided Q18 2026-12-10). No sign-in:
@@ -33,7 +35,8 @@ import { hashLinkToken, looksLikeLinkToken } from './offer-link.token.js';
    closed (verified, waived, declined), application ended or an offer made — is the same 404. Every change re-checks
    the rules under the request's row lock and is audited with the IP as "Candidate (documents link)".
    Files: PDF, PNG or JPG up to 10 MB, at most five per item, stored through core/files as PREOFFER_DOCUMENT (Dropbox
-   for now, no malware scan — an accepted risk, docs/files.md); the candidate never downloads them (D7). */
+   for now, no malware scan — an accepted risk, docs/files.md); the candidate never downloads them (D7).
+   Submit and decline tell the job's recruiter (D5, `DocumentsNoticeService`), after the transaction. */
 
 const CANDIDATE: AuditActor = { id: null, label: 'Candidate (documents link)' };
 
@@ -49,6 +52,8 @@ export class DocumentsLinkService {
   constructor(
     private readonly documents: DocumentsRepository,
     private readonly files: ModuleFilesService,
+    private readonly notice: DocumentsNoticeService,
+    private readonly mail: MailOutboxService,
   ) {}
 
   /** The page. Every open is audited; the first moves REQUESTED to OPENED (HR sees "opened"). */
@@ -172,6 +177,7 @@ export class DocumentsLinkService {
       CANDIDATE,
       ip,
     );
+    await this.notice.queue(r.id, 'submitted');
     return this.view(token);
   }
 
@@ -188,6 +194,9 @@ export class DocumentsLinkService {
       CANDIDATE,
       ip,
     );
+    // The link is closed: documents emails still waiting for HR would carry it.
+    await this.mail.docsLinkClosed(r.application.id, CANDIDATE);
+    await this.notice.queue(r.id, 'declined');
   }
 
   /** 404 docs_link.invalid unless the link works (DocsLinkGuard, before an upload's body is read). */

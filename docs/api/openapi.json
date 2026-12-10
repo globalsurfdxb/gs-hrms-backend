@@ -12406,7 +12406,10 @@
                 "HIRED",
                 "REJECTED",
                 "INTERVIEW_SCHEDULED",
-                "INTERVIEW_RESCHEDULED"
+                "INTERVIEW_RESCHEDULED",
+                "DOCS_REQUESTED",
+                "DOCS_NEEDS_CHANGES",
+                "DOCS_VERIFIED"
               ],
               "type": "string"
             }
@@ -12666,6 +12669,9 @@
                 "REJECTED",
                 "INTERVIEW_SCHEDULED",
                 "INTERVIEW_RESCHEDULED",
+                "DOCS_REQUESTED",
+                "DOCS_NEEDS_CHANGES",
+                "DOCS_VERIFIED",
                 "MANUAL"
               ]
             }
@@ -19703,7 +19709,10 @@
               "HIRED",
               "REJECTED",
               "INTERVIEW_SCHEDULED",
-              "INTERVIEW_RESCHEDULED"
+              "INTERVIEW_RESCHEDULED",
+              "DOCS_REQUESTED",
+              "DOCS_NEEDS_CHANGES",
+              "DOCS_VERIFIED"
             ]
           },
           "status": {
@@ -21330,7 +21339,17 @@
             "type": "string",
             "nullable": true,
             "example": "https://hrms.example.com/offer/documents/3q2-7wJ_uV0aY9Qb1x4kZcR8tLmN5pOe6sDf0gHiJkA",
-            "description": "The candidate’s private link — only in the response that issued it (request, request again, reopen); null otherwise. Only its hash is kept; the earlier link stops working. Send it to the candidate yourself until the documents emails arrive (step 5a-ii, PR 3)."
+            "description": "The candidate’s private link — only in the response that issued it (request, request again, reopen, and a review completed with items sent back); null otherwise. Only its hash is kept; the earlier link stops working. The documents email carries it (see mail); with that email off, copy it into your own email."
+          },
+          "mail": {
+            "nullable": true,
+            "description": "The email this action made (Documents requested / sent back / verified): a DRAFT to send, edit or skip, or one already queued. null when that email is off, and on every other route.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StageMailResponse"
+              }
+            ]
           }
         },
         "required": [
@@ -21339,7 +21358,8 @@
           "cleared",
           "checklist",
           "viewer",
-          "linkUrl"
+          "linkUrl",
+          "mail"
         ]
       },
       "RequestDocumentsDto": {
@@ -23453,7 +23473,10 @@
                 "HIRED",
                 "REJECTED",
                 "INTERVIEW_SCHEDULED",
-                "INTERVIEW_RESCHEDULED"
+                "INTERVIEW_RESCHEDULED",
+                "DOCS_REQUESTED",
+                "DOCS_NEEDS_CHANGES",
+                "DOCS_VERIFIED"
               ]
             }
           },
@@ -23699,7 +23722,10 @@
               "HIRED",
               "REJECTED",
               "INTERVIEW_SCHEDULED",
-              "INTERVIEW_RESCHEDULED"
+              "INTERVIEW_RESCHEDULED",
+              "DOCS_REQUESTED",
+              "DOCS_NEEDS_CHANGES",
+              "DOCS_VERIFIED"
             ]
           },
           "label": {
@@ -23987,6 +24013,9 @@
               "REJECTED",
               "INTERVIEW_SCHEDULED",
               "INTERVIEW_RESCHEDULED",
+              "DOCS_REQUESTED",
+              "DOCS_NEEDS_CHANGES",
+              "DOCS_VERIFIED",
               "MANUAL"
             ]
           },

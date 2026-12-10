@@ -74,8 +74,13 @@ Before each step, check the frontend for changes since the commit noted in the s
   application ends or an offer exists; every candidate write locks the request row and re-checks the rules; audited
   as "Candidate (documents link)" with the IP, draft answers by field name only. **PR 2 built** — HR's review (`domain/document-review.ts`, D1): verify /
   send back each item with files and the referral while SUBMITTED, then `review/complete` → VERIFIED or NEEDS_CHANGES,
-  all under the request's row lock; downloads streamed with `nosniff`, audited. PR 3
-  emails + 90-day deletion (Q20), PR 4 onboarding reuse (Q19).
+  all under the request's row lock; downloads streamed with `nosniff`, audited. **PR 3 built** — the three
+  documents emails (rules DOCS_REQUESTED / DOCS_NEEDS_CHANGES / DOCS_VERIFIED, ASK) through `forEvent` after each
+  action; NEEDS_CHANGES issues a new link (only hashes are kept, so an email can only carry a link made then); a new
+  link, waive, decline or verified skips waiting documents emails. D5: submit / decline queue `hiring.docs.notice`
+  to the job's recruiter (else TA Manager) — internal, never the documents, referral or decline reason. Q20:
+  `hiring.preoffer-files.purge` (daily 03:40) deletes files 90 days after a REJECTED / WITHDRAWN application's latest
+  exit, re-checked under the row lock; the request stays. PR 4 onboarding reuse (Q19).
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes
@@ -106,7 +111,7 @@ Before each step, check the frontend for changes since the commit noted in the s
   stored bodies and kept encrypted in `linksCipher` until sent. An action asks for its email with
   `MailOutboxService.forEvent` **after** its transaction commits (ASK → DRAFT in the outbox, AUTO → queued, a missing
   field → DRAFT) and returns it as `mail`; it never fails the action. Which actions email: `stageMailKey`, interview
-  scheduled / rescheduled, offer sent (BR-HIR-043); a new or withdrawn offer link skips the waiting offer emails.
+  scheduled / rescheduled, offer sent (BR-HIR-043), the pre-offer documents actions (5a-ii PR 3); a new or withdrawn offer link skips the waiting offer emails.
   Delivery is the `hiring.mail.send` job (idempotent, keyed by message id). Templates, stage emails and
   settings: Operations → Settings (Q3); the log: full access; a candidate's emails, outbox, compose, send,
   skip: candidates permission, scoped through the application. Never log or audit a body.

@@ -11,6 +11,7 @@ import type { StoredFile } from '../../../generated/prisma/client.js';
 import type { RequestDocumentsDto, ReviewNoteDto, WaiveDocumentsDto } from '../api/dto/document.dto.js';
 import { assertCanReview, assertItemHasFiles, reviewNote, reviewOutcome } from '../domain/document-review.js';
 import { ApplicationDocumentsResponse } from '../api/dto/document.response.js';
+import type { StageMailResponse } from '../api/dto/mail.response.js';
 import {
   addDays,
   assertCanCollect,
@@ -29,17 +30,22 @@ import {
   type DocumentsApplication,
 } from '../infrastructure/documents.repository.js';
 import { hiringScopeOf } from './hiring-access.js';
+import { MailOutboxService } from './mail-outbox.service.js';
 import { documentsLinkUrl, hashLinkToken, newLinkToken } from './offer-link.token.js';
 
 /* Use cases for pre-offer documents (spec docs/modules/hiring.md, step 5a-i, BR-HIR-023…025). No HTTP and no Prisma.
    Whoever may act on the application (full hiring access, or its job's hiring manager / recruiter — BR-HIR-022) with
-   Offers → Edit asks for the documents, asks again, waives the check or reopens it; anyone else gets 404. */
+   Offers → Edit asks for the documents, asks again, waives the check or reopens it; anyone else gets 404.
+   Emails (step 5a-ii PR 3): each action asks for its email **after** its transaction (`MailOutboxService.forEvent`,
+   never failing the action) and returns it as `mail` — Documents requested (request, ask again, reopen), Documents
+   sent back or verified (complete review). The link goes into the email; a waive skips waiting documents emails. */
 @Injectable()
 export class DocumentsService {
   constructor(
     private readonly documents: DocumentsRepository,
     private readonly config: ConfigService<Env, true>,
     private readonly files: ModuleFilesService,
+    private readonly mail: MailOutboxService,
   ) {}
 
   async get(applicationId: string, user: AuthUser): Promise<ApplicationDocumentsResponse> {
@@ -60,7 +66,7 @@ export class DocumentsService {
     const after = before
       ? await this.documents.requestAgain(before, dateOfDay(due), hashLinkToken(token), actorOf(user))
       : await this.documents.create(app.id, dateOfDay(due), checklistOf(app), hashLinkToken(token), actorOf(user));
-    return this.respond({ ...app, docRequest: after }, user, this.linkUrl(token));
+    return this.withMail(app, after, user, 'DOCS_REQUESTED', this.linkUrl(token));
   }
 
   /** BR-HIR-025: skip the check with a reason; makes the request when there is none (frontend waiveDocs). */
@@ -78,6 +84,8 @@ export class DocumentsService {
       checklistOf(app),
       actorOf(user),
     );
+    // The link stops working: documents emails still waiting would carry it.
+    await this.mail.docsLinkClosed(app.id, actorOf(user));
     return this.respond({ ...app, docRequest: after }, user);
   }
 
@@ -88,7 +96,7 @@ export class DocumentsService {
     checkReopen(app.docRequest.status, stateOf(app));
     const token = newLinkToken();
     const after = await this.documents.reopen(app.docRequest, hashLinkToken(token), actorOf(user));
-    return this.respond({ ...app, docRequest: after }, user, this.linkUrl(token));
+    return this.withMail(app, after, user, 'DOCS_REQUESTED', this.linkUrl(token));
   }
 
   /* ------------------------------------------------ HR's review (step 5a-ii PR 2, BR-HIR-024, D1) */
@@ -111,10 +119,12 @@ export class DocumentsService {
     return this.decideReferral(applicationId, { status: 'REJECTED', note: reviewNote(dto.note) }, user);
   }
 
-  /** D1: every item with files and the referral decided → VERIFIED (the offer may be created) or NEEDS_CHANGES (the
-      candidate fixes what was sent back on the same link). */
+  /** D1: every item with files and the referral decided → VERIFIED (the offer may be created; Documents verified
+      email) or NEEDS_CHANGES (the candidate fixes what was sent back, keeping everything else, on a new link that
+      the Documents sent back email carries — only a link's hash is kept, so the email cannot carry the old one). */
   async completeReview(applicationId: string, user: AuthUser) {
     const { app, request } = await this.reviewable(applicationId, user);
+    const token = newLinkToken();
     const after = await this.documents.completeReview(
       request.id,
       (l) => {
@@ -124,9 +134,12 @@ export class DocumentsService {
           referral: l.refStatus,
         });
       },
+      hashLinkToken(token),
       actorOf(user),
     );
-    return this.respond({ ...app, docRequest: after }, user);
+    return after.status === 'VERIFIED'
+      ? this.withMail(app, after, user, 'DOCS_VERIFIED', null)
+      : this.withMail(app, after, user, 'DOCS_NEEDS_CHANGES', this.linkUrl(token));
   }
 
   /** A file the candidate attached, streamed through the API (never a storage link); audited (file.downloaded). */
@@ -193,6 +206,23 @@ export class DocumentsService {
     const app = await this.documents.application(applicationId, hiringScopeOf(user));
     if (!app) throw notFound('application');
     return app;
+  }
+
+  /** The response of an action that emails the candidate: the email is made after the action committed. */
+  private async withMail(
+    app: DocumentsApplication,
+    after: DocRequestRecord,
+    user: AuthUser,
+    key: 'DOCS_REQUESTED' | 'DOCS_NEEDS_CHANGES' | 'DOCS_VERIFIED',
+    linkUrl: string | null,
+  ) {
+    const mail: StageMailResponse | null = await this.mail.forEvent({
+      key,
+      applicationId: app.id,
+      actor: actorOf(user),
+      links: linkUrl ? { docs: linkUrl } : undefined,
+    });
+    return { ...this.respond({ ...app, docRequest: after }, user, linkUrl), mail };
   }
 
   private linkUrl(token: string): string {

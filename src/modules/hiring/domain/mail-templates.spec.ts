@@ -43,6 +43,8 @@ describe('BR-HIR-038 rule warnings', () => {
     expect(ruleWarnings('INTERVIEW_SCHEDULED', t('{{interview.date}}'))).toEqual([]);
     expect(ruleWarnings('REJECTED', t('{{offer.link}}'))).toHaveLength(1);
     expect(ruleWarnings('OFFER_SENT', t('{{offer.link}}'))).toEqual([]);
+    expect(ruleWarnings('REJECTED', t('{{docs.link}}'))).toHaveLength(1);
+    expect(ruleWarnings('DOCS_NEEDS_CHANGES', t('{{docs.issues}} {{docs.link}}'))).toEqual([]);
     expect(ruleWarnings('APPLIED', null)).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import { dayOf } from '../../../../shared/time/calendar-day.js';
 import type { DocSlot } from '../../domain/document.rules.js';
 import type { DocRequestRecord } from '../../infrastructure/documents.repository.js';
 import { PersonRefResponse, person } from './common.response.js';
+import { StageMailResponse } from './mail.response.js';
 
 /* Explicit response shapes for pre-offer documents (steps 5a-i, 5a-ii). Enums are returned as stored (UPPER_SNAKE).
    The referral phone is a referee's work contact, shown to whoever may see the request (D6). */
@@ -175,11 +176,19 @@ export class ApplicationDocumentsResponse {
     nullable: true,
     example: 'https://hrms.example.com/offer/documents/3q2-7wJ_uV0aY9Qb1x4kZcR8tLmN5pOe6sDf0gHiJkA',
     description:
-      'The candidate’s private link — only in the response that issued it (request, request again, reopen); null ' +
-      'otherwise. Only its hash is kept; the earlier link stops working. Send it to the candidate yourself until the ' +
-      'documents emails arrive (step 5a-ii, PR 3).',
+      'The candidate’s private link — only in the response that issued it (request, request again, reopen, and a ' +
+      'review completed with items sent back); null otherwise. Only its hash is kept; the earlier link stops ' +
+      'working. The documents email carries it (see mail); with that email off, copy it into your own email.',
   })
   linkUrl: string | null;
+  @ApiProperty({
+    type: StageMailResponse,
+    nullable: true,
+    description:
+      'The email this action made (Documents requested / sent back / verified): a DRAFT to send, edit or skip, or ' +
+      'one already queued. null when that email is off, and on every other route.',
+  })
+  mail: StageMailResponse | null;
 
   static from(
     this: void,
@@ -197,6 +206,7 @@ export class ApplicationDocumentsResponse {
       checklist: checklist.map((s) => ({ key: s.key, label: s.label, hint: s.hint, required: s.required })),
       viewer,
       linkUrl,
+      mail: null,
     };
   }
 }

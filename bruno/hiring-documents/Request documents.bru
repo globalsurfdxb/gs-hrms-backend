@@ -31,12 +31,16 @@ docs {
   Needs Offers → Edit (BR-HIR-024). Only at the HR interview or Offer stage, candidate still in the pipeline,
   before any offer. First call makes the request with the country's checklist; later calls set a new due date.
   dueDate optional (default five days ahead), not in the past. Every call issues a new candidate link, returned once
-  as `linkUrl` (saved as the runtime variable `docsToken`); the earlier link stops working.
+  as `linkUrl` (saved as the runtime variable `docsToken`); the earlier link stops working. `mail` is the Documents
+  requested email carrying the link (a DRAFT in the outbox while the rule is Ask; null when the rule is off).
 }
 
 tests {
   test("requested (200) — or 409 at the wrong stage / closed request", function () {
     expect([200, 403, 404, 409]).to.include(res.status);
-    if (res.status === 200) expect(res.body.request).to.not.equal(null);
+    if (res.status === 200) {
+      expect(res.body.request).to.not.equal(null);
+      expect(res.body).to.have.property("mail");
+    }
   });
 }

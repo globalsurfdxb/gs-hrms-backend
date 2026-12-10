@@ -21,8 +21,37 @@ export interface MailContextData {
   interview: { round: string; startsAt: Date; timezone: string; mode: string; link: string } | null;
   /** The application's offer, unless withdrawn. */
   offer: { joiningDate: Date; expiryDate: Date; company: string } | null;
+  /** The application's pre-offer documents request, if there is one (step 5a-ii PR 3). */
+  docs?: MailDocsData | null;
   /** Private links issued by the event (offer link when an offer is sent, …). */
   links?: { offer?: string; docs?: string; onboarding?: string };
+}
+
+export interface MailDocsData {
+  dueDate: Date;
+  items: { label: string; hint: string; required: boolean; status: string; note: string | null }[];
+  referral: { status: string; note: string | null };
+}
+
+/** `{{docs.list}}`: the checklist, one "- " line per item (frontend slotList). */
+export function docsList(items: MailDocsData['items']): string {
+  return items
+    .map((s) => {
+      const hint = s.hint ? ` (${s.hint.charAt(0).toLowerCase()}${s.hint.slice(1)})` : '';
+      return `- ${s.label}${hint}${s.required ? '' : ' [optional]'}`;
+    })
+    .join('\n');
+}
+
+/** `{{docs.issues}}`: what HR sent back, with HR's notes (frontend issuesText). Empty when nothing was sent back. */
+export function docsIssues(d: MailDocsData): string {
+  const lines = d.items
+    .filter((i) => i.status === 'REJECTED')
+    .map((i) => `- ${i.label}: ${i.note || 'please send a clearer or correct copy'}`);
+  if (d.referral.status === 'REJECTED') {
+    lines.push(`- Background verification referral: ${d.referral.note || 'please check the contact details'}`);
+  }
+  return lines.join('\n');
 }
 
 const ROUND: Record<string, string> = {
@@ -66,6 +95,11 @@ export function mailValues(c: MailContextData): MailValues {
   if (c.offer) {
     v['offer.joiningDate'] = mailDate(dayOfDate(c.offer.joiningDate));
     v['offer.expiryDate'] = mailDate(dayOfDate(c.offer.expiryDate));
+  }
+  if (c.docs) {
+    v['docs.dueDate'] = mailDate(dayOfDate(c.docs.dueDate));
+    v['docs.list'] = docsList(c.docs.items) || undefined;
+    v['docs.issues'] = docsIssues(c.docs) || undefined;
   }
   if (c.links?.offer) v['offer.link'] = c.links.offer;
   if (c.links?.docs) v['docs.link'] = c.links.docs;

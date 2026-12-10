@@ -36,6 +36,16 @@ export const SEND_QUEUE = 'hiring.mail.send';
 export const RETENTION_QUEUE = 'hiring.mail.retention';
 /** Attempts after the first before a message is FAILED (with backoff: about 30 s, 1, 2 and 4 minutes). */
 const RETRIES = 4;
+/** Waiting emails (DRAFT / FAILED) an event makes wrong: they carry a link that no longer works, or the news is old.
+    A new documents link kills the earlier documents emails; the verified email also ends the earlier ones. */
+const SUPERSEDES: Partial<Record<RuleKey, RuleKey[]>> = {
+  OFFER_SENT: ['OFFER_SENT'],
+  DOCS_REQUESTED: ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES'],
+  DOCS_NEEDS_CHANGES: ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES'],
+  DOCS_VERIFIED: ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES', 'DOCS_VERIFIED'],
+};
+/** Documents emails that carry the documents link. */
+const DOCS_LINK_KEYS: RuleKey[] = ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES'];
 /** Errors no retry can fix. */
 const PERMANENT = new Set(['mail.not_configured', 'mail.no_recipient']);
 
@@ -208,7 +218,8 @@ export class MailOutboxService implements OnModuleInit {
       Send / Edit / Skip at once (M1). */
   async forEvent(req: RuleMailRequest): Promise<StageMailResponse | null> {
     try {
-      if (req.key === 'OFFER_SENT') await this.mail.supersede(req.applicationId, 'OFFER_SENT', req.actor);
+      const stale = SUPERSEDES[req.key];
+      if (stale) await this.mail.supersede(req.applicationId, stale, req.actor);
       const m = await this.fromRule(req);
       if (!m) return null;
       // A queued email may already be sent (inline jobs) — report what it is now.
@@ -226,9 +237,19 @@ export class MailOutboxService implements OnModuleInit {
   /** The offer link was withdrawn: offer emails still waiting would carry a dead link. */
   async offerLinkWithdrawn(applicationId: string, actor: AuditActor): Promise<void> {
     try {
-      await this.mail.supersede(applicationId, 'OFFER_SENT', actor);
+      await this.mail.supersede(applicationId, ['OFFER_SENT'], actor);
     } catch (err) {
       this.log.error({ ...errorInfo(err), applicationId }, 'Waiting offer emails could not be skipped');
+    }
+  }
+
+  /** The documents link stopped working (waived, declined): documents emails still waiting would carry a dead link.
+      Called after the action's transaction; never fails it. */
+  async docsLinkClosed(applicationId: string, actor: AuditActor): Promise<void> {
+    try {
+      await this.mail.supersede(applicationId, DOCS_LINK_KEYS, actor);
+    } catch (err) {
+      this.log.error({ ...errorInfo(err), applicationId }, 'Waiting documents emails could not be skipped');
     }
   }
 
@@ -348,6 +369,13 @@ function contextData(ctx: Context, req: Pick<RuleMailRequest, 'interview' | 'lin
       req?.interview ??
       (iv ? { round: iv.round, startsAt: iv.startsAt, timezone: iv.timezone, mode: iv.mode, link: iv.link } : null),
     offer: offer ? { joiningDate: offer.joiningDate, expiryDate: offer.expiryDate, company: offer.company.name } : null,
+    docs: ctx.docRequest
+      ? {
+          dueDate: ctx.docRequest.dueDate,
+          items: ctx.docRequest.items,
+          referral: { status: ctx.docRequest.refStatus, note: ctx.docRequest.refNote },
+        }
+      : null,
     links: req?.links,
   };
 }

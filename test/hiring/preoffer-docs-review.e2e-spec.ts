@@ -8,7 +8,7 @@ import { hiringWorld, type Who } from './hiring-fixtures.js';
 
 /* HR's review of pre-offer documents (hiring step 5a-ii PR 2, BR-HIR-024; D1, D3 decided 2026-12-10): verify or send
    back each item with files and the referral while SUBMITTED, then complete the review — VERIFIED clears the offer
-   gate, NEEDS_CHANGES sends the candidate back to the same link. Files are downloaded through the API, audited. Every
+   gate, NEEDS_CHANGES sends the candidate a new link (PR 3). Files are downloaded through the API, audited. Every
    file this suite stores is removed at the end. */
 describe('Pre-offer documents review (HR) API', () => {
   let app: INestApplication<App>;
@@ -144,22 +144,25 @@ describe('Pre-offer documents review (HR) API', () => {
     expect(done.cleared).toBe(false);
     expect(await audit('doc_request.review_completed', s.requestId)).toHaveLength(1);
 
-    // The candidate sees what to fix on the same link; verified items are locked.
-    const page = (await open(s.token).expect(200)).body;
+    // A new link (PR 3: the Documents sent back email carries it); the earlier one stops working. The candidate sees
+    // what to fix; verified items are locked.
+    const fix = (done.linkUrl as string).split('/offer/documents/')[1]!;
+    expect((await open(s.token).expect(404)).body.code).toBe('docs_link.invalid');
+    const page = (await open(fix).expect(200)).body;
     expect(page).toMatchObject({ status: 'NEEDS_CHANGES', canEdit: true });
     expect(itemOf(page, 'payslips')).toMatchObject({ status: 'REJECTED', note: 'Only two months are attached' });
     const passportFile = itemOf(page, 'passport').files[0]!.id;
-    expect((await candidate('delete', `/files/${passportFile}`, s.token).expect(409)).body.code).toBe(
+    expect((await candidate('delete', `/files/${passportFile}`, fix).expect(409)).body.code).toBe(
       'docs_link.item_verified',
     );
-    expect((await candidate('put', '/draft', s.token).send({ referralName: 'X' }).expect(409)).body.code).toBe(
+    expect((await candidate('put', '/draft', fix).send({ referralName: 'X' }).expect(409)).body.code).toBe(
       'docs_link.referral_verified',
     );
-    expect((await candidate('post', '/submit', s.token).expect(400)).body.details.problems).toEqual([
+    expect((await candidate('post', '/submit', fix).expect(400)).body.details.problems).toEqual([
       'Last 3 months’ payslips: replace the file the HR team sent back',
     ]);
-    await upload(s.token, 'payslips').expect(200);
-    await candidate('post', '/submit', s.token).expect(200);
+    await upload(fix, 'payslips').expect(200);
+    await candidate('post', '/submit', fix).expect(200);
 
     // Second round: only the changed item is undecided.
     expect((await post('hr', docs(s.appId, '/review/complete')).expect(409)).body.details.undecided).toEqual([
@@ -171,7 +174,7 @@ describe('Pre-offer documents review (HR) API', () => {
     expect(verified.request.verified).toMatchObject({ by: { employeeCode: expect.any(String) } });
     expect(verified.cleared).toBe(true);
     expect(verified.viewer.canReview).toBe(false);
-    expect((await open(s.token).expect(404)).body.code).toBe('docs_link.invalid');
+    expect((await open(fix).expect(404)).body.code).toBe('docs_link.invalid');
 
     // BR-HIR-011: the offer may now be created.
     await post('hr', `/applications/${s.appId}/offer`, {
@@ -186,13 +189,14 @@ describe('Pre-offer documents review (HR) API', () => {
     const s = await submitted();
     await verifyAll(s.appId, ['passport', 'education', 'experience', 'payslips']);
     await post('hr', docs(s.appId, '/referral/send-back'), { note: 'The phone number does not answer' }).expect(200);
-    await post('hr', docs(s.appId, '/review/complete')).expect(200);
-    const page = (await open(s.token).expect(200)).body;
+    const fix = (await post('hr', docs(s.appId, '/review/complete')).expect(200)).body.linkUrl.split(
+      '/offer/documents/',
+    )[1];
+    const page = (await open(fix).expect(200)).body;
     expect(page.referral).toMatchObject({ status: 'REJECTED', note: 'The phone number does not answer' });
-    const changed = (await candidate('put', '/draft', s.token).send({ referralPhone: '+971 4 555 0101' }).expect(200))
-      .body;
+    const changed = (await candidate('put', '/draft', fix).send({ referralPhone: '+971 4 555 0101' }).expect(200)).body;
     expect(changed.referral.status).toBe('PENDING');
-    await candidate('post', '/submit', s.token).expect(200);
+    await candidate('post', '/submit', fix).expect(200);
     await post('hr', docs(s.appId, '/referral/verify')).expect(200);
     expect((await post('hr', docs(s.appId, '/review/complete')).expect(200)).body.request.status).toBe('VERIFIED');
   });
