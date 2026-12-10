@@ -384,6 +384,17 @@ export class MailRepository {
         offer: {
           select: { status: true, joiningDate: true, expiryDate: true, company: { select: { name: true } } },
         },
+        docRequest: {
+          select: {
+            dueDate: true,
+            refStatus: true,
+            refNote: true,
+            items: {
+              select: { label: true, hint: true, required: true, status: true, note: true },
+              orderBy: { position: 'asc' },
+            },
+          },
+        },
       },
     });
   }
@@ -560,11 +571,11 @@ export class MailRepository {
 
   /** Emails of this kind still waiting for an application (DRAFT or FAILED) can no longer be right — e.g. their offer
       link stopped working: they become SKIPPED with `mail.superseded`, their links cleared. Returns their ids. */
-  supersede(applicationId: string, trigger: MailTrigger, actor: AuditActor) {
+  supersede(applicationId: string, triggers: MailTrigger[], actor: AuditActor) {
     return this.prisma.$transaction(async (tx) => {
       const stale = await tx.mailMessage.findMany({
-        where: { applicationId, trigger, status: { in: ['DRAFT', 'FAILED'] } },
-        select: { id: true },
+        where: { applicationId, trigger: { in: triggers }, status: { in: ['DRAFT', 'FAILED'] } },
+        select: { id: true, trigger: true },
       });
       if (!stale.length) return [];
       const ids = stale.map((s) => s.id);
@@ -572,7 +583,7 @@ export class MailRepository {
         where: { id: { in: ids }, status: { in: ['DRAFT', 'FAILED'] } },
         data: { status: 'SKIPPED', errorCode: 'mail.superseded', linksCipher: null },
       });
-      for (const id of ids) {
+      for (const { id, trigger } of stale) {
         await this.audit.record(
           {
             ...AUDIT,

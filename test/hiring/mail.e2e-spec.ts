@@ -166,9 +166,9 @@ describe('Candidate email API', () => {
   });
 
   describe('stage rules and settings (BR-HIR-038, M4)', () => {
-    it('lists the 10 stage emails and needs a template to send', async () => {
+    it('lists the 13 stage emails and needs a template to send', async () => {
       const rules = (await get('hr', '/mail/rules').expect(200)).body;
-      expect(rules.map((r: { key: string }) => r.key)).toHaveLength(10);
+      expect(rules.map((r: { key: string }) => r.key)).toHaveLength(13);
       expect((await setRule('REJECTED', null, 'ASK', 400)).body.code).toBe('mail_rule.template_required');
       expect((await setRule('REJECTED', 'tpl-nope', 'ASK', 400)).body.code).toBe('mail_rule.invalid_template');
       const warned = (await setRule('REJECTED', 'tpl-offer', 'ASK', 200)).body;

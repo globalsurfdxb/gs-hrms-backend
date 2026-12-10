@@ -14,14 +14,26 @@ headers {
   Origin: {{origin}}
 }
 
+script:post-response {
+  // NEEDS_CHANGES issues a new candidate link (the earlier one stops working); keep its token.
+  if (res.status === 200 && res.body.linkUrl) {
+    bru.setVar("docsToken", res.body.linkUrl.split("/offer/documents/")[1]);
+  }
+}
+
 docs {
   Needs Offers → Edit (BR-HIR-024, D1). Every item with files and the referral must be decided (409 documents.review_incomplete with
-  details.undecided). All verified → VERIFIED (the offer may be created); anything sent back → NEEDS_CHANGES.
+  details.undecided). All verified → VERIFIED (the offer may be created; `mail` = the Documents verified email);
+  anything sent back → NEEDS_CHANGES with a new candidate link (`linkUrl`, saved as `docsToken`) and `mail` = the
+  Documents sent back email, which carries it.
 }
 
 tests {
   test("completed (200) — or 409 while something is undecided", function () {
     expect([200, 404, 409]).to.include(res.status);
-    if (res.status === 200) expect(res.body.request.status).to.be.oneOf(["VERIFIED", "NEEDS_CHANGES"]);
+    if (res.status === 200) {
+      expect(res.body.request.status).to.be.oneOf(["VERIFIED", "NEEDS_CHANGES"]);
+      expect(res.body).to.have.property("mail");
+    }
   });
 }

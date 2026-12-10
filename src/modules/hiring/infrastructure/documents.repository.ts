@@ -453,7 +453,14 @@ export class DocumentsRepository {
   }
 
   /** D1: the review's outcome (from the state under the lock) — VERIFIED (who and when) or NEEDS_CHANGES. */
-  completeReview(requestId: string, outcome: (r: LockedDocRequest) => 'VERIFIED' | 'NEEDS_CHANGES', actor: AuditActor) {
+  /** D1. NEEDS_CHANGES also issues a new link (`fixLinkHash`; step 5a-ii PR 3): only the hash of a link is kept, so
+      the "send again" email can only carry a link made now. The earlier link stops working. */
+  completeReview(
+    requestId: string,
+    outcome: (r: LockedDocRequest) => 'VERIFIED' | 'NEEDS_CHANGES',
+    fixLinkHash: string,
+    actor: AuditActor,
+  ) {
     return this.reviewChange(
       requestId,
       () => undefined,
@@ -465,9 +472,19 @@ export class DocumentsRepository {
           data:
             status === 'VERIFIED'
               ? { status, verifiedById: actor.id, verifiedAt: new Date() }
-              : { status, verifiedById: null, verifiedAt: null },
+              : {
+                  status,
+                  verifiedById: null,
+                  verifiedAt: null,
+                  linkTokenHash: fixLinkHash,
+                  linkIssuedAt: new Date(),
+                },
         });
-        return { action: 'doc_request.review_completed', before: { status: r.status }, after: { status } };
+        return {
+          action: 'doc_request.review_completed',
+          before: { status: r.status },
+          after: status === 'VERIFIED' ? { status } : { status, link: 'issued' },
+        };
       },
     );
   }
@@ -477,6 +494,77 @@ export class DocumentsRepository {
     const doc = await this.prisma.docFile.findFirst({ where: { requestId, fileId }, select: { file: true } });
     if (!doc) throw notFound('document_file');
     return doc.file;
+  }
+
+  /* ------------------------------------------------------------- D5 notice and Q20 retention (step 5a-ii PR 3) */
+
+  /** What the recruiter's note needs (D5): who, which job, and the recruiter (else the TA Manager). */
+  noticeFacts(requestId: string) {
+    return this.prisma.docRequest.findUnique({
+      where: { id: requestId },
+      select: {
+        declineReason: true,
+        application: {
+          select: {
+            candidate: { select: { id: true, name: true } },
+            job: {
+              select: {
+                code: true,
+                requisition: { select: { title: true } },
+                recruiter: { select: { fullName: true, email: true } },
+                taManager: { select: { fullName: true, email: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /** Q20 / D9: requests whose application ended (rejected or withdrawn, not hired) before the cutoff and still hold
+      files. "Ended" is the latest stage change into the exit: none at or after the cutoff, one before it. */
+  async purgeDue(cutoff: Date, take: number): Promise<string[]> {
+    const rows = await this.prisma.docRequest.findMany({
+      where: purgeDueWhere(cutoff),
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take,
+    });
+    return rows.map((r) => r.id);
+  }
+
+  /** Q20: deletes one request's files (rows and bytes, through `remove`, in this transaction), sets
+      `files_purged_at` and audits `doc_request.files_purged`. The request, its items and statuses stay. Re-checked
+      under the row lock — an application reopened since the read keeps its files. Returns the number of files. */
+  purgeFiles(
+    requestId: string,
+    cutoff: Date,
+    remove: (tx: Tx, file: StoredFile) => Promise<void>,
+    actor: AuditActor,
+  ): Promise<number> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.lock(tx, requestId);
+        const due = await tx.docRequest.count({ where: { id: requestId, ...purgeDueWhere(cutoff) } });
+        if (!due) return 0;
+        const docs = await tx.docFile.findMany({ where: { requestId }, select: { file: true } });
+        for (const d of docs) await remove(tx, d.file);
+        await tx.docRequest.update({ where: { id: requestId }, data: { filesPurgedAt: new Date() } });
+        await this.audit.record(
+          {
+            ...AUDIT,
+            actor,
+            action: 'doc_request.files_purged',
+            entityId: requestId,
+            after: { files: docs.length, endedBefore: cutoff.toISOString().slice(0, 10) },
+          },
+          tx,
+        );
+        return docs.length;
+      },
+      // Each file's bytes are deleted from storage inside the transaction (core/files `remove`).
+      { timeout: 120_000 },
+    );
   }
 
   /* ---------------------------------------------------------------- helpers */
@@ -571,4 +659,22 @@ export class DocumentsRepository {
       throw conflict('doc_request.changed', 'This request was changed by someone else. Reload it and try again.');
     }
   }
+}
+
+/** Q20 / D9: the application ended (REJECTED / WITHDRAWN — ON_HOLD is not an end) before the cutoff, was not hired,
+    and the request still holds files that were not purged. */
+const ENDED = ['REJECTED', 'WITHDRAWN'] as const;
+function purgeDueWhere(cutoff: Date): Prisma.DocRequestWhereInput {
+  return {
+    filesPurgedAt: null,
+    items: { some: { files: { some: {} } } },
+    application: {
+      exit: { in: [...ENDED] },
+      stage: { not: 'HIRED' },
+      history: {
+        some: { to: { in: [...ENDED] }, at: { lt: cutoff } },
+        none: { to: { in: [...ENDED] }, at: { gte: cutoff } },
+      },
+    },
+  };
 }

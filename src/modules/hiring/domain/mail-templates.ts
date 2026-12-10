@@ -172,7 +172,7 @@ export const BUILT_IN_TEMPLATES: Readonly<Record<string, TemplateText>> = {
     'Documents: please send again',
     'DOCUMENTS',
     'Action needed: documents for {{job.title}}',
-    'Hi {{candidate.firstName}},\n\nThank you for sending your documents. We need you to send the following again:\n{{docs.issues}}\n\nPlease use the same private link to replace them:\n\n{{docs.link}}\n\nOnce these are in we will verify them and move on to your offer letter.' +
+    'Hi {{candidate.firstName}},\n\nThank you for sending your documents. We need you to send the following again:\n{{docs.issues}}\n\nPlease use your private link below to replace them. It replaces the link we sent before, and everything else you sent is kept:\n\n{{docs.link}}\n\nOnce these are in we will verify them and move on to your offer letter.' +
       SIGN,
   ),
   'tpl-docs-verified': T(
@@ -227,6 +227,9 @@ export const RULE_KEYS = [
   'REJECTED',
   'INTERVIEW_SCHEDULED',
   'INTERVIEW_RESCHEDULED',
+  'DOCS_REQUESTED',
+  'DOCS_NEEDS_CHANGES',
+  'DOCS_VERIFIED',
 ] as const;
 export type RuleKey = (typeof RULE_KEYS)[number];
 export const RULE_MODES = ['ASK', 'AUTO', 'OFF'] as const;
@@ -244,6 +247,16 @@ export const RULE_INFO: Readonly<Record<RuleKey, { label: string; when: string }
   REJECTED: { label: 'Rejected', when: 'When a candidate is rejected' },
   INTERVIEW_SCHEDULED: { label: 'Interview scheduled', when: 'When an interview is scheduled' },
   INTERVIEW_RESCHEDULED: { label: 'Interview rescheduled', when: 'When an interview is moved to another time' },
+  // Not in the frontend's stage emails (its documents panel opened the email itself); step 5a-ii PR 3.
+  DOCS_REQUESTED: {
+    label: 'Documents requested',
+    when: 'When documents are asked for, asked for again or reopened (with a new private link)',
+  },
+  DOCS_NEEDS_CHANGES: {
+    label: 'Documents sent back',
+    when: 'When a documents review is completed with items to send again (with a new private link)',
+  },
+  DOCS_VERIFIED: { label: 'Documents verified', when: 'When a documents review is completed with everything verified' },
 };
 
 const INTERVIEW_KEYS: ReadonlySet<RuleKey> = new Set([
@@ -253,9 +266,11 @@ const INTERVIEW_KEYS: ReadonlySet<RuleKey> = new Set([
   'INTERVIEW_RESCHEDULED',
 ]);
 const OFFER_KEYS: ReadonlySet<RuleKey> = new Set(['OFFER_SENT', 'HIRED']);
+const DOCS_KEYS: ReadonlySet<RuleKey> = new Set(['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES', 'DOCS_VERIFIED']);
 
 /** BR-HIR-038: warnings (never refusals) when a rule's template needs values that event does not have — interview
-    fields outside interview events, offer fields outside "offer sent" / "hired" (frontend stage-emails page). */
+    fields outside interview events, offer fields outside "offer sent" / "hired" (frontend stage-emails page),
+    documents fields outside the documents events. */
 export function ruleWarnings(key: RuleKey, t: Pick<TemplateText, 'subject' | 'body'> | null): string[] {
   if (!t) return [];
   const used = fieldsIn(`${t.subject}\n${t.body}`);
@@ -265,6 +280,9 @@ export function ruleWarnings(key: RuleKey, t: Pick<TemplateText, 'subject' | 'bo
   }
   if (!OFFER_KEYS.has(key) && used.some((f) => f.startsWith('offer.'))) {
     out.push('This template uses offer details, which this event does not have — they would be left empty.');
+  }
+  if (!DOCS_KEYS.has(key) && used.some((f) => f.startsWith('docs.'))) {
+    out.push('This template uses documents details, which this event does not have — they would be left empty.');
   }
   return out;
 }
