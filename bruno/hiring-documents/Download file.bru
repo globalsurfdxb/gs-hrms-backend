@@ -1,0 +1,24 @@
+meta {
+  name: Download file
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/hiring/applications/{{applicationId}}/documents/files/{{docsFileId}}
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Offers → View. Downloads a file the candidate attached (`docsFileId` — saved by "Hiring · Documents link →
+  Attach file", or take one from request.items[].files[].id). Streamed as an attachment, audited. Not scanned for
+  malware (accepted risk) — open it in the browser's viewer.
+}
+
+tests {
+  test("file (200) — or 404", function () {
+    expect([200, 404]).to.include(res.status);
+    if (res.status === 200) expect(res.headers["content-disposition"]).to.contain("attachment");
+  });
+}

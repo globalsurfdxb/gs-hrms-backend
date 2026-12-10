@@ -26,11 +26,21 @@ export class DocChecklistItemResponse {
   @ApiProperty({ example: true }) required: boolean;
 }
 
+export class DocVerifiedResponse {
+  @ApiProperty({ type: PersonRefResponse }) by: PersonRefResponse;
+  @ApiProperty() at: string;
+}
+
 export class DocItemResponse extends DocChecklistItemResponse {
   @ApiProperty({ enum: ITEM_STATUSES, example: 'PENDING' }) status: string;
   @ApiProperty({ type: String, nullable: true, description: 'Why HR sent it back (step 5a-ii)' }) note: string | null;
-  @ApiProperty({ type: [DocFileResponse], description: 'What the candidate attached (download: step 5a-ii, PR 2)' })
+  @ApiProperty({
+    type: [DocFileResponse],
+    description: 'What the candidate attached — download: GET /hiring/applications/:id/documents/files/:fileId',
+  })
   files: DocFileResponse[];
+  @ApiProperty({ type: DocVerifiedResponse, nullable: true, description: 'Who verified it and when' })
+  verified: DocVerifiedResponse | null;
 }
 
 export class DocReferralResponse {
@@ -39,6 +49,7 @@ export class DocReferralResponse {
   @ApiProperty({ type: String, nullable: true, example: '+971501234567' }) phone: string | null;
   @ApiProperty({ enum: REFERRAL_STATUSES }) status: string;
   @ApiProperty({ type: String, nullable: true, description: 'Why HR rejected it' }) note: string | null;
+  @ApiProperty({ type: DocVerifiedResponse, nullable: true }) verified: DocVerifiedResponse | null;
 }
 
 export class DocDeclineResponse {
@@ -72,6 +83,12 @@ export class DocRequestResponse {
   declined: DocDeclineResponse | null;
   @ApiProperty({ type: DocReferralResponse, description: 'The background-verification referral' })
   referral: DocReferralResponse;
+  @ApiProperty({
+    type: DocVerifiedResponse,
+    nullable: true,
+    description: 'VERIFIED: who completed the review (D1) and when',
+  })
+  verified: DocVerifiedResponse | null;
   @ApiProperty({ type: String, nullable: true, description: 'Q20: files deleted 90 days after the application ended' })
   filesDeletedAt: string | null;
   @ApiProperty({ type: [DocItemResponse], description: 'The country’s checklist (BR-HIR-023)' })
@@ -103,7 +120,9 @@ export class DocRequestResponse {
         phone: r.refPhone,
         status: r.refStatus,
         note: r.refNote,
+        verified: verifiedOf(r.refVerifiedBy, r.refVerifiedAt),
       },
+      verified: r.status === 'VERIFIED' ? verifiedOf(r.verifiedBy, r.verifiedAt) : null,
       filesDeletedAt: r.filesPurgedAt?.toISOString() ?? null,
       items: r.items.map((i) => ({
         key: i.key,
@@ -119,6 +138,7 @@ export class DocRequestResponse {
           contentType: f.file.contentType,
           uploadedAt: f.createdAt.toISOString(),
         })),
+        verified: verifiedOf(i.verifiedBy, i.verifiedAt),
       })),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
@@ -131,7 +151,15 @@ export class DocumentsViewerResponse {
   canRequest: boolean;
   @ApiProperty({ description: 'Skip the check with a reason (BR-HIR-025)' }) canWaive: boolean;
   @ApiProperty({ description: 'Reopen a waived or declined request (BR-HIR-025)' }) canReopen: boolean;
+  @ApiProperty({
+    description: 'Verify / send back items and the referral and complete the review: Offers → Edit, request SUBMITTED',
+  })
+  canReview: boolean;
+  @ApiProperty({ description: 'Download the candidate’s files (until they are deleted, Q20)' }) canDownload: boolean;
 }
+
+const verifiedOf = (by: Parameters<typeof person>[0] | null, at: Date | null): DocVerifiedResponse | null =>
+  by && at ? { by: person(by), at: at.toISOString() } : null;
 
 /** An application's pre-offer documents: the request (or null before HR asks) and whether an offer may be made. */
 export class ApplicationDocumentsResponse {

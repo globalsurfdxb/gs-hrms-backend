@@ -38,6 +38,12 @@ export class DocumentsLinkReferralResponse {
   @ApiProperty({ type: String, nullable: true }) name: string | null;
   @ApiProperty({ type: String, nullable: true }) designation: string | null;
   @ApiProperty({ type: String, nullable: true, example: '+971501234567' }) phone: string | null;
+  @ApiProperty({
+    enum: ['PENDING', 'VERIFIED', 'REJECTED'],
+    description: 'VERIFIED: checked by HR, locked. REJECTED: sent back — see note; change it to submit again',
+  })
+  status: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Why HR sent it back' }) note: string | null;
 }
 
 export class DocumentsLinkLimitsResponse {
@@ -94,7 +100,13 @@ export class DocumentsLinkResponse {
           uploadedAt: f.createdAt.toISOString(),
         })),
       })),
-      referral: { name: r.refName, designation: r.refDesignation, phone: r.refPhone },
+      referral: {
+        name: r.refName,
+        designation: r.refDesignation,
+        phone: r.refPhone,
+        status: r.refStatus,
+        note: r.refStatus === 'VERIFIED' ? null : r.refNote,
+      },
       limits: { filesPerItem: MAX_FILES_PER_ITEM, fileBytes: MAX_FILE_BYTES, types: [...PREOFFER_FILE_TYPES] },
     };
   }

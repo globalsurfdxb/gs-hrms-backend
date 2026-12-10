@@ -99,14 +99,21 @@ export function assertCanDecline(status: DocRequestStatus): void {
   }
 }
 
+/** BR-HIR-024: a verified referral is never changed by the candidate (like a verified item). */
+export function assertReferralChangeable(status: 'PENDING' | 'VERIFIED' | 'REJECTED'): void {
+  if (status === 'VERIFIED') {
+    throw conflict('docs_link.referral_verified', 'Your referral has already been verified and cannot be changed');
+  }
+}
+
 export interface SubmitState {
   willing: boolean;
   items: { label: string; required: boolean; status: DocItemStatus; fileCount: number }[];
-  referral: ReferralInput;
+  referral: ReferralInput & { status: 'PENDING' | 'VERIFIED' | 'REJECTED' };
 }
 
-/** BR-HIR-024: to submit — willing, every required item attached, every sent-back item changed, a valid referral.
-    Returns what is missing, in words (empty = may submit). */
+/** BR-HIR-024: to submit — willing, every required item attached, every sent-back item and a sent-back referral
+    changed, a valid referral. Returns what is missing, in words (empty = may submit). */
 export function submitProblems(s: SubmitState): string[] {
   const problems: string[] = [];
   if (!s.willing) problems.push('Confirm that you are willing to share your documents');
@@ -114,5 +121,6 @@ export function submitProblems(s: SubmitState): string[] {
     if (item.status === 'REJECTED') problems.push(`${item.label}: replace the file the HR team sent back`);
     else if (item.required && item.fileCount === 0) problems.push(`${item.label}: attach at least one file`);
   }
+  if (s.referral.status === 'REJECTED') problems.push('Referral: update the referral the HR team sent back');
   return [...problems, ...referralProblems(s.referral)];
 }

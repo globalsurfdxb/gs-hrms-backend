@@ -8171,7 +8171,7 @@
     },
     "/api/hiring/applications/{id}/documents": {
       "get": {
-        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. The request (null until HR asks), its checklist, whether the offer may be created (cleared = VERIFIED or WAIVED, BR-HIR-011) and which buttons to show. Step 5a-i: the request record and HR’s actions only — the candidate’s upload page, files, verify / send back and the background-verification referral come in step 5a-ii, so until then only a waiver clears the offer gate.",
+        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. The request (null until HR asks), its checklist, whether the offer may be created (cleared = VERIFIED or WAIVED, BR-HIR-011) and which buttons to show. Step 5a-ii: the candidate answers on their private link (linkUrl, shown once); HR reviews what they submitted (verify / send back each item and the referral, then complete the review — VERIFIED clears the offer gate).",
         "operationId": "DocumentsController_get",
         "parameters": [
           {
@@ -8246,7 +8246,7 @@
         ]
       },
       "post": {
-        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-024: only for a candidate still in the pipeline at the HR interview or Offer stage, before any offer (409). The first call makes the request with the country’s checklist (BR-HIR-023); later calls keep it and set a new \"send by\" date (default five days ahead, not in the past). A verified, waived or declined request is not asked again (409 — reopen it). Step 5a-i: the request record and HR’s actions only — the candidate’s upload page, files, verify / send back and the background-verification referral come in step 5a-ii, so until then only a waiver clears the offer gate.",
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-024: only for a candidate still in the pipeline at the HR interview or Offer stage, before any offer (409). The first call makes the request with the country’s checklist (BR-HIR-023); later calls keep it and set a new \"send by\" date (default five days ahead, not in the past). A verified, waived or declined request is not asked again (409 — reopen it). Step 5a-ii: the candidate answers on their private link (linkUrl, shown once); HR reviews what they submitted (verify / send back each item and the referral, then complete the review — VERIFIED clears the offer gate).",
         "operationId": "DocumentsController_request",
         "parameters": [
           {
@@ -8520,6 +8520,660 @@
           }
         ],
         "summary": "Reopen a waived or declined request",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/documents/items/{key}/verify": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-024 (D1): only while the request is SUBMITTED (409 documents.not_submitted) and the candidate is still in the pipeline before any offer (409). A decision may be changed until the review is completed. Audited. Only an item with files (409 documents.item_empty — an empty optional item is skipped, D3). A verified item is locked for the candidate.",
+        "operationId": "DocumentsController_verifyItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "description": "A checklist item (request.items[].key); anything else is 404 document_item.not_found",
+            "schema": {
+              "example": "passport",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Verify a document item",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/documents/items/{key}/send-back": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-024 (D1): only while the request is SUBMITTED (409 documents.not_submitted) and the candidate is still in the pipeline before any offer (409). A decision may be changed until the review is completed. Audited. Needs a note for the candidate (1–500 characters, 400 documents.note_required). Only an item with files (409 documents.item_empty).",
+        "operationId": "DocumentsController_sendBackItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "description": "A checklist item (request.items[].key); anything else is 404 document_item.not_found",
+            "schema": {
+              "example": "passport",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Send a document item back",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/documents/referral/verify": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-024 (D1): only while the request is SUBMITTED (409 documents.not_submitted) and the candidate is still in the pipeline before any offer (409). A decision may be changed until the review is completed. Audited. A verified referral is locked for the candidate.",
+        "operationId": "DocumentsController_verifyReferral",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Verify the background-verification referral",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/documents/referral/send-back": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. BR-HIR-024 (D1): only while the request is SUBMITTED (409 documents.not_submitted) and the candidate is still in the pipeline before any offer (409). A decision may be changed until the review is completed. Audited. Needs a note for the candidate (1–500 characters).",
+        "operationId": "DocumentsController_sendBackReferral",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewNoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Send the referral back",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/documents/review/complete": {
+      "post": {
+        "description": "Needs Offers → Edit. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. D1: every item with files and the referral must be decided (409 documents.review_incomplete with details.undecided). All verified → VERIFIED: the offer may be created and the link stops. Anything sent back → NEEDS_CHANGES: the candidate fixes it on the same link and submits again. Audited.",
+        "operationId": "DocumentsController_completeReview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Complete the review",
+        "tags": [
+          "Hiring · Pre-offer documents"
+        ]
+      }
+    },
+    "/api/hiring/applications/{id}/documents/files/{fileId}": {
+      "get": {
+        "description": "Needs Offers → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) any application; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Any status, until the files are deleted (Q20). Streamed through the API as an attachment, never a storage link; audited (file.downloaded). 404 document_file.not_found when the file is not on this application. Not scanned for malware (accepted risk, docs/files.md) — open it in the browser’s viewer.",
+        "operationId": "DocumentsController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File bytes",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Download a file the candidate attached",
         "tags": [
           "Hiring · Pre-offer documents"
         ]
@@ -20297,6 +20951,21 @@
           "at"
         ]
       },
+      "DocVerifiedResponse": {
+        "type": "object",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "at"
+        ]
+      },
       "DocReferralResponse": {
         "type": "object",
         "properties": {
@@ -20327,6 +20996,15 @@
             "type": "string",
             "nullable": true,
             "description": "Why HR rejected it"
+          },
+          "verified": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocVerifiedResponse"
+              }
+            ]
           }
         },
         "required": [
@@ -20334,7 +21012,8 @@
           "designation",
           "phone",
           "status",
-          "note"
+          "note",
+          "verified"
         ]
       },
       "DocFileResponse": {
@@ -20402,11 +21081,21 @@
             "description": "Why HR sent it back (step 5a-ii)"
           },
           "files": {
-            "description": "What the candidate attached (download: step 5a-ii, PR 2)",
+            "description": "What the candidate attached — download: GET /hiring/applications/:id/documents/files/:fileId",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DocFileResponse"
             }
+          },
+          "verified": {
+            "nullable": true,
+            "description": "Who verified it and when",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocVerifiedResponse"
+              }
+            ]
           }
         },
         "required": [
@@ -20416,7 +21105,8 @@
           "required",
           "status",
           "note",
-          "files"
+          "files",
+          "verified"
         ]
       },
       "DocRequestResponse": {
@@ -20498,6 +21188,16 @@
               }
             ]
           },
+          "verified": {
+            "nullable": true,
+            "description": "VERIFIED: who completed the review (D1) and when",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocVerifiedResponse"
+              }
+            ]
+          },
           "filesDeletedAt": {
             "type": "string",
             "nullable": true,
@@ -20531,6 +21231,7 @@
           "willing",
           "declined",
           "referral",
+          "verified",
           "filesDeletedAt",
           "items",
           "createdAt",
@@ -20578,12 +21279,22 @@
           "canReopen": {
             "type": "boolean",
             "description": "Reopen a waived or declined request (BR-HIR-025)"
+          },
+          "canReview": {
+            "type": "boolean",
+            "description": "Verify / send back items and the referral and complete the review: Offers → Edit, request SUBMITTED"
+          },
+          "canDownload": {
+            "type": "boolean",
+            "description": "Download the candidate’s files (until they are deleted, Q20)"
           }
         },
         "required": [
           "canRequest",
           "canWaive",
-          "canReopen"
+          "canReopen",
+          "canReview",
+          "canDownload"
         ]
       },
       "ApplicationDocumentsResponse": {
@@ -20652,6 +21363,19 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "ReviewNoteDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "example": "The photo page is cut off — please upload a full scan",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "note"
         ]
       },
       "DocumentsLinkFileResponse": {
@@ -20751,12 +21475,28 @@
             "type": "string",
             "nullable": true,
             "example": "+971501234567"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "VERIFIED",
+              "REJECTED"
+            ],
+            "description": "VERIFIED: checked by HR, locked. REJECTED: sent back — see note; change it to submit again"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why HR sent it back"
           }
         },
         "required": [
           "name",
           "designation",
-          "phone"
+          "phone",
+          "status",
+          "note"
         ]
       },
       "DocumentsLinkLimitsResponse": {

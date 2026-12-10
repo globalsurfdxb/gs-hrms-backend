@@ -44,6 +44,7 @@ export const DOC_REQUEST = {
       status: true,
       note: true,
       verifiedAt: true,
+      verifiedBy: PERSON,
       files: {
         select: {
           createdAt: true,
@@ -106,24 +107,36 @@ const FOR_LINK = {
 
 export type DocLinkRecord = Prisma.DocRequestGetPayload<{ select: typeof FOR_LINK }>;
 
-/** A request's state as read under its row lock (a candidate's change). */
-export type LockedDocRequest = Prisma.DocRequestGetPayload<{
-  select: {
-    id: true;
-    status: true;
-    willingAt: true;
-    refName: true;
-    refDesignation: true;
-    refPhone: true;
-    items: { select: { key: true; label: true; required: true; status: true; _count: { select: { files: true } } } };
-  };
-}>;
+/** A request's state as read under its row lock (a candidate's change or HR's review). */
+const LOCKED = {
+  id: true,
+  status: true,
+  willingAt: true,
+  refName: true,
+  refDesignation: true,
+  refPhone: true,
+  refStatus: true,
+  items: {
+    select: { key: true, label: true, required: true, status: true, _count: { select: { files: true } } },
+    orderBy: { position: 'asc' },
+  },
+} as const satisfies Prisma.DocRequestSelect;
+
+export type LockedDocRequest = Prisma.DocRequestGetPayload<{ select: typeof LOCKED }>;
 
 export interface DraftChange {
   willingAt?: Date | null;
   refName?: string | null;
   refDesignation?: string | null;
   refPhone?: string | null;
+  /** A sent-back referral is open for review again once the candidate changes it. */
+  refStatus?: 'PENDING';
+}
+
+/** HR's decision on an item or the referral (step 5a-ii PR 2). */
+export interface ReviewDecision {
+  status: 'VERIFIED' | 'REJECTED';
+  note: string | null;
 }
 
 const AUDIT = { module: 'Hiring', entityType: 'doc_request' } as const;
@@ -272,28 +285,28 @@ export class DocumentsRepository {
     });
   }
 
-  /** The candidate's answers (willing, referral). Audited by field name only — never the values. */
-  saveDraft(
-    requestId: string,
-    check: (r: LockedDocRequest) => void,
-    data: DraftChange,
-    actor: AuditActor,
-    ip?: string,
-  ) {
-    return this.locked(requestId, check, async (tx) => {
-      await tx.docRequest.update({ where: { id: requestId }, data });
-      await this.audit.record(
-        {
-          ...AUDIT,
-          actor,
-          action: 'doc_request.draft_saved',
-          entityId: requestId,
-          after: { fields: Object.keys(data) },
-          ip,
-        },
-        tx,
-      );
-    });
+  /** The candidate's answers (willing, referral), worked out from the state under the lock. Audited by field name
+      only — never the values. */
+  saveDraft(requestId: string, change: (r: LockedDocRequest) => DraftChange, actor: AuditActor, ip?: string) {
+    let data: DraftChange = {};
+    return this.locked(
+      requestId,
+      (r) => (data = change(r)),
+      async (tx) => {
+        await tx.docRequest.update({ where: { id: requestId }, data });
+        await this.audit.record(
+          {
+            ...AUDIT,
+            actor,
+            action: 'doc_request.draft_saved',
+            entityId: requestId,
+            after: { fields: Object.keys(data) },
+            ip,
+          },
+          tx,
+        );
+      },
+    );
   }
 
   /** A file on an item: the file row (`record`), the link to the item, the item's new status, audit. */
@@ -393,7 +406,100 @@ export class DocumentsRepository {
     });
   }
 
+  /* ------------------------------------------------------------- HR's review (step 5a-ii PR 2, D1) */
+
+  /** BR-HIR-024: HR verifies or sends back one item (may change it until the review is completed). */
+  decideItem(
+    requestId: string,
+    key: string,
+    check: (r: LockedDocRequest) => void,
+    decision: ReviewDecision,
+    actor: AuditActor,
+  ) {
+    return this.reviewChange(requestId, check, actor, async (tx) => {
+      await tx.docItem.update({
+        where: { requestId_key: { requestId, key } },
+        data: {
+          status: decision.status,
+          note: decision.note,
+          verifiedById: decision.status === 'VERIFIED' ? actor.id : null,
+          verifiedAt: decision.status === 'VERIFIED' ? new Date() : null,
+        },
+      });
+      return {
+        action: decision.status === 'VERIFIED' ? 'doc_request.item_verified' : 'doc_request.item_sent_back',
+        after: { key, status: decision.status, note: decision.note },
+      };
+    });
+  }
+
+  /** BR-HIR-024: HR verifies or rejects the background-verification referral. */
+  decideReferral(requestId: string, check: (r: LockedDocRequest) => void, decision: ReviewDecision, actor: AuditActor) {
+    return this.reviewChange(requestId, check, actor, async (tx) => {
+      await tx.docRequest.update({
+        where: { id: requestId },
+        data: {
+          refStatus: decision.status,
+          refNote: decision.note,
+          refVerifiedById: decision.status === 'VERIFIED' ? actor.id : null,
+          refVerifiedAt: decision.status === 'VERIFIED' ? new Date() : null,
+        },
+      });
+      return {
+        action: decision.status === 'VERIFIED' ? 'doc_request.referral_verified' : 'doc_request.referral_sent_back',
+        after: { status: decision.status, note: decision.note },
+      };
+    });
+  }
+
+  /** D1: the review's outcome (from the state under the lock) — VERIFIED (who and when) or NEEDS_CHANGES. */
+  completeReview(requestId: string, outcome: (r: LockedDocRequest) => 'VERIFIED' | 'NEEDS_CHANGES', actor: AuditActor) {
+    return this.reviewChange(
+      requestId,
+      () => undefined,
+      actor,
+      async (tx, r) => {
+        const status = outcome(r);
+        await tx.docRequest.update({
+          where: { id: requestId },
+          data:
+            status === 'VERIFIED'
+              ? { status, verifiedById: actor.id, verifiedAt: new Date() }
+              : { status, verifiedById: null, verifiedAt: null },
+        });
+        return { action: 'doc_request.review_completed', before: { status: r.status }, after: { status } };
+      },
+    );
+  }
+
+  /** A file attached to this request (404 when it is not one of the request's files). */
+  async fileOf(requestId: string, fileId: string): Promise<StoredFile> {
+    const doc = await this.prisma.docFile.findFirst({ where: { requestId, fileId }, select: { file: true } });
+    if (!doc) throw notFound('document_file');
+    return doc.file;
+  }
+
   /* ---------------------------------------------------------------- helpers */
+
+  /** An HR review change: under the row lock, `check` first, then the change and its audit row; returns the request. */
+  private reviewChange(
+    requestId: string,
+    check: (r: LockedDocRequest) => void,
+    actor: AuditActor,
+    work: (
+      tx: Tx,
+      r: LockedDocRequest,
+    ) => Promise<{ action: string; before?: Prisma.InputJsonObject; after: Prisma.InputJsonObject }>,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const r = await this.lock(tx, requestId);
+      check(r);
+      const audit = await work(tx, r);
+      await tx.docRequest.update({ where: { id: requestId }, data: { updatedAt: new Date() } });
+      await this.audit.record({ ...AUDIT, actor, entityId: requestId, ...audit }, tx);
+      return tx.docRequest.findUniqueOrThrow({ where: { id: requestId }, select: DOC_REQUEST });
+    });
+  }
 
   /** Runs `work` with the request row locked, after `check` passed on its state under the lock. */
   private locked(
@@ -412,21 +518,7 @@ export class DocumentsRepository {
     const rows = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM doc_requests WHERE id = ${requestId}::uuid FOR UPDATE`;
     if (!rows.length) throw notFound('doc_request');
-    return tx.docRequest.findUniqueOrThrow({
-      where: { id: requestId },
-      select: {
-        id: true,
-        status: true,
-        willingAt: true,
-        refName: true,
-        refDesignation: true,
-        refPhone: true,
-        items: {
-          select: { key: true, label: true, required: true, status: true, _count: { select: { files: true } } },
-          orderBy: { position: 'asc' },
-        },
-      },
-    });
+    return tx.docRequest.findUniqueOrThrow({ where: { id: requestId }, select: LOCKED });
   }
 
   private async insert(

@@ -72,7 +72,9 @@ Before each step, check the frontend for changes since the commit noted in the s
   `domain/document-link.ts`): token in `X-Docs-Token`, hashed (same scheme as the offer link), new on request /
   request again / reopen and returned once as `linkUrl`, dead once VERIFIED / WAIVED / DECLINED, when the
   application ends or an offer exists; every candidate write locks the request row and re-checks the rules; audited
-  as "Candidate (documents link)" with the IP, draft answers by field name only. PR 2 HR review + download, PR 3
+  as "Candidate (documents link)" with the IP, draft answers by field name only. **PR 2 built** — HR's review (`domain/document-review.ts`, D1): verify /
+  send back each item with files and the referral while SUBMITTED, then `review/complete` → VERIFIED or NEEDS_CHANGES,
+  all under the request's row lock; downloads streamed with `nosniff`, audited. PR 3
   emails + 90-day deletion (Q20), PR 4 onboarding reuse (Q19).
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only

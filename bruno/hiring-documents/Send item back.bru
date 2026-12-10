@@ -1,0 +1,33 @@
+meta {
+  name: Send item back
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/hiring/applications/{{applicationId}}/documents/items/payslips/send-back
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "note": "Only two months are attached — please add the third"
+  }
+}
+
+docs {
+  Needs Offers → Edit (BR-HIR-024, D1). Sends the payslips item back with a note for the candidate. Only while the request is SUBMITTED (409 documents.not_submitted). A decision may be changed until the review
+  is completed.
+}
+
+tests {
+  test("sent back (200) — or 404 / 409", function () {
+    expect([200, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.request.items.find((i) => i.key === "payslips").status).to.equal("REJECTED");
+  });
+}
