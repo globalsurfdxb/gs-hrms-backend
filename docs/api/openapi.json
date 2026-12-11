@@ -21792,12 +21792,22 @@
           },
           "linkActive": {
             "type": "boolean",
-            "description": "The candidate has a working link (it is shown only when issued — see linkUrl)"
+            "description": "The candidate has a working link (it is shown only when issued — see linkUrl); false once it expired"
           },
           "linkIssuedAt": {
             "type": "string",
             "nullable": true,
             "description": "When the current link was issued"
+          },
+          "linkLastDay": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-24",
+            "description": "L1: the last day the current link works (location calendar): 14 days after it was issued, never before the send-by date. \"Request again\" issues a new link"
+          },
+          "linkExpired": {
+            "type": "boolean",
+            "description": "L1: the current link passed its last day (the candidate needs a new one)"
           },
           "openedAt": {
             "type": "string",
@@ -21868,6 +21878,8 @@
           "waived",
           "linkActive",
           "linkIssuedAt",
+          "linkLastDay",
+          "linkExpired",
           "openedAt",
           "submittedAt",
           "willing",
@@ -22220,6 +22232,11 @@
             "example": "2026-12-15",
             "description": "\"Send by\" date — shown only"
           },
+          "linkLastDay": {
+            "type": "string",
+            "example": "2026-12-24",
+            "description": "L1: the last day this link works (location calendar)"
+          },
           "willing": {
             "type": "boolean",
             "description": "Confirmed willing to share the documents"
@@ -22254,6 +22271,7 @@
           "company",
           "location",
           "dueDate",
+          "linkLastDay",
           "willing",
           "submittedAt",
           "items",

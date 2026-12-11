@@ -387,6 +387,7 @@ export class MailRepository {
         docRequest: {
           select: {
             dueDate: true,
+            linkIssuedAt: true,
             refStatus: true,
             refNote: true,
             items: {

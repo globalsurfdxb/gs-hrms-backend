@@ -6,6 +6,8 @@ import {
   assertItemChangeable,
   assertRoomForFile,
   itemStatusAfterChange,
+  linkExpired,
+  linkLastDay,
   linkOpen,
   MAX_FILES_PER_ITEM,
   normalisePhone,
@@ -40,6 +42,26 @@ describe('Q18 documents link: when it works', () => {
     expect(linkOpen('OPENED', { ...active, exit: 'REJECTED' })).toBe(false);
     expect(linkOpen('OPENED', { ...active, stage: 'HIRED' })).toBe(false);
     expect(linkOpen('OPENED', { ...active, hasOffer: true })).toBe(false);
+  });
+});
+
+describe('L1 documents link: 14 days from issue', () => {
+  // 2026-12-01 21:30 UTC is already 2 December in Dubai (UTC+4) and Kochi (UTC+5:30).
+  const issued = new Date('2026-12-01T21:30:00Z');
+
+  it('works through the 14th day after the day it was issued, in the location calendar', () => {
+    expect(linkLastDay(issued, '2026-12-05', 'Asia/Dubai')).toBe('2026-12-16');
+    expect(linkLastDay(new Date('2026-12-01T10:00:00Z'), '2026-12-05', 'Asia/Dubai')).toBe('2026-12-15');
+  });
+
+  it('never stops before the "send by" day', () => {
+    expect(linkLastDay(issued, '2026-12-31', 'Asia/Kolkata')).toBe('2026-12-31');
+  });
+
+  it('expires when the next day starts in the location', () => {
+    // Last day 16 December in Dubai: still open at 23:59 there (19:59 UTC), closed at 00:00 (20:00 UTC).
+    expect(linkExpired(issued, '2026-12-05', 'Asia/Dubai', new Date('2026-12-16T19:59:00Z'))).toBe(false);
+    expect(linkExpired(issued, '2026-12-05', 'Asia/Dubai', new Date('2026-12-16T20:00:00Z'))).toBe(true);
   });
 });
 

@@ -29,6 +29,8 @@ export interface MailContextData {
 
 export interface MailDocsData {
   dueDate: Date;
+  /** L1: the current link's last day (location calendar), or null without a link. */
+  linkLastDay: string | null;
   items: { label: string; hint: string; required: boolean; status: string; note: string | null }[];
   referral: { status: string; note: string | null };
 }
@@ -98,6 +100,7 @@ export function mailValues(c: MailContextData): MailValues {
   }
   if (c.docs) {
     v['docs.dueDate'] = mailDate(dayOfDate(c.docs.dueDate));
+    if (c.docs.linkLastDay) v['docs.linkLastDay'] = mailDate(c.docs.linkLastDay);
     v['docs.list'] = docsList(c.docs.items) || undefined;
     v['docs.issues'] = docsIssues(c.docs) || undefined;
   }

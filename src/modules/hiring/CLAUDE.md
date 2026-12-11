@@ -71,7 +71,8 @@ Before each step, check the frontend for changes since the commit noted in the s
   streamed through the API, never a storage link; the candidate never downloads them (D7). **PR 1 built** — the
   candidate's link (`api/documents-link.controller.ts`, `application/documents-link.service.ts`,
   `domain/document-link.ts`): token in `X-Docs-Token`, hashed (same scheme as the offer link), new on request /
-  request again / reopen and returned once as `linkUrl`, dead once VERIFIED / WAIVED / DECLINED, when the
+  request again / reopen and returned once as `linkUrl`, works 14 days from issue but never before the "send by" day
+  (L1, BR-HIR-054, `linkLastDay` — the same 404 after), dead once VERIFIED / WAIVED / DECLINED, when the
   application ends or an offer exists; every candidate write locks the request row and re-checks the rules; audited
   as "Candidate (documents link)" with the IP, draft answers by field name only. **PR 2 built** — HR's review (`domain/document-review.ts`, D1): verify /
   send back each item with files and the referral while SUBMITTED, then `review/complete` → VERIFIED or NEEDS_CHANGES,

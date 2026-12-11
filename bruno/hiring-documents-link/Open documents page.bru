@@ -16,8 +16,9 @@ headers {
 
 docs {
   Public — run "Hiring · Pre-offer documents → Request documents" first: it saves the link token as `docsToken`.
-  No sign-in is needed (run "zz-session → Sign out" to try it as the candidate). Invalid / replaced / closed link:
-  404 docs_link.invalid.
+  No sign-in is needed (run "zz-session → Sign out" to try it as the candidate). Invalid / replaced / closed /
+  expired link: 404 docs_link.invalid. L1: a link works 14 days from issue, never before the send-by day — the last
+  day is `linkLastDay`.
   The checklist with each item's status, HR's notes, file names and sizes (no download), the referral and the
   limits. Every open is audited; the first marks the request OPENED.
 }
@@ -25,6 +26,9 @@ docs {
 tests {
   test("documents page (200) — or 404 for an invalid link", function () {
     expect([200, 404]).to.include(res.status);
-    if (res.status === 200) expect(res.body.items).to.be.an("array");
+    if (res.status === 200) {
+      expect(res.body.items).to.be.an("array");
+      expect(res.body.linkLastDay).to.match(/^\d{4}-\d{2}-\d{2}$/);
+    }
   });
 }

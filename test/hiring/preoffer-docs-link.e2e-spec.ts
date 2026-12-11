@@ -129,6 +129,7 @@ describe('Pre-offer documents link (candidate, public) API', () => {
         'canEdit',
         'company',
         'dueDate',
+        'linkLastDay',
         'firstName',
         'items',
         'jobTitle',
@@ -265,6 +266,28 @@ describe('Pre-offer documents link (candidate, public) API', () => {
     const reopened = (await hrPost(`/applications/${a.appId}/documents/reopen`).expect(200)).body;
     expect(reopened.request).toMatchObject({ status: 'REQUESTED', declined: null, linkActive: true });
     await open(tokenOf(reopened.linkUrl)).expect(200);
+  });
+
+  it('L1: the link works for 14 days from issue (never before the send-by day); request again gives a new one', async () => {
+    const a = await asked();
+    const page = (await open(a.token).expect(200)).body;
+    const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+    const issuedDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+    expect(days(issuedDay, page.linkLastDay)).toBe(14);
+    expect(a.res.request).toMatchObject({ linkActive: true, linkExpired: false, linkLastDay: page.linkLastDay });
+
+    // Issued 15 days ago with a send-by day already past: the same "not a valid link" as any other.
+    await w.prisma.docRequest.update({
+      where: { id: a.requestId },
+      data: { linkIssuedAt: new Date(Date.now() - 15 * 86_400_000), dueDate: new Date(Date.now() - 10 * 86_400_000) },
+    });
+    expect((await open(a.token).expect(404)).body.code).toBe('docs_link.invalid');
+    const seen = (await hr(`/applications/${a.appId}/documents`).expect(200)).body.request;
+    expect(seen).toMatchObject({ linkActive: false, linkExpired: true });
+
+    const again = (await hrPost(`/applications/${a.appId}/documents`, {}).expect(200)).body;
+    expect(again.request).toMatchObject({ linkActive: true, linkExpired: false });
+    await open(tokenOf(again.linkUrl)).expect(200);
   });
 
   it('the link dies when the check is waived or the candidate leaves the pipeline', async () => {

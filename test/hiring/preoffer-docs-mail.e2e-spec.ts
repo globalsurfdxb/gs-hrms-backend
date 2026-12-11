@@ -131,6 +131,8 @@ describe('Pre-offer documents emails, notice and retention', () => {
     expect(m).toMatchObject({ trigger: 'DOCS_REQUESTED', templateId: 'tpl-docs-request' });
     expect(m.body).toContain('- Passport');
     expect(m.body).toContain('15 Jan 2099');
+    // L1: the link works through the send-by day when that is more than 14 days away.
+    expect(m.body).toContain('The link works until 15 Jan 2099.');
     expect(m.body).toContain('[documents link]');
     expect(m.body).not.toContain(tokenOf(first.linkUrl));
     expect(m.linksCipher).not.toBeNull();
@@ -155,6 +157,7 @@ describe('Pre-offer documents emails, notice and retention', () => {
     const fix = await message(back.mail.id);
     expect(fix.body).toContain('- Last 3 months’ payslips: Only two months are attached');
     expect(fix.body).toContain('[documents link]');
+    expect(fix.body).toMatch(/The link works until \d{1,2} [A-Z][a-z]{2} \d{4}\./); // L1: a fresh 14 days
     expect(await message(s.asked.mail.id)).toMatchObject({ status: 'SKIPPED', errorCode: 'mail.superseded' });
     expect((await audit('doc_request.review_completed', s.requestId))[0]?.after).toMatchObject({
       status: 'NEEDS_CHANGES',

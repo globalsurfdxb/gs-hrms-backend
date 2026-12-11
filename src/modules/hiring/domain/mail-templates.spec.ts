@@ -21,7 +21,7 @@ describe('BR-HIR-035 built-in email templates', () => {
   });
 
   it('every merge field has a sample, and only links are private', () => {
-    expect(MAIL_FIELDS).toHaveLength(23);
+    expect(MAIL_FIELDS).toHaveLength(24);
     expect(MAIL_FIELDS.filter((f) => f.marker).map((f) => f.key)).toEqual([
       'onboarding.link',
       'offer.link',

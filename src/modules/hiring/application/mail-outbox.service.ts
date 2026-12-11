@@ -5,6 +5,7 @@ import { JobsService as BackgroundJobs } from '../../../core/jobs/jobs.service.j
 import { MailService } from '../../../core/mail/mail.service.js';
 import { FieldCipher } from '../../../shared/crypto/field-cipher.js';
 import { AppError, conflict, notFound } from '../../../shared/errors/app-error.js';
+import { dayOf } from '../../../shared/time/calendar-day.js';
 import type { ComposeMailDto, ListMailQuery, SendDraftDto, SkipDraftDto } from '../api/dto/mail.dto.js';
 import type { MailMessageListResponse, MailMessageResponse, StageMailResponse } from '../api/dto/mail.response.js';
 import { person } from '../api/dto/common.response.js';
@@ -17,6 +18,7 @@ import {
   unknownFields,
   type RuleKey,
 } from '../domain/mail-templates.js';
+import { linkLastDay } from '../domain/document-link.js';
 import { mailValues, type MailContextData } from '../domain/mail-values.js';
 import { MailRepository, type MailMessageRecord } from '../infrastructure/mail.repository.js';
 import { hasFullHiringAccess, hiringScopeOf } from './hiring-access.js';
@@ -372,6 +374,9 @@ function contextData(ctx: Context, req: Pick<RuleMailRequest, 'interview' | 'lin
     docs: ctx.docRequest
       ? {
           dueDate: ctx.docRequest.dueDate,
+          linkLastDay: ctx.docRequest.linkIssuedAt
+            ? linkLastDay(ctx.docRequest.linkIssuedAt, dayOf(ctx.docRequest.dueDate), r.location.timezone)
+            : null,
           items: ctx.docRequest.items,
           referral: { status: ctx.docRequest.refStatus, note: ctx.docRequest.refNote },
         }

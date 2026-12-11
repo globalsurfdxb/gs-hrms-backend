@@ -1,5 +1,6 @@
 import { AppError, conflict } from '../../../shared/errors/app-error.js';
-import type { DocApplicationState, DocRequestStatus } from './document.rules.js';
+import { todayIn } from '../../../shared/time/calendar-day.js';
+import { addDays, type DocApplicationState, type DocRequestStatus } from './document.rules.js';
 
 /* Pure rules for the candidate's documents link (step 5a-ii, BR-HIR-023, 024, 026; plan PREOFFER_DOCS_PLAN.md) — no
    Nest, no Prisma. Unit-tested in document-link.spec.ts. Source of behaviour: gs-hrms app/offer/documents/[token]/
@@ -28,6 +29,21 @@ export function linkOpen(status: DocRequestStatus, app: DocApplicationState): bo
 }
 
 export const candidateCanEdit = (status: DocRequestStatus): boolean => EDITABLE.includes(status);
+
+/** L1 (decided 2026-12-11): a link works for 14 days from the day it was issued. Every new link (request, request
+    again, send back, reopen) starts a fresh 14 days. */
+export const LINK_VALID_DAYS = 14;
+
+/** L1: the last day the link works, in the location's calendar — 14 days after the day it was issued, and never before
+    the "send by" day HR chose. */
+export function linkLastDay(issuedAt: Date, dueDate: string, timezone: string): string {
+  const fixed = addDays(todayIn(timezone, issuedAt), LINK_VALID_DAYS);
+  return fixed > dueDate ? fixed : dueDate;
+}
+
+/** L1: the link stopped working (the day after its last day began in the location). */
+export const linkExpired = (issuedAt: Date, dueDate: string, timezone: string, now: Date = new Date()): boolean =>
+  todayIn(timezone, now) > linkLastDay(issuedAt, dueDate, timezone);
 
 /** BR-HIR-024: answers and files change only before submitting, or after HR sent something back. */
 export function assertCandidateCanEdit(status: DocRequestStatus): void {
