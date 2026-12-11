@@ -83,6 +83,12 @@ Before each step, check the frontend for changes since the commit noted in the s
   exit, re-checked under the row lock; the request stays; never a file an employee owns. **PR 4 built** — onboarding reuse
   (Q19): `HiringHandoffService.preOfferDocuments` gives onboarding the items, files and referral; onboarding links
   the same stored files into its slots (never copies) and gives the verified ones to the employee on submit.
+- Candidate CV (step 7, BR-HIR-053, decided 2026-12-10, `domain/candidate-cv.ts`): one current CV per candidate
+  (`candidates.cv_file_id` → a `CANDIDATE_CV` stored file through `ModuleFilesService`), PDF or DOCX only (no .doc:
+  macros, no malware scan). A new one replaces it — the old file is removed last in the same transaction, under the
+  candidate row lock. `cvName` follows the file (409 `candidate.cv_file` on a rename). Download: Candidates → View
+  scoped, or a panelist through `/me/candidates/:id/cv` (found only through panel membership, as BR-HIR-049) — never
+  widen it. Audit ids and sizes, never the file name. No automatic deletion until Q10 (retention) is decided.
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes

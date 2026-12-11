@@ -57,9 +57,10 @@ export function checkUpload(
   return { bytes: file.buffer, originalName, contentType: type.mime };
 }
 
-/** "PDF, PNG, JPG, DOC, and DOCX" — .jpeg is shown as JPG. */
+/** "PDF, PNG, JPG, DOC, and DOCX", or "PDF and DOCX" — .jpeg is shown as JPG. */
 function typeNames(only: readonly UploadExtension[]): string {
   const names = [...new Set(only.map((e) => (e === '.jpeg' ? 'JPG' : e.slice(1).toUpperCase())))];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
   return names.length > 1 ? `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}` : (names[0] ?? '');
 }
 

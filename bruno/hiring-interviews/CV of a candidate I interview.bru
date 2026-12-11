@@ -1,0 +1,23 @@
+meta {
+  name: CV of a candidate I interview
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/me/candidates/{{panelCandidateId}}/cv
+  body: none
+  auth: none
+}
+
+docs {
+  Any signed-in employee on the panel of an interview of the candidate in `panelCandidateId` (BR-HIR-049/053):
+  downloads their CV, audited (file.downloaded). The CV can hold contact details the read-only view leaves out
+  (decided 2026-12-10). Any other candidate is 404; 404 candidate_cv.not_found when no CV file is uploaded.
+}
+
+tests {
+  test("downloaded (200) or no CV (404)", function () {
+    expect([200, 404]).to.include(res.status);
+  });
+}

@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { actorOf } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
+import {
+  checkUpload,
+  ModuleFilesService,
+  type MultipartUpload,
+} from '../../../core/files/application/module-files.service.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
+import type { StoredFile } from '../../../generated/prisma/client.js';
 import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
 import type { ApplyToJobDto, CandidateNoteDto, CandidateTagsDto } from '../api/dto/candidate-actions.dto.js';
 import type { CandidateSummaryQuery, DuplicatesQuery, ListCandidatesQuery } from '../api/dto/candidate-queries.js';
@@ -16,10 +22,15 @@ import {
 import type { CreateCandidateDto } from '../api/dto/create-candidate.dto.js';
 import type { UpdateCandidateDto } from '../api/dto/update-candidate.dto.js';
 import { assertCanApply } from '../domain/application.rules.js';
+import { assertCvNameFollowsFile, CV_TYPES } from '../domain/candidate-cv.js';
 import { applyCandidateEdit, checkCandidateInput, duplicateKeys, normaliseTags } from '../domain/candidate.rules.js';
 import { canSeeSalary, type HiringScope, type JobParties } from '../domain/job-scope.js';
 import { ApplicationsRepository } from '../infrastructure/applications.repository.js';
-import { CandidatesRepository, type CandidateDetailRecord } from '../infrastructure/candidates.repository.js';
+import {
+  CandidatesRepository,
+  cvNotFound,
+  type CandidateDetailRecord,
+} from '../infrastructure/candidates.repository.js';
 import { hiringScopeOf } from './hiring-access.js';
 
 /* Use cases for candidates (spec docs/modules/hiring.md, step 3). No HTTP and no Prisma here. Full hiring access sees
@@ -31,6 +42,7 @@ export class CandidatesService {
   constructor(
     private readonly candidates: CandidatesRepository,
     private readonly applications: ApplicationsRepository,
+    private readonly files: ModuleFilesService,
   ) {}
 
   async list(query: ListCandidatesQuery, user: AuthUser): Promise<CandidateListResponse> {
@@ -172,6 +184,7 @@ export class CandidatesService {
       edit,
     );
     if (!changed.length) return this.detail(before, user);
+    assertCvNameFollowsFile(before.cvFile !== null, changed.includes('cvName'));
     if (changed.includes('referrerId') && after.referrerId) {
       if (!(await this.candidates.isActiveEmployee(after.referrerId))) {
         throw new AppError('candidate.invalid_referrer', 'The referrer must be an active employee');
@@ -244,6 +257,61 @@ export class CandidatesService {
     if (!text) throw new AppError('candidate.note_required', 'Write a note');
     const saved = await this.candidates.addNote(id, text, actorOf(user), hiringScopeOf(user));
     return CandidateDetailResponse.fromDetail(saved, viewerOf(user, saved));
+  }
+
+  /** BR-HIR-053: upload a CV, replacing the current one (whose file is deleted). PDF or DOCX, checked by content.
+      The bytes go to the store first; if the database step fails they are deleted again. */
+  async uploadCv(
+    id: string,
+    upload: MultipartUpload | undefined,
+    user: AuthUser,
+    ip?: string,
+  ): Promise<CandidateDetailResponse> {
+    await this.found(id, user);
+    const checked = checkUpload(upload, CV_TYPES);
+    const actor = actorOf(user);
+    const pending = await this.files.put(checked);
+    let saved: CandidateDetailRecord;
+    try {
+      saved = await this.candidates.setCv(
+        id,
+        hiringScopeOf(user),
+        (tx) =>
+          this.files.record(
+            tx,
+            pending,
+            { purpose: 'CANDIDATE_CV', ownerEmployeeId: null, uploadedById: user.employeeId },
+            { actor, ip },
+          ),
+        (tx, file) => this.files.remove(tx, file, { actor, ip }),
+        actor,
+      );
+    } catch (error) {
+      await this.files.abandon(pending);
+      throw error;
+    }
+    return this.detail(saved, user);
+  }
+
+  /** BR-HIR-053: the CV's bytes, for anyone who may see the candidate (audited as a download). */
+  async downloadCv(id: string, user: AuthUser, ip?: string): Promise<{ file: StoredFile; bytes: Buffer }> {
+    const c = await this.candidates.cvOf(id, hiringScopeOf(user));
+    if (!c) throw notFound('candidate');
+    if (!c.cvFile) throw cvNotFound();
+    return { file: c.cvFile, bytes: await this.files.read(c.cvFile, { actor: actorOf(user), ip }) };
+  }
+
+  /** BR-HIR-053: removes the CV and deletes its file. */
+  async removeCv(id: string, user: AuthUser, ip?: string): Promise<CandidateDetailResponse> {
+    await this.found(id, user);
+    const actor = actorOf(user);
+    const saved = await this.candidates.clearCv(
+      id,
+      hiringScopeOf(user),
+      (tx, file) => this.files.remove(tx, file, { actor, ip }),
+      actor,
+    );
+    return this.detail(saved, user);
   }
 
   private async found(id: string, user: AuthUser): Promise<CandidateDetailRecord> {

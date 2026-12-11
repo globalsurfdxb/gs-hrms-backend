@@ -1,3 +1,4 @@
+import { CandidateCvResponse } from './candidate.response.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { wallClockIn } from '../../../../shared/time/wall-clock.js';
 import { INTERVIEW_DURATIONS, INTERVIEW_MODES, INTERVIEW_ROUNDS } from '../../domain/interview.rules.js';
@@ -181,8 +182,19 @@ export class PanelCandidateResponse {
   @ApiProperty({ example: 4.5 }) experienceYears: number;
   @ApiProperty({ example: 30 }) noticeDays: number;
   @ApiProperty({ example: 'Visit visa', description: 'Empty when not recorded' }) visaStatus: string;
-  @ApiProperty({ type: String, nullable: true, example: 'priya-nair-cv.pdf', description: 'File name only for now' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'priya-nair-cv.pdf',
+    description: 'The CV file’s name; a name with cv null is from before CV uploads (no file)',
+  })
   cvName: string | null;
+  @ApiProperty({
+    type: CandidateCvResponse,
+    nullable: true,
+    description: 'The CV file (BR-HIR-053): GET /me/candidates/:id/cv; null when none is uploaded',
+  })
+  cv: CandidateCvResponse | null;
   @ApiProperty({ example: 'https://www.linkedin.com/in/example', description: 'Empty when none' }) links: string;
   @ApiProperty({ type: [String], example: ['Shortlisted'] }) tags: string[];
   @ApiProperty({
@@ -203,6 +215,7 @@ export class PanelCandidateResponse {
       noticeDays: c.noticeDays,
       visaStatus: c.visaStatus,
       cvName: c.cvName,
+      cv: c.cvFile ? CandidateCvResponse.from(c.cvFile) : null,
       links: c.links,
       tags: c.tags,
       applications: c.applications.map((a) => ({
