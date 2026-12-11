@@ -5,7 +5,7 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 import { notFound } from '../../../shared/errors/app-error.js';
 import { feedbackVersionFor } from '../domain/candidate-feedback-request.js';
 import type { HiringScope } from '../domain/job-scope.js';
-import { applicationInScope } from './job-scope.where.js';
+import { applicationInScope, jobInScope } from './job-scope.where.js';
 import { PERSON } from './requisitions.repository.js';
 
 type Tx = Prisma.TransactionClient;
@@ -102,6 +102,32 @@ const LOCKED = {
 } as const satisfies Prisma.CandidateFeedbackRequestSelect;
 
 export type LockedFeedbackRequest = Prisma.CandidateFeedbackRequestGetPayload<{ select: typeof LOCKED }>;
+
+/** Results (B5, BR-HIR-066): the filters, all within the caller's jobs. Interview dates are location calendar days. */
+export interface FeedbackResultsFilter {
+  jobId?: string;
+  locationId?: string;
+  recruiterId?: string;
+  formId?: string;
+  from?: string;
+  to?: string;
+}
+
+/** Results never read a name, a contact or the remarks — only what the counts and the anonymous CSV need. */
+const RESULT = {
+  status: true,
+  versionId: true,
+  submittedAt: true,
+  interview: { select: { round: true, startsAt: true, timezone: true } },
+  application: { select: { job: { select: { code: true, requisition: { select: { locationId: true } } } } } },
+  answers: { select: { questionId: true, choiceId: true } },
+} as const satisfies Prisma.CandidateFeedbackRequestSelect;
+
+export type FeedbackResultRecord = Prisma.CandidateFeedbackRequestGetPayload<{ select: typeof RESULT }>;
+
+/** A guard against a runaway read; the results of ~200 people's hiring stay far below it. */
+const RESULTS_MAX = 20_000;
+const DAY_MS = 86_400_000;
 
 export interface FeedbackRequestFilter {
   candidateId?: string;
@@ -352,6 +378,71 @@ export class CandidateFeedbackRequestsRepository {
         );
       }
       return count;
+    });
+  }
+
+  /* ---------------------------------------------------------------- results (B5, BR-HIR-066) */
+
+  /** The requests behind the results, in the caller's scope (BR-HIR-022) and the filters. The date range is widened
+      by a day each side here and cut to location calendar days in the domain (`inInterviewRange`). */
+  results(scope: HiringScope, f: FeedbackResultsFilter) {
+    const job: Prisma.JobWhereInput = {
+      AND: [
+        jobInScope(scope),
+        f.jobId ? { id: f.jobId } : {},
+        f.locationId ? { requisition: { locationId: f.locationId } } : {},
+        f.recruiterId ? { recruiterId: f.recruiterId } : {},
+      ],
+    };
+    const startsAt: Prisma.DateTimeFilter = {};
+    if (f.from) startsAt.gte = new Date(Date.parse(f.from) - DAY_MS);
+    if (f.to) startsAt.lt = new Date(Date.parse(f.to) + 2 * DAY_MS);
+    return this.prisma.candidateFeedbackRequest.findMany({
+      where: {
+        application: { job },
+        ...(f.formId && { version: { formId: f.formId } }),
+        ...((f.from || f.to) && { interview: { startsAt } }),
+      },
+      select: RESULT,
+      orderBy: { linkIssuedAt: 'asc' },
+      take: RESULTS_MAX,
+    });
+  }
+
+  /** The versions those requests asked, with their questions and choices (form text, never an answer). */
+  resultVersions(ids: string[]) {
+    if (!ids.length) return Promise.resolve([]);
+    return this.prisma.candidateFeedbackFormVersion.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        version: true,
+        createdAt: true,
+        form: { select: { id: true, name: true } },
+        questions: {
+          orderBy: { position: 'asc' },
+          select: { id: true, position: true, text: true, type: true, choices: QUESTIONS.select.choices },
+        },
+      },
+    });
+  }
+
+  /** A job the caller may see (BR-HIR-022): the job totals are a 404 otherwise. */
+  async jobVisible(jobId: string, scope: HiringScope): Promise<boolean> {
+    return !!(await this.prisma.job.findFirst({
+      where: { AND: [{ id: jobId }, jobInScope(scope)] },
+      select: { id: true },
+    }));
+  }
+
+  /** D4: every CSV export is audited with its filters and row count — never a pick or a remark. */
+  async recordExport(actor: AuditActor, filters: FeedbackResultsFilter, rows: number, ip?: string) {
+    await this.audit.record({
+      ...AUDIT,
+      actor,
+      action: 'candidate_feedback.exported',
+      after: { ...filters, rows },
+      ip,
     });
   }
 

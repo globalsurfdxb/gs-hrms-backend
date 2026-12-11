@@ -1,0 +1,32 @@
+meta {
+  name: Export candidate feedback
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidate-feedback/export?jobId={{jobId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  jobId: {{jobId}}
+  ~formId: {{feedbackFormId}}
+  ~from: 2026-12-01
+  ~to: 2026-12-31
+}
+
+docs {
+  Same access and filters as the summary. A CSV: one row per answered request — job code, location, form, version,
+  round, interview and submitted dates, then one cell per question ("question: picks"). No name, never the remarks;
+  versions with fewer than 3 answers are left out. Every export is audited (Hiring · candidate_feedback.exported);
+  at most 10 a minute (429).
+}
+
+tests {
+  test("CSV (200) — or 403 / 429", function () {
+    expect([200, 403, 429]).to.include(res.status);
+    if (res.status === 200) expect(res.getHeader("content-type")).to.contain("text/csv");
+  });
+}

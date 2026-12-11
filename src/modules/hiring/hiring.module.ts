@@ -5,6 +5,8 @@ import { ApplicationsController } from './api/applications.controller.js';
 import { CandidateFeedbackFormsController } from './api/candidate-feedback-forms.controller.js';
 import { CandidateFeedbackLinkController } from './api/candidate-feedback-link.controller.js';
 import { CandidateFeedbackRequestsController } from './api/candidate-feedback-requests.controller.js';
+import { CandidateFeedbackResultsController } from './api/candidate-feedback-results.controller.js';
+import { CandidateFeedbackResultsService } from './application/candidate-feedback-results.service.js';
 import { CandidateFeedbackLinkService } from './application/candidate-feedback-link.service.js';
 import { CandidateFeedbackRequestsService } from './application/candidate-feedback-requests.service.js';
 import { CandidateFeedbackRequestsRepository } from './infrastructure/candidate-feedback-requests.repository.js';
@@ -76,6 +78,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     CandidateFeedbackFormsController,
     CandidateFeedbackRequestsController,
     CandidateFeedbackLinkController,
+    CandidateFeedbackResultsController,
   ],
   providers: [
     RequisitionsService,
@@ -90,6 +93,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     CandidateFeedbackFormsRepository,
     CandidateFeedbackRequestsService,
     CandidateFeedbackLinkService,
+    CandidateFeedbackResultsService,
     CandidateFeedbackRequestsRepository,
     InterviewsService,
     InterviewsRepository,
