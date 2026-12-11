@@ -125,43 +125,50 @@ enum JobStatus {
 /// A vacancy opened from one APPROVED requisition. Title, company, department, location, positions, budget and hiring
 /// manager are read from the requisition (it cannot change once approved), so they are not copied here.
 model Job {
-  id               String    @id @default(uuid(7)) @db.Uuid
+  id                      String           @id @default(uuid(7)) @db.Uuid
   /// JOB-0001, from a sequence so concurrent saves never share a code (see the migration).
-  code             String    @unique @default(dbgenerated("('JOB-'::text || lpad((nextval('hiring_job_code_seq'::regclass))::text, 4, '0'::text))"))
-  requisitionId    String    @unique @map("requisition_id") @db.Uuid
+  code                    String           @unique @default(dbgenerated("('JOB-'::text || lpad((nextval('hiring_job_code_seq'::regclass))::text, 4, '0'::text))"))
+  requisitionId           String           @unique @map("requisition_id") @db.Uuid
   /// The grade hired at; defaults to the requisition's. Must belong to the requisition's department.
-  designationId    String?   @map("designation_id") @db.Uuid
-  description      String
-  skills           String[]
-  expMin           Int       @map("exp_min")
-  expMax           Int       @map("exp_max")
-  qualifications   String    @default("")
-  referralEligible Boolean   @default(true) @map("referral_eligible")
-  closingDate      DateTime  @map("closing_date") @db.Date
+  designationId           String?          @map("designation_id") @db.Uuid
+  description             String
+  skills                  String[]
+  expMin                  Int              @map("exp_min")
+  expMax                  Int              @map("exp_max")
+  qualifications          String           @default("")
+  referralEligible        Boolean          @default(true) @map("referral_eligible")
+  closingDate             DateTime         @map("closing_date") @db.Date
   /// Runs the job. Empty while a job handed to the Talent Acquisition Manager waits for them to choose (BR-HIR-021).
-  recruiterId      String?   @map("recruiter_id") @db.Uuid
+  recruiterId             String?          @map("recruiter_id") @db.Uuid
   /// The Talent Acquisition Manager the job was handed to; they choose the recruiter (BR-HIR-021). Empty when there
   /// was no TA Manager when the job was created.
-  taManagerId      String?   @map("ta_manager_id") @db.Uuid
+  taManagerId             String?          @map("ta_manager_id") @db.Uuid
   /// Accepted offers counted against positions (offers, step 5).
-  filled           Int       @default(0)
-  status           JobStatus @default(DRAFT)
-  createdById      String    @map("created_by_id") @db.Uuid
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  filled                  Int              @default(0)
+  status                  JobStatus        @default(DRAFT)
+  /// The candidate feedback form this job asks with after an interview (Q28, BR-HIR-059); null = none. Jobs made before
+  /// the feature start with none. A form a job uses is archived, never deleted (Restrict).
+  candidateFeedbackFormId String?          @map("candidate_feedback_form_id") @db.Uuid
+  /// Which interview rounds ask for feedback (D1); at least one while a form is set (CHECK).
+  candidateFeedbackRounds InterviewRound[] @default([SCREENING_CALL, TECHNICAL, HR, FINAL]) @map("candidate_feedback_rounds")
+  createdById             String           @map("created_by_id") @db.Uuid
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  requisition  Requisition      @relation(fields: [requisitionId], references: [id], onDelete: Restrict)
-  designation  Designation?     @relation(fields: [designationId], references: [id], onDelete: SetNull)
-  recruiter    Employee?        @relation("JobRecruiter", fields: [recruiterId], references: [id], onDelete: Restrict)
-  taManager    Employee?        @relation("JobTaManager", fields: [taManagerId], references: [id], onDelete: Restrict)
-  createdBy    Employee         @relation("JobCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  panel        JobPanelMember[]
-  events       JobEvent[]
-  applications Application[]
+  requisition           Requisition            @relation(fields: [requisitionId], references: [id], onDelete: Restrict)
+  designation           Designation?           @relation(fields: [designationId], references: [id], onDelete: SetNull)
+  recruiter             Employee?              @relation("JobRecruiter", fields: [recruiterId], references: [id], onDelete: Restrict)
+  taManager             Employee?              @relation("JobTaManager", fields: [taManagerId], references: [id], onDelete: Restrict)
+  createdBy             Employee               @relation("JobCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  candidateFeedbackForm CandidateFeedbackForm? @relation(fields: [candidateFeedbackFormId], references: [id], onDelete: Restrict)
+  panel                 JobPanelMember[]
+  events                JobEvent[]
+  applications          Application[]
 
   @@index([status])
   @@index([recruiterId])
   @@index([taManagerId])
+  @@index([candidateFeedbackFormId])
   @@map("jobs")
 }
 
@@ -947,6 +954,7 @@ model CandidateFeedbackForm {
   createdBy Employee                       @relation("CandidateFeedbackFormCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   updatedBy Employee                       @relation("CandidateFeedbackFormUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
   versions  CandidateFeedbackFormVersion[]
+  jobs      Job[]
 
   @@map("candidate_feedback_forms")
 }

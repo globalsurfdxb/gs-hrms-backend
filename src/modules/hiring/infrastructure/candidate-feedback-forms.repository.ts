@@ -44,6 +44,7 @@ const FORM_HEAD = {
   archivedAt: true,
   updatedAt: true,
   updatedBy: PERSON,
+  _count: { select: { jobs: true } },
 } as const;
 
 const FORM_LIST = {
@@ -97,10 +98,21 @@ export class CandidateFeedbackFormsRepository {
     });
   }
 
-  /** D9: what uses the form. Jobs (B2) and feedback requests (B3) do not exist yet — nothing uses a form so far; the
-      foreign keys those PRs add (ON DELETE RESTRICT) also stop a delete in the database. */
-  usage(_formId: string): Promise<FormUsage> {
-    return Promise.resolve({ jobs: 0, requests: 0 });
+  /** D9: what uses the form — jobs that ask with it, and (B3) the feedback requests made from it. The foreign keys
+      (ON DELETE RESTRICT) stop a delete in the database too. */
+  async usage(formId: string): Promise<FormUsage> {
+    const jobs = await this.prisma.job.count({ where: { candidateFeedbackFormId: formId } });
+    return { jobs, requests: 0 };
+  }
+
+  /** The form a job is given (BR-HIR-059): whether it exists and is archived. */
+  head(id: string) {
+    return this.prisma.candidateFeedbackForm.findUnique({ where: { id }, select: { id: true, archivedAt: true } });
+  }
+
+  /** The default form, pre-selected on a new job; none when there is no default. */
+  defaultForm() {
+    return this.prisma.candidateFeedbackForm.findFirst({ where: { isDefault: true }, select: { id: true } });
   }
 
   /** A new form at version 1; made the default if asked (the previous default stops being one). */

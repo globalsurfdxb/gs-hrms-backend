@@ -19484,6 +19484,59 @@
           "total"
         ]
       },
+      "JobFeedbackFormRefResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Interview experience"
+          },
+          "archived": {
+            "type": "boolean",
+            "description": "Archived since it was chosen: kept on this job until changed, not offered for new choices"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "archived"
+        ]
+      },
+      "JobCandidateFeedbackResponse": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "nullable": true,
+            "description": "null = this job asks no feedback",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobFeedbackFormRefResponse"
+              }
+            ]
+          },
+          "rounds": {
+            "type": "array",
+            "description": "The rounds that ask, in interview order",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SCREENING_CALL",
+                "TECHNICAL",
+                "HR",
+                "FINAL"
+              ]
+            }
+          }
+        },
+        "required": [
+          "form",
+          "rounds"
+        ]
+      },
       "JobViewerResponse": {
         "type": "object",
         "properties": {
@@ -19639,6 +19692,9 @@
             "type": "string",
             "example": "2026-12-15"
           },
+          "candidateFeedback": {
+            "$ref": "#/components/schemas/JobCandidateFeedbackResponse"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -19688,6 +19744,7 @@
           "candidates",
           "referralEligible",
           "closingDate",
+          "candidateFeedback",
           "status",
           "createdBy",
           "createdAt",
@@ -19937,6 +19994,9 @@
             "type": "string",
             "example": "2026-12-15"
           },
+          "candidateFeedback": {
+            "$ref": "#/components/schemas/JobCandidateFeedbackResponse"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -19993,6 +20053,7 @@
           "candidates",
           "referralEligible",
           "closingDate",
+          "candidateFeedback",
           "status",
           "createdBy",
           "createdAt",
@@ -20066,6 +20127,29 @@
             "type": "string",
             "example": "2026-12-15",
             "description": "YYYY-MM-DD"
+          },
+          "candidateFeedbackFormId": {
+            "type": "string",
+            "nullable": true,
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a20",
+            "description": "The candidate feedback form this job asks with after an interview (BR-HIR-059; GET /hiring/candidate-feedback/forms/options). Left out = the default form (none when there is no default); null = no feedback for this job. Not an archived form."
+          },
+          "candidateFeedbackRounds": {
+            "type": "array",
+            "example": [
+              "HR",
+              "FINAL"
+            ],
+            "description": "The interview rounds that ask for feedback (D1); at least one while a form is set. Left out = every round.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SCREENING_CALL",
+                "TECHNICAL",
+                "HR",
+                "FINAL"
+              ]
+            }
           },
           "publish": {
             "type": "boolean",
@@ -20155,6 +20239,29 @@
             "type": "string",
             "example": "2027-01-15",
             "description": "YYYY-MM-DD"
+          },
+          "candidateFeedbackFormId": {
+            "type": "string",
+            "nullable": true,
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a20",
+            "description": "The candidate feedback form this job asks with (BR-HIR-059); null = none. A newly chosen form must not be archived; a job keeps an archived form it already had. Affects only interviews completed afterwards."
+          },
+          "candidateFeedbackRounds": {
+            "type": "array",
+            "example": [
+              "HR",
+              "FINAL"
+            ],
+            "description": "The interview rounds that ask for feedback (D1); at least one while a form is set.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SCREENING_CALL",
+                "TECHNICAL",
+                "HR",
+                "FINAL"
+              ]
+            }
           }
         },
         "required": [
@@ -26657,6 +26764,11 @@
             "type": "number",
             "example": 4
           },
+          "jobs": {
+            "type": "number",
+            "example": 3,
+            "description": "Jobs that ask with this form"
+          },
           "updatedAt": {
             "type": "string"
           },
@@ -26671,6 +26783,7 @@
           "archivedAt",
           "version",
           "questions",
+          "jobs",
           "updatedAt",
           "updatedBy"
         ]

@@ -27,7 +27,9 @@ import {
   type JobAction,
   type JobEditable,
 } from '../domain/job.rules.js';
+import { ALL_FEEDBACK_ROUNDS, checkJobFeedback, type FeedbackRound } from '../domain/candidate-feedback-form.js';
 import { canChooseRecruiter, canRecruit, handsOver, type RecruiterActor } from '../domain/recruiter.rules.js';
+import { CandidateFeedbackFormsRepository } from '../infrastructure/candidate-feedback-forms.repository.js';
 import { JobsRepository } from '../infrastructure/jobs.repository.js';
 import { assertFullHiringAccess, hasFullHiringAccess, hiringScopeOf } from './hiring-access.js';
 
@@ -36,7 +38,10 @@ import { assertFullHiringAccess, hasFullHiringAccess, hiringScopeOf } from './hi
    job is a 404. */
 @Injectable()
 export class JobsService {
-  constructor(private readonly jobs: JobsRepository) {}
+  constructor(
+    private readonly jobs: JobsRepository,
+    private readonly feedbackForms: CandidateFeedbackFormsRepository,
+  ) {}
 
   async list(query: ListJobsQuery, user: AuthUser): Promise<JobListResponse> {
     const page = query.page ?? 1;
@@ -118,6 +123,13 @@ export class JobsService {
     if (!handOver && !dto.recruiterId) throw new AppError('job.recruiter_required', 'Choose a recruiter');
     if (dto.recruiterId) await this.recruiter(dto.recruiterId, !!taManager);
 
+    // BR-HIR-059: left out = the default form (none without a default); null = no candidate feedback.
+    const formId =
+      dto.candidateFeedbackFormId === undefined
+        ? ((await this.feedbackForms.defaultForm())?.id ?? null)
+        : dto.candidateFeedbackFormId;
+    const feedback = await this.feedback(formId, dto.candidateFeedbackRounds ?? ALL_FEEDBACK_ROUNDS, true);
+
     const status = dto.publish ? 'OPEN' : 'DRAFT';
     const job = await this.jobs.create(
       {
@@ -133,6 +145,8 @@ export class JobsService {
         recruiterId: handOver ? null : dto.recruiterId!,
         taManagerId: taManager?.id ?? null,
         status,
+        candidateFeedbackFormId: feedback.formId,
+        candidateFeedbackRounds: feedback.rounds,
       },
       input.panelIds,
       [jobHistory.created(req.code, status), ...(handOver ? [jobHistory.handedOver(taManager!.fullName)] : [])],
@@ -159,6 +173,8 @@ export class JobsService {
       panelIds: before.panel.map((p) => p.employee.id),
       referralEligible: before.referralEligible,
       closingDate: before.closingDate.toISOString().slice(0, 10),
+      candidateFeedbackFormId: before.candidateFeedbackForm?.id ?? null,
+      candidateFeedbackRounds: before.candidateFeedbackRounds,
     };
     const { updatedAt: _version, ...edit } = dto;
     const { after, changed, history } = applyJobEdit(before, was, edit);
@@ -172,6 +188,13 @@ export class JobsService {
           "The designation does not belong to the requisition's department",
         );
       }
+    }
+    if (changed.includes('candidateFeedbackFormId') || changed.includes('candidateFeedbackRounds')) {
+      await this.feedback(
+        after.candidateFeedbackFormId,
+        after.candidateFeedbackRounds,
+        changed.includes('candidateFeedbackFormId'),
+      );
     }
     const added = after.panelIds.filter((p) => !was.panelIds.includes(p));
     if (added.length) {
@@ -249,6 +272,12 @@ export class JobsService {
       actorOf(user),
     );
     return JobDetailResponse.fromDetail(job, viewer);
+  }
+
+  /** BR-HIR-059: the job’s candidate feedback form and rounds, checked against the form as stored. */
+  private async feedback(formId: string | null, rounds: readonly FeedbackRound[], formChanged: boolean) {
+    const form = formId ? await this.feedbackForms.head(formId) : null;
+    return checkJobFeedback({ formId, rounds, form, formChanged });
   }
 
   private async found(id: string, user: AuthUser) {

@@ -28,9 +28,8 @@ export async function hiringWorld(app: INestApplication<App>) {
   const send = (who: Who, method: 'post' | 'put' | 'patch', path: string, body?: object) =>
     as[who][method](`/api/hiring${path}`).set('Origin', ORIGIN).send(body);
 
-  /** A job from a fully approved requisition; OPEN unless publish is false. Recruited by the Talent Acquisition
-      Manager unless another member of the team is given. */
-  async function job(publish = true, recruiter: Who = 'taManager'): Promise<{ id: string; code: string }> {
+  /** A fully approved requisition with no job yet; returns its id. */
+  async function approvedRequisition(): Promise<string> {
     const r = await send('teamLead', 'post', '/requisitions', {
       title: 'Network Engineer',
       companyId: gsit.id,
@@ -49,15 +48,25 @@ export async function hiringWorld(app: INestApplication<App>) {
     }).expect(201);
     await send('hr', 'post', `/requisitions/${r.body.id}/decision`, { decision: 'APPROVED' }).expect(200);
     await send('superAdmin', 'post', `/requisitions/${r.body.id}/decision`, { decision: 'APPROVED' }).expect(200);
-    const j = await send('hr', 'post', `/requisitions/${r.body.id}/job`, {
-      description: 'Design, deploy and support client networks.',
-      skills: ['Cisco'],
-      expMin: 2,
-      expMax: 6,
-      panelIds: [id.teamLead],
-      closingDate: future(30),
-      publish,
-    }).expect(201);
+    return r.body.id as string;
+  }
+
+  /** The body of a new job (POST /requisitions/:id/job); `extra` adds or replaces fields. */
+  const jobBody = (extra: Record<string, unknown> = {}) => ({
+    description: 'Design, deploy and support client networks.',
+    skills: ['Cisco'],
+    expMin: 2,
+    expMax: 6,
+    panelIds: [id.teamLead],
+    closingDate: future(30),
+    ...extra,
+  });
+
+  /** A job from a fully approved requisition; OPEN unless publish is false. Recruited by the Talent Acquisition
+      Manager unless another member of the team is given. */
+  async function job(publish = true, recruiter: Who = 'taManager'): Promise<{ id: string; code: string }> {
+    const requisitionId = await approvedRequisition();
+    const j = await send('hr', 'post', `/requisitions/${requisitionId}/job`, jobBody({ publish })).expect(201);
     await send('taManager', 'put', `/jobs/${j.body.id}/recruiter`, { recruiterId: id[recruiter] }).expect(200);
     return { id: j.body.id, code: j.body.code };
   }
@@ -76,5 +85,5 @@ export async function hiringWorld(app: INestApplication<App>) {
     ...patch,
   });
 
-  return { prisma, as, id, send, job, candidate };
+  return { prisma, as, id, send, job, approvedRequisition, jobBody, candidate };
 }

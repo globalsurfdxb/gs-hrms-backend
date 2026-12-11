@@ -176,3 +176,36 @@ export function assertCanDelete(form: { isDefault: boolean }, usage: FormUsage):
     );
   }
 }
+
+/* ------------------------------------------------------------------------------------------------ on a job (B2) */
+
+/** D1: the rounds a job can ask after, in the interview form's order. */
+const ROUND_ORDER = ['SCREENING_CALL', 'TECHNICAL', 'HR', 'FINAL'] as const;
+export type FeedbackRound = (typeof ROUND_ORDER)[number];
+export const ALL_FEEDBACK_ROUNDS: readonly FeedbackRound[] = ROUND_ORDER;
+
+/** The rounds de-duplicated, in the interview form's order (so the same rounds in another order are no change). */
+export const normaliseRounds = (rounds: readonly FeedbackRound[]): FeedbackRound[] =>
+  ROUND_ORDER.filter((r) => rounds.includes(r));
+
+/** BR-HIR-059: a job asks with a form that exists and — when it is newly chosen — is not archived (a job may keep an
+    archived form it already had until someone changes it, D9). While a form is set at least one round asks. */
+export function checkJobFeedback(i: {
+  formId: string | null;
+  rounds: readonly FeedbackRound[];
+  /** The chosen form, or null when it does not exist. Not read when formId is null. */
+  form: { archivedAt: Date | null } | null;
+  /** The form is new on this job (create, or a change of form). */
+  formChanged: boolean;
+}): { formId: string | null; rounds: FeedbackRound[] } {
+  const rounds = normaliseRounds(i.rounds);
+  if (i.formId === null) return { formId: null, rounds };
+  if (!i.form) throw new AppError('job.invalid_feedback_form', 'Choose a candidate feedback form that exists');
+  if (i.formChanged && i.form.archivedAt) {
+    throw new AppError('job.invalid_feedback_form', 'This feedback form is archived. Choose another, or restore it.');
+  }
+  if (!rounds.length) {
+    throw new AppError('job.feedback_rounds_required', 'Choose at least one interview round that asks for feedback');
+  }
+  return { formId: i.formId, rounds };
+}

@@ -18,7 +18,8 @@ body:json {
   {
     "updatedAt": "{{jobUpdatedAt}}",
     "skills": ["Cisco", "SD-WAN", "Fortinet"],
-    "closingDate": "2027-01-31"
+    "closingDate": "2027-01-31",
+    "candidateFeedbackRounds": ["HR", "FINAL"]
   }
 }
 
@@ -32,12 +33,14 @@ docs {
   like a new job (BR-HIR-005); people added to the panel must be active; the designation belongs to the requisition's
   department and is fixed once someone was hired (409 job.designation_locked). Title, company, department, location,
   positions, budget and hiring manager stay with the requisition; the recruiter has its own route. Adds a History
-  line naming what changed (BR-HIR-048).
+  line naming what changed (BR-HIR-048). Candidate feedback (BR-HIR-059): `candidateFeedbackFormId` (null = none; a
+  newly chosen form must not be archived) and `candidateFeedbackRounds` (at least one while a form is set).
 }
 
 tests {
   test("changed (200)", function () {
     expect(res.status).to.equal(200);
     expect(res.body.closingDate).to.equal("2027-01-31");
+    expect(res.body.candidateFeedback.rounds).to.eql(["HR", "FINAL"]);
   });
 }

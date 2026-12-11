@@ -70,6 +70,7 @@ export class FeedbackFormSummaryResponse {
   archivedAt: string | null;
   @ApiProperty({ example: 2, description: 'The current (newest) version' }) version: number;
   @ApiProperty({ example: 4 }) questions: number;
+  @ApiProperty({ example: 3, description: 'Jobs that ask with this form' }) jobs: number;
   @ApiProperty() updatedAt: string;
   @ApiProperty({ type: PersonRefResponse }) updatedBy: PersonRefResponse;
 
@@ -82,6 +83,7 @@ export class FeedbackFormSummaryResponse {
       archivedAt: f.archivedAt?.toISOString() ?? null,
       version: v?.version ?? 0,
       questions: v?._count.questions ?? 0,
+      jobs: f._count.jobs,
       updatedAt: f.updatedAt.toISOString(),
       updatedBy: person(f.updatedBy),
     };

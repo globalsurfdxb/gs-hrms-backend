@@ -1,4 +1,5 @@
 import { AppError, conflict } from '../../../shared/errors/app-error.js';
+import { normaliseRounds, type FeedbackRound } from './candidate-feedback-form.js';
 
 /* Pure business rules for jobs — no Nest, no Prisma. Unit-tested in job.rules.spec.ts.
    Rule ids refer to docs/modules/hiring.md. Source of behaviour: gs-hrms lib/hiringStore.ts (createJob,
@@ -130,6 +131,9 @@ export interface JobEditable {
   referralEligible: boolean;
   /** YYYY-MM-DD */
   closingDate: string;
+  /** BR-HIR-059: the candidate feedback form (null = none) and the rounds that ask, in interview order. */
+  candidateFeedbackFormId: string | null;
+  candidateFeedbackRounds: FeedbackRound[];
 }
 
 export type JobEdit = Partial<JobEditable>;
@@ -144,6 +148,8 @@ const JOB_FIELD_LABEL: Record<keyof JobEditable, string> = {
   panelIds: 'interviewers',
   referralEligible: 'referral eligibility',
   closingDate: 'closing date',
+  candidateFeedbackFormId: 'candidate feedback form',
+  candidateFeedbackRounds: 'candidate feedback rounds',
 };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -176,8 +182,15 @@ export function applyJobEdit(
     panelIds: [...checked.panelIds].sort(),
     referralEligible: e.referralEligible ?? before.referralEligible,
     closingDate: e.closingDate ?? before.closingDate,
+    candidateFeedbackFormId:
+      e.candidateFeedbackFormId === undefined ? before.candidateFeedbackFormId : e.candidateFeedbackFormId,
+    candidateFeedbackRounds: normaliseRounds(e.candidateFeedbackRounds ?? before.candidateFeedbackRounds),
   };
-  const was = { ...before, panelIds: [...before.panelIds].sort() };
+  const was = {
+    ...before,
+    panelIds: [...before.panelIds].sort(),
+    candidateFeedbackRounds: normaliseRounds(before.candidateFeedbackRounds),
+  };
   const changed = (Object.keys(after) as (keyof JobEditable)[]).filter((k) => !same(after[k], was[k]));
   if (changed.includes('designationId') && job.filled > 0) {
     throw conflict('job.designation_locked', 'The designation cannot change once someone was hired on this job');
