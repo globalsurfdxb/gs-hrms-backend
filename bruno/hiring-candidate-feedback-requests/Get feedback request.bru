@@ -1,0 +1,24 @@
+meta {
+  name: Get feedback request
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidate-feedback/requests/{{feedbackRequestId}}
+  body: none
+  auth: none
+}
+
+docs {
+  Run "Hiring · Interviews → Complete interview" first (it saves `feedbackRequestId`). Needs Candidates → View,
+  scoped as the list (404 otherwise). With the questions of the version asked; the answers and remarks only with
+  full hiring access.
+}
+
+tests {
+  test("request (200)", function () {
+    expect([200, 404]).to.include(res.status);
+    if (res.status === 200) expect(res.body.questions).to.be.an("array");
+  });
+}

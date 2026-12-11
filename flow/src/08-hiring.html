@@ -22,8 +22,10 @@
     <li>An accepted offer becomes a <b>Hired</b> candidate, and HR starts <b>onboarding</b> with the form already filled.</li>
     <li>After an interview the candidate can get a short <b>feedback form</b> about their interview experience, with
       questions HR set up in Operations; each job picks its form (the default one unless changed, or none) and which
-      interview rounds ask (being built, decided 11 Dec 2026). It is the candidate’s review of the interview,
-      not the interviewers’ scorecard of the candidate.</li>
+      interview rounds ask. When HR marks the interview <b>completed</b> (only once it has started), the candidate gets a
+      private link that works for 14 days: they answer once, and HR can send a new link or stop asking. Only HR and the
+      Talent Acquisition Manager read the answers. It is the candidate’s review of the interview, not the
+      interviewers’ scorecard of the candidate (decided 11 Dec 2026; the emails and results are being built).</li>
   </ol>
 
   <h2>A · Requisition — asking for a position</h2>
@@ -87,7 +89,7 @@ flowchart TD
   <ul>
     <li><b>Interviews:</b> round (Screening, Technical, HR, Final), date, time, duration, mode (In-person, Teams, Phone)
       and panel. The system warns when a panel member already has an interview at that time. Scheduling moves the
-      candidate forward to that stage. Interviews can be rescheduled, completed or cancelled.</li>
+      candidate forward to that stage. Interviews can be rescheduled, completed (once they have started) or cancelled.</li>
     <li><b>Emails</b> per stage are either sent automatically, offered to HR ("ask"), or off. Template fields such as
       candidate name, job title and interview time are filled in by the system; the recruiter's name is the job's
       recruiter. An email offered to HR waits in a <b>"waiting to send"</b> list until HR sends it (as it is, or edited)

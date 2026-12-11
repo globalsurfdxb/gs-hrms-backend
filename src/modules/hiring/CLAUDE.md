@@ -108,8 +108,12 @@ Before each step, check the frontend for changes since the commit noted in the s
   delete only a form nothing used, else archive. Plain text only. Audit names, counts and version numbers, never the
   question text. B2 built: the job's form and rounds (BR-HIR-059, `checkJobFeedback`) — a job detail (BR-HIR-048);
   left out on create = the default form, null = none; a job keeps an archived form it had, but none is chosen anew.
-  Coming (B3–B5): a request on completing an interview with a public token link (as the documents link), emails,
-  results.
+  B3 built: completing an interview (only once started, D10 `assertStarted`) makes a request **in the same transaction**
+  when the job asks for that round (BR-HIR-060, `CandidateFeedbackRequestsService.onComplete`); the link is a hashed
+  token in `X-Feedback-Token` (`api/candidate-feedback-link.controller.ts`), 14 days, the same 404 for every dead link,
+  answered once under the row lock (BR-HIR-061/062). Answers and remarks only for full access, selected in the query
+  (BR-HIR-063) — never widen it to the recruiter, hiring manager or panel. Retention closes requests and blanks remarks
+  (BR-HIR-065). Never audit or log the token, a choice or the remarks. Coming: B4 emails, B5 results.
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditService, type AuditActor } from '../../../core/audit/audit.service.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
 import type { Prisma, StoredFile } from '../../../generated/prisma/client.js';
+import { closeFeedbackForRemoval } from './candidate-feedback-requests.repository.js';
 import { ENDED_EXITS, REMOVED_NAME, removedEmail, type RemovalState } from '../domain/candidate-retention.js';
 
 type Tx = Prisma.TransactionClient;
@@ -29,7 +30,8 @@ export type RemovalReason = 'retention' | 'request';
    - notes and stage-change notes blanked (the triggers allow only that), application exit notes, interview notes;
    - pre-offer documents: the referee's details, the decline reason, HR's item notes, any file not yet purged;
    - offers: the e-signature, the letter (replaced by a short note), the candidate's answer notes, any live link;
-   - emails to them: recipient, subject and body; one still waiting is skipped.
+   - emails to them: recipient, subject and body; one still waiting is skipped;
+   - candidate feedback (BR-HIR-065): open requests close (link cleared), remarks are blanked; the choices stay.
    Kept: ids, stages, dates, the exit reason category, the source / referrer / agency, offer amounts — not personal
    data once the person cannot be identified — and the audit log (append-only). */
 @Injectable()
@@ -166,6 +168,8 @@ export class CandidateRetentionRepository {
           },
         });
 
+        const feedbackRemarks = await closeFeedbackForRemoval(tx, apps);
+
         if (c.cvFile) await removeFile(tx, c.cvFile);
         await this.audit.record(
           {
@@ -179,6 +183,7 @@ export class CandidateRetentionRepository {
               applications: apps.length,
               notes: notes.count,
               emails: mails.count,
+              feedbackRemarks,
               files: leftovers.length + (c.cvFile ? 1 : 0),
             },
           },

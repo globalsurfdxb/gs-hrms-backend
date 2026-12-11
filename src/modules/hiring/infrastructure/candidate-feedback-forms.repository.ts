@@ -98,11 +98,14 @@ export class CandidateFeedbackFormsRepository {
     });
   }
 
-  /** D9: what uses the form — jobs that ask with it, and (B3) the feedback requests made from it. The foreign keys
+  /** D9: what uses the form — jobs that ask with it and the feedback requests made from it. The foreign keys
       (ON DELETE RESTRICT) stop a delete in the database too. */
   async usage(formId: string): Promise<FormUsage> {
-    const jobs = await this.prisma.job.count({ where: { candidateFeedbackFormId: formId } });
-    return { jobs, requests: 0 };
+    const [jobs, requests] = await this.prisma.$transaction([
+      this.prisma.job.count({ where: { candidateFeedbackFormId: formId } }),
+      this.prisma.candidateFeedbackRequest.count({ where: { version: { formId } } }),
+    ]);
+    return { jobs, requests };
   }
 
   /** The form a job is given (BR-HIR-059): whether it exists and is archived. */

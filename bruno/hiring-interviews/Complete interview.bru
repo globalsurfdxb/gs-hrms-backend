@@ -14,12 +14,24 @@ headers {
   Origin: {{origin}}
 }
 
+script:post-response {
+  // Q28: the candidate feedback link is shown only in this response; keep it for "Hiring · Feedback link (candidate)".
+  if (res.status === 200 && res.body.candidateFeedback) {
+    bru.setVar("feedbackToken", res.body.candidateFeedback.linkUrl.split("/feedback/")[1]);
+    bru.setVar("feedbackRequestId", res.body.candidateFeedback.id);
+  }
+}
+
 docs {
-  Needs Interviews → Edit. Only a SCHEDULED interview (409 otherwise).
+  Needs Interviews → Edit. Only a SCHEDULED interview (409 interview.not_scheduled) that has started (409
+  interview.not_started, D10). When the job asks for candidate feedback for this round (BR-HIR-060), the same
+  transaction makes the request: `candidateFeedback` carries it with the candidate's link, shown once (saved as the
+  runtime variables `feedbackToken` and `feedbackRequestId`); null when the job asks none.
 }
 
 tests {
-  test("completed (200) — or 409 when already completed/cancelled", function () {
+  test("completed (200) — or 409 when not started, completed or cancelled", function () {
     expect([200, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body).to.have.property("candidateFeedback");
   });
 }

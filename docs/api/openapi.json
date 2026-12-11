@@ -8314,7 +8314,7 @@
     },
     "/api/hiring/interviews/{id}/complete": {
       "post": {
-        "description": "Needs Interviews → Edit. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any interview; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Only a SCHEDULED interview (409 otherwise).",
+        "description": "Needs Interviews → Edit. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any interview; otherwise only those on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. Only a SCHEDULED interview (409 interview.not_scheduled) that has started (409 interview.not_started, D10). When the job asks for candidate feedback for this round (BR-HIR-060), the same transaction makes the request: `candidateFeedback` carries it with the candidate’s link, shown once.",
         "operationId": "InterviewsController_complete",
         "parameters": [
           {
@@ -14873,6 +14873,479 @@
         "summary": "Restore an archived feedback form",
         "tags": [
           "Hiring · Candidate feedback forms"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/requests": {
+      "get": {
+        "description": "Candidate feedback is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Needs Candidates → View. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any request; otherwise only those on the caller’s own jobs (hiring manager or recruiter) — anything else is 404. Filter by candidate, application, interview or job (the newest 200, latest interview first). The answers and remarks are included only for full hiring access (BR-HIR-063); everyone else sees the status. An OPEN request past its link’s last day shows as state EXPIRED.",
+        "operationId": "CandidateFeedbackRequestsController_list",
+        "parameters": [
+          {
+            "name": "candidateId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "interviewId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateFeedbackRequestListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "List candidate feedback requests",
+        "tags": [
+          "Hiring · Candidate feedback requests"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/requests/{id}": {
+      "get": {
+        "description": "Candidate feedback is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Needs Candidates → View. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any request; otherwise only those on the caller’s own jobs (hiring manager or recruiter) — anything else is 404. With the questions of the version asked. The answers and remarks are included only for full hiring access (BR-HIR-063); everyone else sees the status.",
+        "operationId": "CandidateFeedbackRequestsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateFeedbackRequestDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Get one candidate feedback request",
+        "tags": [
+          "Hiring · Candidate feedback requests"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/requests/{id}/resend": {
+      "post": {
+        "description": "Needs Interviews → Edit. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any request; otherwise only those on the caller’s own jobs (hiring manager or recruiter) — anything else is 404. Only an OPEN request (409 candidate_feedback.not_open), until 30 days after the interview (409 candidate_feedback.resend_window). The old link stops working; the new one works for 14 days and is in `linkUrl`, shown once.",
+        "operationId": "CandidateFeedbackRequestsController_resend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateFeedbackRequestDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Send a new feedback link",
+        "tags": [
+          "Hiring · Candidate feedback requests"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/requests/{id}/skip": {
+      "post": {
+        "description": "Needs Interviews → Edit. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any request; otherwise only those on the caller’s own jobs (hiring manager or recruiter) — anything else is 404. Only an OPEN request (409 candidate_feedback.not_open). The request becomes SKIPPED and its link stops working.",
+        "operationId": "CandidateFeedbackRequestsController_skip",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateFeedbackRequestDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Stop asking for feedback",
+        "tags": [
+          "Hiring · Candidate feedback requests"
+        ]
+      }
+    },
+    "/api/public/candidate-feedback": {
+      "get": {
+        "description": "Public — no sign-in. The candidate’s link token (from /feedback/<token>) goes in the X-Feedback-Token header. An unknown, replaced, answered, skipped, expired or closed link is 404 feedback_link.invalid. The company, job title, interview round and local date, the link’s last day, the questions and the final remarks box. Never the panel, the stage or anything about the candidate. Every open is audited with the IP.",
+        "operationId": "CandidateFeedbackLinkController_open",
+        "parameters": [
+          {
+            "name": "X-Feedback-Token",
+            "in": "header",
+            "description": "The token from the candidate’s feedback link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackLinkResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open the feedback page (candidate)",
+        "tags": [
+          "Hiring · Feedback link (candidate, public)"
+        ]
+      },
+      "post": {
+        "description": "Public — no sign-in. The candidate’s link token (from /feedback/<token>) goes in the X-Feedback-Token header. An unknown, replaced, answered, skipped, expired or closed link is 404 feedback_link.invalid. BR-HIR-062: once. Every required question answered, one pick for a single choice, a multiple choice within its min / max, only the question’s own choices — otherwise 400 feedback_link.invalid_answers with `details.questions` ({ questionId, problem }). Remarks are plain text, at most 1,000 characters. The link stops working afterwards. Audited with the IP and the question ids, never the answers or remarks.",
+        "operationId": "CandidateFeedbackLinkController_submit",
+        "parameters": [
+          {
+            "name": "X-Feedback-Token",
+            "in": "header",
+            "description": "The token from the candidate’s feedback link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitFeedbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Thank you — the feedback was saved"
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send the feedback (candidate)",
+        "tags": [
+          "Hiring · Feedback link (candidate, public)"
         ]
       }
     },
@@ -21700,6 +22173,38 @@
           "exit"
         ]
       },
+      "InterviewFeedbackRequestResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ANSWERED",
+              "SKIPPED",
+              "CLOSED"
+            ]
+          },
+          "linkUrl": {
+            "type": "string",
+            "example": "https://hrms.example.com/feedback/3q2-…",
+            "description": "Shown once, never stored"
+          },
+          "linkLastDay": {
+            "type": "string",
+            "example": "2026-12-15"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "linkUrl",
+          "linkLastDay"
+        ]
+      },
       "InterviewApplicationResponse": {
         "type": "object",
         "properties": {
@@ -21801,6 +22306,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/StageMailResponse"
+              }
+            ]
+          },
+          "candidateFeedback": {
+            "nullable": true,
+            "description": "On completing only (Q28, BR-HIR-060): the candidate feedback request it made, with the candidate’s link shown once — null when the job asks no feedback for this round",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InterviewFeedbackRequestResponse"
               }
             ]
           },
@@ -27225,6 +27740,577 @@
         },
         "required": [
           "updatedAt"
+        ]
+      },
+      "FeedbackRequestInterviewResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "round": {
+            "type": "string",
+            "enum": [
+              "SCREENING_CALL",
+              "TECHNICAL",
+              "HR",
+              "FINAL"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Local day at the location"
+          },
+          "startsAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "round",
+          "date",
+          "startsAt"
+        ]
+      },
+      "FeedbackRequestJobResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "JOB-2026-014"
+          },
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title"
+        ]
+      },
+      "FeedbackRequestFormResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Interview experience"
+          },
+          "version": {
+            "type": "number",
+            "example": 1,
+            "description": "The version the candidate was asked"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ]
+      },
+      "FeedbackAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string"
+          },
+          "choiceIds": {
+            "description": "The picked choices (ids of the asked version)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "questionId",
+          "choiceIds"
+        ]
+      },
+      "FeedbackRequestViewerResponse": {
+        "type": "object",
+        "properties": {
+          "canResend": {
+            "type": "boolean",
+            "description": "OPEN, Interviews → Edit and within 30 days of the interview (D6)"
+          },
+          "canSkip": {
+            "type": "boolean",
+            "description": "OPEN and Interviews → Edit"
+          },
+          "canSeeAnswers": {
+            "type": "boolean",
+            "description": "Full hiring access: the answers and remarks are included (BR-HIR-063)"
+          }
+        },
+        "required": [
+          "canResend",
+          "canSkip",
+          "canSeeAnswers"
+        ]
+      },
+      "CandidateFeedbackRequestResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ANSWERED",
+              "SKIPPED",
+              "CLOSED"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "EXPIRED",
+              "ANSWERED",
+              "SKIPPED",
+              "CLOSED"
+            ],
+            "description": "status, with an OPEN request past its last day shown as EXPIRED"
+          },
+          "interview": {
+            "$ref": "#/components/schemas/FeedbackRequestInterviewResponse"
+          },
+          "candidate": {
+            "description": "\"Removed candidate\" once their data is removed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/FeedbackRequestJobResponse"
+          },
+          "form": {
+            "$ref": "#/components/schemas/FeedbackRequestFormResponse"
+          },
+          "linkIssuedAt": {
+            "type": "string",
+            "description": "When the current link was issued"
+          },
+          "linkLastDay": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-15",
+            "description": "While OPEN: the link’s last day"
+          },
+          "resendCount": {
+            "type": "number",
+            "example": 0
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "skippedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "skippedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
+          "remarksCleared": {
+            "type": "boolean",
+            "description": "The remarks were blanked (retention, BR-HIR-065)"
+          },
+          "answers": {
+            "description": "Full hiring access only",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackAnswerResponse"
+            }
+          },
+          "remarks": {
+            "type": "string",
+            "nullable": true,
+            "description": "Full hiring access only; plain text"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/FeedbackRequestViewerResponse"
+          },
+          "linkUrl": {
+            "type": "string",
+            "description": "Only in the response of the action that issued it (complete, resend): the candidate’s link — shown once, never stored. Give it to the candidate while email delivery is not live.",
+            "example": "https://hrms.example.com/feedback/3q2-…"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "state",
+          "interview",
+          "candidate",
+          "applicationId",
+          "job",
+          "form",
+          "linkIssuedAt",
+          "linkLastDay",
+          "resendCount",
+          "openedAt",
+          "submittedAt",
+          "skippedAt",
+          "skippedBy",
+          "remarksCleared",
+          "viewer"
+        ]
+      },
+      "CandidateFeedbackRequestListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateFeedbackRequestResponse"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FeedbackChoiceTextResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "example": "Very clear"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ]
+      },
+      "FeedbackAskedQuestionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "example": "How clear was the information you got before the interview?"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTI_CHOICE"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "minPicks": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxPicks": {
+            "type": "number",
+            "nullable": true
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackChoiceTextResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "type",
+          "required",
+          "minPicks",
+          "maxPicks",
+          "choices"
+        ]
+      },
+      "FeedbackRemarksResponse": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Final remarks"
+          },
+          "maxLength": {
+            "type": "number",
+            "example": 1000
+          }
+        },
+        "required": [
+          "label",
+          "maxLength"
+        ]
+      },
+      "CandidateFeedbackRequestDetailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ANSWERED",
+              "SKIPPED",
+              "CLOSED"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "EXPIRED",
+              "ANSWERED",
+              "SKIPPED",
+              "CLOSED"
+            ],
+            "description": "status, with an OPEN request past its last day shown as EXPIRED"
+          },
+          "interview": {
+            "$ref": "#/components/schemas/FeedbackRequestInterviewResponse"
+          },
+          "candidate": {
+            "description": "\"Removed candidate\" once their data is removed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefResponse"
+              }
+            ]
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/FeedbackRequestJobResponse"
+          },
+          "form": {
+            "$ref": "#/components/schemas/FeedbackRequestFormResponse"
+          },
+          "linkIssuedAt": {
+            "type": "string",
+            "description": "When the current link was issued"
+          },
+          "linkLastDay": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-15",
+            "description": "While OPEN: the link’s last day"
+          },
+          "resendCount": {
+            "type": "number",
+            "example": 0
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "skippedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "skippedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
+          "remarksCleared": {
+            "type": "boolean",
+            "description": "The remarks were blanked (retention, BR-HIR-065)"
+          },
+          "answers": {
+            "description": "Full hiring access only",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackAnswerResponse"
+            }
+          },
+          "remarks": {
+            "type": "string",
+            "nullable": true,
+            "description": "Full hiring access only; plain text"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/FeedbackRequestViewerResponse"
+          },
+          "linkUrl": {
+            "type": "string",
+            "description": "Only in the response of the action that issued it (complete, resend): the candidate’s link — shown once, never stored. Give it to the candidate while email delivery is not live.",
+            "example": "https://hrms.example.com/feedback/3q2-…"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackAskedQuestionResponse"
+            }
+          },
+          "remarksBox": {
+            "$ref": "#/components/schemas/FeedbackRemarksResponse"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "state",
+          "interview",
+          "candidate",
+          "applicationId",
+          "job",
+          "form",
+          "linkIssuedAt",
+          "linkLastDay",
+          "resendCount",
+          "openedAt",
+          "submittedAt",
+          "skippedAt",
+          "skippedBy",
+          "remarksCleared",
+          "viewer",
+          "questions",
+          "remarksBox"
+        ]
+      },
+      "FeedbackLinkResponse": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string",
+            "example": "GS IT"
+          },
+          "jobTitle": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "round": {
+            "type": "string",
+            "enum": [
+              "SCREENING_CALL",
+              "TECHNICAL",
+              "HR",
+              "FINAL"
+            ]
+          },
+          "roundLabel": {
+            "type": "string",
+            "example": "Technical interview"
+          },
+          "interviewDate": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "The interview’s local day"
+          },
+          "lastDay": {
+            "type": "string",
+            "example": "2026-12-15",
+            "description": "The last day the link works"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackAskedQuestionResponse"
+            }
+          },
+          "remarks": {
+            "$ref": "#/components/schemas/FeedbackRemarksResponse"
+          }
+        },
+        "required": [
+          "company",
+          "jobTitle",
+          "round",
+          "roundLabel",
+          "interviewDate",
+          "lastDay",
+          "questions",
+          "remarks"
+        ]
+      },
+      "FeedbackAnswerDto": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a21"
+          },
+          "choiceIds": {
+            "example": [
+              "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a22"
+            ],
+            "description": "The picked choices: one for a single choice, within min / max for a multiple choice",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "questionId",
+          "choiceIds"
+        ]
+      },
+      "SubmitFeedbackDto": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "description": "One entry per answered question; optional ones may be left out",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackAnswerDto"
+            }
+          },
+          "remarks": {
+            "type": "object",
+            "example": "The panel was friendly and on time.",
+            "maxLength": 1000,
+            "nullable": true,
+            "description": "Plain text; line breaks kept, other control characters removed"
+          }
+        },
+        "required": [
+          "answers"
         ]
       },
       "OnboardingOfferRefResponse": {

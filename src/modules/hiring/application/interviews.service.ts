@@ -30,6 +30,7 @@ import { moveStage } from '../domain/application.rules.js';
 import {
   assertCanInterview,
   assertScheduled,
+  assertStarted,
   checkInterviewInput,
   countWindows,
   endOf,
@@ -43,6 +44,8 @@ import {
   type SchedulingApplication,
 } from '../infrastructure/interviews.repository.js';
 import { cvNotFound } from '../infrastructure/candidates.repository.js';
+import type { InterviewFeedbackRequestResponse } from '../api/dto/candidate-feedback-request.response.js';
+import { CandidateFeedbackRequestsService } from './candidate-feedback-requests.service.js';
 import { hiringScopeOf } from './hiring-access.js';
 import { MailOutboxService } from './mail-outbox.service.js';
 
@@ -63,6 +66,7 @@ export class InterviewsService {
     private readonly interviews: InterviewsRepository,
     private readonly mail: MailOutboxService,
     private readonly files: ModuleFilesService,
+    private readonly feedback: CandidateFeedbackRequestsService,
   ) {}
 
   async list(query: ListInterviewsQuery, user: AuthUser): Promise<InterviewListResponse> {
@@ -160,12 +164,24 @@ export class InterviewsService {
     };
   }
 
-  async complete(id: string, user: AuthUser): Promise<InterviewResponse> {
-    return this.setStatus(id, 'COMPLETED', user);
+  /** Only once it has started (D10). Q28: when the job asks for candidate feedback for this round, the same transaction
+      makes the request (BR-HIR-060); the response carries it with the link, once. */
+  async complete(id: string, user: AuthUser, now = new Date()): Promise<InterviewResponse> {
+    const before = await this.found(id, user);
+    assertScheduled(before.status);
+    assertStarted(before.startsAt, now);
+    const actor = actorOf(user);
+    const made: { request: InterviewFeedbackRequestResponse | null } = { request: null };
+    const saved = await this.interviews.setStatus(before, 'COMPLETED', actor, async (tx) => {
+      made.request = await this.feedback.onComplete(tx, before.id, actor);
+    });
+    return { ...InterviewResponse.from(saved, viewerOf(user)), candidateFeedback: made.request };
   }
 
   async cancel(id: string, user: AuthUser): Promise<InterviewResponse> {
-    return this.setStatus(id, 'CANCELLED', user);
+    const before = await this.found(id, user);
+    assertScheduled(before.status);
+    return InterviewResponse.from(await this.interviews.setStatus(before, 'CANCELLED', actorOf(user)), viewerOf(user));
   }
 
   /** BR-HIR-010: the form's warning — panelists already booked at an overlapping time. */
@@ -246,12 +262,6 @@ export class InterviewsService {
   }
 
   /* ---------------------------------------------------------------- helpers */
-
-  private async setStatus(id: string, status: 'COMPLETED' | 'CANCELLED', user: AuthUser) {
-    const before = await this.found(id, user);
-    assertScheduled(before.status);
-    return InterviewResponse.from(await this.interviews.setStatus(before, status, actorOf(user)), viewerOf(user));
-  }
 
   /** The interview's stage email (BR-HIR-043), filled with this interview's details. */
   private invite(key: 'INTERVIEW_SCHEDULED' | 'INTERVIEW_RESCHEDULED', i: InterviewRecord, user: AuthUser) {

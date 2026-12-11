@@ -126,7 +126,10 @@ export class InterviewsController {
   @HttpCode(200)
   @ApiOperation({
     summary: 'Mark an interview completed',
-    description: `Needs Interviews → Edit. ${SCOPE} Only a SCHEDULED interview (409 otherwise).`,
+    description:
+      `Needs Interviews → Edit. ${SCOPE} Only a SCHEDULED interview (409 interview.not_scheduled) that has started ` +
+      '(409 interview.not_started, D10). When the job asks for candidate feedback for this round (BR-HIR-060), the ' +
+      'same transaction makes the request: `candidateFeedback` carries it with the candidate’s link, shown once.',
   })
   @ApiOkResponse({ type: InterviewResponse })
   @ApiErrors(400, 401, 403, 404, 409)

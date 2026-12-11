@@ -75,6 +75,17 @@ export function assertScheduled(status: InterviewStatus): void {
   }
 }
 
+/** D10 (Q28, decided 2026-12-11): an interview is marked completed only once it has started, so no candidate feedback
+    link goes out for one that has not happened. */
+export function assertStarted(startsAt: Date, now: Date): void {
+  if (startsAt.getTime() > now.getTime()) {
+    throw conflict(
+      'interview.not_started',
+      'This interview has not started yet. Mark it completed once it has taken place.',
+    );
+  }
+}
+
 /** Two time ranges [start, end) overlap. */
 export const overlaps = (a: { start: Date; end: Date }, b: { start: Date; end: Date }): boolean =>
   a.start.getTime() < b.end.getTime() && b.start.getTime() < a.end.getTime();
