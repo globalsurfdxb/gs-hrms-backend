@@ -1,0 +1,33 @@
+meta {
+  name: Restore feedback form
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms/{{feedbackFormId}}/restore
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  { "updatedAt": "{{feedbackFormUpdatedAt}}" }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("feedbackFormUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Operations → Settings → Edit (HR, Super Admin). Offered on jobs again (409 candidate_feedback_form.not_archived otherwise).
+}
+
+tests {
+  test("restored (200)", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+  });
+}

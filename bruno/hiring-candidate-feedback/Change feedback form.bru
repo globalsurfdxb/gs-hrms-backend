@@ -1,0 +1,47 @@
+meta {
+  name: Change feedback form
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms/{{feedbackFormId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "name": "Technical round experience",
+    "remarksLabel": "Anything else you would like to tell us?",
+    "updatedAt": "{{feedbackFormUpdatedAt}}",
+    "questions": [
+      {
+        "text": "How fair were the technical questions?",
+        "type": "SINGLE_CHOICE",
+        "required": true,
+        "choices": ["Very fair", "Fair", "Not fair"]
+      }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("feedbackFormUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Operations → Settings → Edit (HR, Super Admin). BR-HIR-058: saved as the next version; feedback already asked for keeps its version.
+  Send the updatedAt you read (409 candidate_feedback_form.changed — run "Get feedback form" first).
+}
+
+tests {
+  test("saved as a new version (200)", function () {
+    expect([200, 400, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.current.version).to.be.above(1);
+  });
+}

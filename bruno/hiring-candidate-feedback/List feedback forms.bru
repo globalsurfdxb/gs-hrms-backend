@@ -1,0 +1,23 @@
+meta {
+  name: List feedback forms
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Operations → Settings (HR and Super Admin edit, the Talent Acquisition Manager views). Every candidate feedback form (the candidate's review of the interview — not the
+  interviewer's scorecard), archived ones too: default, current version, number of questions.
+}
+
+tests {
+  test("listed (200)", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.forms).to.be.an("array");
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Feedback form options
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms/options
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Jobs → View. The job form's picker: forms that are not archived; the default is pre-selected.
+}
+
+tests {
+  test("listed (200)", function () {
+    expect([200, 403]).to.include(res.status);
+  });
+}

@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { FilesModule } from '../../core/files/files.module.js';
 import { OrgModule } from '../org/org.public.js';
 import { ApplicationsController } from './api/applications.controller.js';
+import { CandidateFeedbackFormsController } from './api/candidate-feedback-forms.controller.js';
+import { CandidateFeedbackFormsService } from './application/candidate-feedback-forms.service.js';
+import { CandidateFeedbackFormsRepository } from './infrastructure/candidate-feedback-forms.repository.js';
 import { CandidatesController } from './api/candidates.controller.js';
 import { DocumentsLinkController } from './api/documents-link.controller.js';
 import { DocumentsController } from './api/documents.controller.js';
@@ -65,6 +68,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     MailSettingsController,
     MailController,
     HiringReportsController,
+    CandidateFeedbackFormsController,
   ],
   providers: [
     RequisitionsService,
@@ -75,6 +79,8 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     CandidatesRepository,
     ApplicationsService,
     ApplicationsRepository,
+    CandidateFeedbackFormsService,
+    CandidateFeedbackFormsRepository,
     InterviewsService,
     InterviewsRepository,
     DocumentsService,

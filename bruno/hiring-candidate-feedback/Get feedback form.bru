@@ -1,0 +1,25 @@
+meta {
+  name: Get feedback form
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms/{{feedbackFormId}}
+  body: none
+  auth: none
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("feedbackFormUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Operations → Settings (HR and Super Admin edit, the Talent Acquisition Manager views). The current version with questions and choices, every version, usage and viewer.
+}
+
+tests {
+  test("read (200)", function () {
+    expect([200, 403, 404]).to.include(res.status);
+  });
+}

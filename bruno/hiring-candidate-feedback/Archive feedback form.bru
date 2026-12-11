@@ -1,0 +1,33 @@
+meta {
+  name: Archive feedback form
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms/{{feedbackFormId}}/archive
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  { "updatedAt": "{{feedbackFormUpdatedAt}}" }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("feedbackFormUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Operations → Settings → Edit (HR, Super Admin). D9: no longer offered on jobs; versions and answers stay. Never the default.
+}
+
+tests {
+  test("archived (200)", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+  });
+}

@@ -14077,6 +14077,805 @@
         ]
       }
     },
+    "/api/hiring/candidate-feedback/forms": {
+      "get": {
+        "description": "Needs Operations → Settings (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. A candidate feedback form is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Every form, archived ones too, by name: the default, the current version and its number of questions.",
+        "operationId": "CandidateFeedbackFormsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFormListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Candidate feedback forms",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      },
+      "post": {
+        "description": "Needs Operations → Settings → Edit (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. BR-HIR-057: 1–15 questions, each single or multiple choice with 2–10 different choices, required or not, and for multiple choice optional min / max picks; the final remarks box always ends the form. Plain text only. 400 candidate_feedback_form.invalid (details.path names the field), 409 candidate_feedback_form.name_taken. isDefault makes it the default (the previous default stops being one).",
+        "operationId": "CandidateFeedbackFormsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFeedbackFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Add a candidate feedback form",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/forms/options": {
+      "get": {
+        "description": "Needs Jobs → View. The picker on the job form (BR-HIR-059): forms that are not archived, by name; the default is pre-selected on a new job. Names only.",
+        "operationId": "CandidateFeedbackFormsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFormOptionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Feedback forms a job can use",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/forms/{id}": {
+      "get": {
+        "description": "Needs Operations → Settings (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. The current version with its questions and choices, every version (newest first), what uses the form and what the caller may do.",
+        "operationId": "CandidateFeedbackFormsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "One candidate feedback form",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      },
+      "put": {
+        "description": "Needs Operations → Settings → Edit (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. BR-HIR-058: the whole form is saved as the next version; feedback already asked for keeps the version it was given. Same checks as adding. Send the updatedAt you read (409 candidate_feedback_form.changed); an archived form is restored first (409 candidate_feedback_form.archived).",
+        "operationId": "CandidateFeedbackFormsController_save",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFeedbackFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Change a candidate feedback form",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      },
+      "delete": {
+        "description": "Needs Operations → Settings → Edit (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. D9: only a form no job and no candidate ever used, and not the default; anything else is archived instead (409 candidate_feedback_form.in_use with details.jobs and details.requests, or candidate_feedback_form.default).",
+        "operationId": "CandidateFeedbackFormsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted with its versions"
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Delete a feedback form",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/forms/{id}/versions/{version}": {
+      "get": {
+        "description": "Needs Operations → Settings (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. An older version's questions and choices, to read answers given to it.",
+        "operationId": "CandidateFeedbackFormsController_version",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "One version of a candidate feedback form",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/forms/{id}/default": {
+      "post": {
+        "description": "Needs Operations → Settings → Edit (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. The default is pre-selected on new jobs; the previous default stops being one. Not an archived form (409 candidate_feedback_form.archived).",
+        "operationId": "CandidateFeedbackFormsController_makeDefault",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackFormActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Make a feedback form the default",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/forms/{id}/archive": {
+      "post": {
+        "description": "Needs Operations → Settings → Edit (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. D9: it can no longer be picked on a job; jobs already using it keep it until changed; versions and answers stay. Never the default (409 candidate_feedback_form.default).",
+        "operationId": "CandidateFeedbackFormsController_archive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackFormActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Archive a feedback form",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/forms/{id}/restore": {
+      "post": {
+        "description": "Needs Operations → Settings → Edit (by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. It can be picked on jobs again (409 candidate_feedback_form.not_archived otherwise).",
+        "operationId": "CandidateFeedbackFormsController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackFormActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Restore an archived feedback form",
+        "tags": [
+          "Hiring · Candidate feedback forms"
+        ]
+      }
+    },
     "/api/onboarding": {
       "get": {
         "description": "Needs Onboarding → View. Every location; newest change first. Discarded cases only with status=DISCARDED.",
@@ -25829,6 +26628,490 @@
           "timeToHire",
           "ageing",
           "workload"
+        ]
+      },
+      "FeedbackFormSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Interview experience"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set while archived (cannot be picked on a job)"
+          },
+          "version": {
+            "type": "number",
+            "example": 2,
+            "description": "The current (newest) version"
+          },
+          "questions": {
+            "type": "number",
+            "example": 4
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isDefault",
+          "archivedAt",
+          "version",
+          "questions",
+          "updatedAt",
+          "updatedBy"
+        ]
+      },
+      "FeedbackFormListResponse": {
+        "type": "object",
+        "properties": {
+          "forms": {
+            "description": "By name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackFormSummaryResponse"
+            }
+          }
+        },
+        "required": [
+          "forms"
+        ]
+      },
+      "FeedbackFormOptionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Interview experience"
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Pre-selected on a new job"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isDefault"
+        ]
+      },
+      "FeedbackFormOptionsResponse": {
+        "type": "object",
+        "properties": {
+          "forms": {
+            "description": "Forms that are not archived, by name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackFormOptionResponse"
+            }
+          }
+        },
+        "required": [
+          "forms"
+        ]
+      },
+      "FeedbackChoiceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number",
+            "example": 0
+          },
+          "text": {
+            "type": "string",
+            "example": "Very clear"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "text"
+        ]
+      },
+      "FeedbackQuestionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number",
+            "example": 0
+          },
+          "text": {
+            "type": "string",
+            "example": "How clear was the information you got before the interview?"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTI_CHOICE"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "minPicks": {
+            "type": "number",
+            "nullable": true,
+            "example": null
+          },
+          "maxPicks": {
+            "type": "number",
+            "nullable": true,
+            "example": null
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackChoiceResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "text",
+          "type",
+          "required",
+          "minPicks",
+          "maxPicks",
+          "choices"
+        ]
+      },
+      "FeedbackVersionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number",
+            "example": 2
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "remarksLabel": {
+            "type": "string",
+            "example": "Final remarks"
+          },
+          "remarksMax": {
+            "type": "number",
+            "example": 1000,
+            "description": "The longest final remarks a candidate may write"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackQuestionResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "createdBy",
+          "remarksLabel",
+          "remarksMax",
+          "questions"
+        ]
+      },
+      "FeedbackVersionHeadResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number",
+            "example": 2
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "createdAt",
+          "createdBy"
+        ]
+      },
+      "FeedbackFormUsageResponse": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "number",
+            "example": 0,
+            "description": "Jobs that ask with this form"
+          },
+          "requests": {
+            "type": "number",
+            "example": 0,
+            "description": "Feedback requests made from any version"
+          }
+        },
+        "required": [
+          "jobs",
+          "requests"
+        ]
+      },
+      "FeedbackFormViewerResponse": {
+        "type": "object",
+        "properties": {
+          "canEdit": {
+            "type": "boolean",
+            "description": "Operations → Settings → Edit"
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "canEdit, not the default and nothing uses it (D9)"
+          }
+        },
+        "required": [
+          "canEdit",
+          "canDelete"
+        ]
+      },
+      "FeedbackFormResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Interview experience"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Send it back when changing the form"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/PersonRefResponse"
+          },
+          "current": {
+            "description": "The newest version — what new requests use",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackVersionResponse"
+              }
+            ]
+          },
+          "versions": {
+            "description": "Every version, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackVersionHeadResponse"
+            }
+          },
+          "usage": {
+            "$ref": "#/components/schemas/FeedbackFormUsageResponse"
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/FeedbackFormViewerResponse"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isDefault",
+          "archivedAt",
+          "createdAt",
+          "createdBy",
+          "updatedAt",
+          "updatedBy",
+          "current",
+          "versions",
+          "usage",
+          "viewer"
+        ]
+      },
+      "FeedbackQuestionDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "example": "How clear was the information you got before the interview?",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTI_CHOICE"
+            ],
+            "example": "SINGLE_CHOICE",
+            "description": "Radio buttons or checkboxes"
+          },
+          "required": {
+            "type": "boolean",
+            "example": true
+          },
+          "minPicks": {
+            "type": "number",
+            "nullable": true,
+            "example": null,
+            "description": "MULTI_CHOICE only: at least this many picks (1 … the number of choices)"
+          },
+          "maxPicks": {
+            "type": "number",
+            "nullable": true,
+            "example": null,
+            "description": "MULTI_CHOICE only: at most this many picks (≥ minPicks, ≤ the number of choices)"
+          },
+          "choices": {
+            "example": [
+              "Very clear",
+              "Clear enough",
+              "Unclear"
+            ],
+            "minItems": 2,
+            "maxItems": 10,
+            "description": "In the order shown; 1–100 characters each, no two the same (ignoring case)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "text",
+          "type",
+          "required",
+          "choices"
+        ]
+      },
+      "CreateFeedbackFormDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Interview experience",
+            "minLength": 3,
+            "maxLength": 80,
+            "description": "Unique ignoring case"
+          },
+          "remarksLabel": {
+            "type": "string",
+            "example": "Final remarks",
+            "minLength": 3,
+            "maxLength": 100,
+            "description": "The label of the optional free-text box that always ends the form"
+          },
+          "questions": {
+            "minItems": 1,
+            "maxItems": 15,
+            "description": "In the order asked",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackQuestionDto"
+            }
+          },
+          "isDefault": {
+            "type": "boolean",
+            "example": false,
+            "description": "Make it the default form (the previous default stops being one)"
+          }
+        },
+        "required": [
+          "name",
+          "remarksLabel",
+          "questions"
+        ]
+      },
+      "UpdateFeedbackFormDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Interview experience",
+            "minLength": 3,
+            "maxLength": 80,
+            "description": "Unique ignoring case"
+          },
+          "remarksLabel": {
+            "type": "string",
+            "example": "Final remarks",
+            "minLength": 3,
+            "maxLength": 100,
+            "description": "The label of the optional free-text box that always ends the form"
+          },
+          "questions": {
+            "minItems": 1,
+            "maxItems": 15,
+            "description": "In the order asked",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackQuestionDto"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-12-11T10:15:00.000Z",
+            "description": "The updatedAt you read — a change by someone else since then is a 409"
+          }
+        },
+        "required": [
+          "name",
+          "remarksLabel",
+          "questions",
+          "updatedAt"
+        ]
+      },
+      "FeedbackFormActionDto": {
+        "type": "object",
+        "properties": {
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-12-11T10:15:00.000Z",
+            "description": "The updatedAt you read"
+          }
+        },
+        "required": [
+          "updatedAt"
         ]
       },
       "OnboardingOfferRefResponse": {
