@@ -83,6 +83,7 @@ const CANDIDATE_DETAIL = {
   cvFile: { select: { id: true, originalName: true, contentType: true, sizeBytes: true, createdAt: true } },
   links: true,
   consentGivenAt: true,
+  removedAt: true,
   updatedAt: true,
   referrer: PERSON,
   createdBy: PERSON,
@@ -136,6 +137,8 @@ export class CandidatesRepository {
     const where: Prisma.CandidateWhereInput = {
       AND: [
         candidateInScope(scope),
+        // Q10: a removed candidate is not listed (their applications still count on jobs and in reports).
+        { removedAt: null },
         filter.q ? candidateSearch(filter.q) : {},
         filter.jobId || filter.stage || filter.exit ? { applications: { some: app } } : {},
         filter.source ? { source: filter.source } : {},
@@ -160,7 +163,7 @@ export class CandidatesRepository {
       they may see, so nothing is counted from another job. */
   async summary(scope: HiringScope, locationId?: string) {
     const inLocation: Prisma.CandidateWhereInput = locationId ? { locationId } : {};
-    const candidates: Prisma.CandidateWhereInput = { AND: [candidateInScope(scope), inLocation] };
+    const candidates: Prisma.CandidateWhereInput = { AND: [candidateInScope(scope), inLocation, { removedAt: null }] };
     const withApplication = (where: Prisma.ApplicationWhereInput): Prisma.CandidateWhereInput => ({
       AND: [candidates, { applications: { some: { AND: [applicationInScope(scope), where] } } }],
     });
@@ -260,7 +263,7 @@ export class CandidatesRepository {
     if (keys.phoneKey) or.push({ phoneKey: keys.phoneKey });
     if (!or.length) return Promise.resolve([]);
     return this.prisma.candidate.findMany({
-      where: { OR: or },
+      where: { OR: or, removedAt: null },
       select: { id: true, name: true, email: true, phone: true },
       orderBy: { createdAt: 'asc' },
       take: 5,
@@ -423,9 +426,14 @@ export class CandidatesRepository {
 }
 
 /** Audit-friendly copy: no salary amounts (Q8), only whether they were given. */
+/** Q10 (2026-12-11): the audit row of a new candidate names the fields given, never their values, so nothing personal
+    outlives the candidate's removal in the append-only audit log. Location, source and job are kept (not personal). */
 function auditable(d: CandidateData, jobId: string | null): Prisma.InputJsonObject {
-  const { currentSalary, expectedSalary, phoneKey: _key, ...rest } = d;
-  return { ...rest, jobId, currentSalary: currentSalary ? 'set' : null, expectedSalary: expectedSalary ? 'set' : null };
+  const given = (Object.keys(d) as (keyof CandidateData)[]).filter((k) => {
+    const v = d[k];
+    return k !== 'phoneKey' && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
+  });
+  return { fields: given, locationId: d.locationId, source: d.source, jobId };
 }
 
 export const cvNotFound = () => new AppError('candidate_cv.not_found', 'This candidate has no CV file', 404);

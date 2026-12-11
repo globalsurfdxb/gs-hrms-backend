@@ -1,0 +1,35 @@
+meta {
+  name: Remove candidate data
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/hiring/candidates/{{candidateId}}/remove-data
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Q10: removes the personal data of the candidate in `candidateId` now, on their request — what the daily retention
+  job does 12 months after the last activity. The candidate becomes "Removed candidate" (contact details, CV, notes,
+  letters, emails cleared; applications and offers stay for the counts) and is read-only. Cannot be undone.
+  Needs Candidates → Delete and full hiring access (403 otherwise). 409 candidate.in_process while an application is
+  in progress or on hold, candidate.hired, candidate.removed. Run "Get candidate" first: the candidate must have
+  every application rejected or withdrawn.
+}
+
+tests {
+  test("removed (200), or refused while in process (409)", function () {
+    expect([200, 409]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.name).to.equal("Removed candidate");
+      expect(res.body.removedAt).to.be.a("string");
+      expect(res.body.viewer.canEdit).to.equal(false);
+    }
+  });
+}

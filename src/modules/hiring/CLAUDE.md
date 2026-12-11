@@ -59,7 +59,8 @@ Before each step, check the frontend for changes since the commit noted in the s
   caller — no contact details, salary or stage history there. `/me/candidates/:id` (BR-HIR-049) is the panelist's
   read-only candidate view: found only through panel membership in the query (`candidateForPanelist`), only the
   applications and interviews the caller is on; never widen it to the `/hiring` candidate scope or add contact,
-  salary, source, notes or history fields.
+  salary, source, notes or history fields. Panel membership counts only interviews not cancelled, on an application
+  open, on hold or ended less than 30 days ago, of a candidate not removed (BR-HIR-056, `panelAccess`).
 - Salary (current/expected/offered) only for full hiring access + that job's hiring manager and recruiter — omit the fields
   otherwise; never in audit amounts or logs (spec Q8); a view of a record with salary writes an audit row.
 - Pre-offer documents (step 5a) gate offer creation (VERIFIED or WAIVED); their files are identity documents.
@@ -90,7 +91,15 @@ Before each step, check the frontend for changes since the commit noted in the s
   macros, no malware scan). A new one replaces it — the old file is removed last in the same transaction, under the
   candidate row lock. `cvName` follows the file (409 `candidate.cv_file` on a rename). Download: Candidates → View
   scoped, or a panelist through `/me/candidates/:id/cv` (found only through panel membership, as BR-HIR-049) — never
-  widen it. Audit ids and sizes, never the file name. No automatic deletion until Q10 (retention) is decided.
+  widen it. Audit ids and sizes, never the file name. Deleted with the candidate's data (Q10, below).
+- Retention (Q10, decided 2026-12-11, BR-HIR-055, `domain/candidate-retention.ts`): personal data is removed 12 months
+  after the last activity once every application ended rejected / withdrawn — daily job `hiring.candidates.retention`
+  (03:50), or by HR on request (`POST /hiring/candidates/:id/remove-data`, Candidates → Delete + full access).
+  `CandidateRetentionRepository.remove` clears everything in one transaction under the row lock; the row stays as
+  "Removed candidate" (`removedAt`) so counts hold. Notes and stage notes may only be **blanked** — the append-only
+  triggers allow that one update; never widen them. Removed candidates leave lists, counts and duplicates and refuse
+  every write (`assertNotRemoved`, 409 `candidate.removed`). Audit counts only; `candidate.created` audits field
+  names, never values. A Prisma `every` with `exit: { in }` lets a NULL exit through — keep `not: null`.
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes

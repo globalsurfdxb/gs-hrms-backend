@@ -313,12 +313,12 @@ describe('Interviews API', () => {
       for (const hidden of [candidate.email, candidate.phone, 'Wants 12k']) expect(text).not.toContain(hidden);
     });
 
-    it('still opens after the interview is cancelled', async () => {
+    it('closes when the interview is cancelled (BR-HIR-056, Q10)', async () => {
       const { appId, candidate } = await onNewJob();
       const i = (await schedule('hr', body(appId, { time: '12:00', panelIds: [w.id.employee] })).expect(201)).body;
+      await w.as.employee.get(`/api/me/candidates/${candidate.id}`).expect(200);
       await w.send('hr', 'post', `/interviews/${i.id}/cancel`).expect(200);
-      const res = (await w.as.employee.get(`/api/me/candidates/${candidate.id}`).expect(200)).body;
-      expect(res.applications[0].interviews[0]).toMatchObject({ id: i.id, status: 'CANCELLED' });
+      await w.as.employee.get(`/api/me/candidates/${candidate.id}`).expect(404);
     });
 
     it('closes as soon as a reschedule takes me off the panel', async () => {

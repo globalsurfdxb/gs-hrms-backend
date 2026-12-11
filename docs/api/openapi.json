@@ -7052,6 +7052,113 @@
         ]
       }
     },
+    "/api/hiring/candidates/{id}/remove-data": {
+      "post": {
+        "description": "Needs Candidates → Delete and full hiring access (Jobs and Requisitions → View; else 403). With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any candidate; otherwise only candidates on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022), with only those applications; another candidate is 404. Q10: what the daily retention job does 12 months after the last activity, now — for a candidate who asked. The candidate becomes \"Removed candidate\": name, contact details, city, company, title, salaries, visa, CV file, links, tags, notes, stage notes, interview notes, referee details, offer signature and letter text and their emails are cleared; applications and offers stay so jobs and reports still count them. Cannot be undone. 409 candidate.hired (hired: the data belongs to the employee record), candidate.in_process (an application in progress or on hold), candidate.removed. Audited (candidate.data_removed, counts only).",
+        "operationId": "CandidatesController_removeData",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The removed candidate, read-only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Remove a candidate’s personal data (on request)",
+        "tags": [
+          "Hiring · Candidates"
+        ]
+      }
+    },
     "/api/hiring/jobs/{id}/applications": {
       "get": {
         "description": "Needs Candidates → View. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any job; otherwise only the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. The job’s applications with the candidate behind each, for the board and the list. stage = active applications at that stage; exit = an exit or NONE; inStageForDays finds stalled candidates. Sort by applied (default, newest first), name, stage or inStage.",
@@ -19734,12 +19841,17 @@
           "canSeeSalary": {
             "type": "boolean",
             "description": "Salary fields are included"
+          },
+          "canRemoveData": {
+            "type": "boolean",
+            "description": "Q10: \"Remove candidate data\" may be offered — Candidates → Delete, full hiring access, not removed yet. The server still refuses a hired candidate or one with an application in progress or on hold (409)"
           }
         },
         "required": [
           "canEdit",
           "canAddApplication",
-          "canSeeSalary"
+          "canSeeSalary",
+          "canRemoveData"
         ]
       },
       "CandidateDetailResponse": {
@@ -19883,6 +19995,11 @@
             "type": "string",
             "example": "2026-10-26T08:00:00.000Z"
           },
+          "removedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Q10: when the personal data was removed (12 months after the last activity, or by HR on request). The candidate is then \"Removed candidate\", read-only, and no longer listed"
+          },
           "notes": {
             "description": "Newest first",
             "type": "array",
@@ -19922,6 +20039,7 @@
           "cv",
           "links",
           "consentGivenAt",
+          "removedAt",
           "notes",
           "createdBy",
           "updatedAt",

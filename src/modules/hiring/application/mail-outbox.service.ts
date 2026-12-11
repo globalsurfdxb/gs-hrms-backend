@@ -18,6 +18,7 @@ import {
   unknownFields,
   type RuleKey,
 } from '../domain/mail-templates.js';
+import { assertNotRemoved } from '../domain/candidate-retention.js';
 import { linkLastDay } from '../domain/document-link.js';
 import { mailValues, type MailContextData } from '../domain/mail-values.js';
 import { MailRepository, type MailMessageRecord } from '../infrastructure/mail.repository.js';
@@ -128,6 +129,7 @@ export class MailOutboxService implements OnModuleInit {
     const scope = hiringScopeOf(user);
     const candidate = await this.mail.candidate(candidateId, scope);
     if (!candidate) throw notFound('candidate');
+    assertNotRemoved(candidate.removedAt); // Q10: no address any more
     const own = candidate.applications.map((a) => a.id);
     let applicationId = dto.applicationId ?? null;
     if (applicationId && !own.includes(applicationId)) {
