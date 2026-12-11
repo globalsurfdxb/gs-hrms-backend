@@ -50,6 +50,7 @@ const APPLICATION = {
       currentCity: true,
       source: true,
       tags: true,
+      removedAt: true,
     },
   },
   // The next scheduled interview, for the card and the "Next" column (shown only with Interviews → View).

@@ -77,6 +77,12 @@ export class CandidateViewerResponse {
   @ApiProperty({ description: 'Tags, notes, pipeline moves (Candidates → Edit)' }) canEdit: boolean;
   @ApiProperty({ description: 'Add to another job (Candidates → Add)' }) canAddApplication: boolean;
   @ApiProperty({ description: 'Salary fields are included' }) canSeeSalary: boolean;
+  @ApiProperty({
+    description:
+      'Q10: "Remove candidate data" may be offered — Candidates → Delete, full hiring access, not removed yet. The ' +
+      'server still refuses a hired candidate or one with an application in progress or on hold (409)',
+  })
+  canRemoveData: boolean;
 }
 
 /** The candidate's current CV file (BR-HIR-053): download it from the CV route, never a storage link. */
@@ -124,6 +130,14 @@ export class CandidateDetailResponse extends CandidateResponse {
   cv: CandidateCvResponse | null;
   @ApiProperty({ example: 'linkedin.com/in/priya-nair' }) links: string;
   @ApiProperty({ example: '2026-10-26T08:00:00.000Z' }) consentGivenAt: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Q10: when the personal data was removed (12 months after the last activity, or by HR on request). The ' +
+      'candidate is then "Removed candidate", read-only, and no longer listed',
+  })
+  removedAt: string | null;
   @ApiProperty({ type: [CandidateNoteResponse], description: 'Newest first' }) notes: CandidateNoteResponse[];
   @ApiProperty({ type: [CandidateApplicationResponse], description: 'Newest first' })
   declare applications: CandidateApplicationResponse[];
@@ -146,6 +160,7 @@ export class CandidateDetailResponse extends CandidateResponse {
       cv: c.cvFile ? CandidateCvResponse.from(c.cvFile) : null,
       links: c.links,
       consentGivenAt: c.consentGivenAt.toISOString(),
+      removedAt: c.removedAt?.toISOString() ?? null,
       notes: c.notes.map((n) => ({ id: n.id, text: n.text, by: person(n.author), at: n.at.toISOString() })),
       applications: c.applications.map((a) => ({
         ...ApplicationSummaryResponse.from(a),

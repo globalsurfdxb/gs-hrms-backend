@@ -265,6 +265,9 @@ model Candidate {
   links           String          @default("")
   tags            String[]
   consentGivenAt  DateTime        @map("consent_given_at") @db.Timestamptz(3)
+  /// Q10 (decided 2026-12-11): set when the personal data was removed — 12 months after the last activity, or by HR
+  /// on request. The row stays (name "Removed candidate") so applications still count on jobs and in reports.
+  removedAt       DateTime?       @map("removed_at") @db.Timestamptz(3)
   createdById     String          @map("created_by_id") @db.Uuid
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)

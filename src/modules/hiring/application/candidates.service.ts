@@ -23,6 +23,7 @@ import type { CreateCandidateDto } from '../api/dto/create-candidate.dto.js';
 import type { UpdateCandidateDto } from '../api/dto/update-candidate.dto.js';
 import { assertCanApply } from '../domain/application.rules.js';
 import { assertCvNameFollowsFile, CV_TYPES } from '../domain/candidate-cv.js';
+import { assertNotRemoved } from '../domain/candidate-retention.js';
 import { applyCandidateEdit, checkCandidateInput, duplicateKeys, normaliseTags } from '../domain/candidate.rules.js';
 import { canSeeSalary, type HiringScope, type JobParties } from '../domain/job-scope.js';
 import { ApplicationsRepository } from '../infrastructure/applications.repository.js';
@@ -31,7 +32,7 @@ import {
   cvNotFound,
   type CandidateDetailRecord,
 } from '../infrastructure/candidates.repository.js';
-import { hiringScopeOf } from './hiring-access.js';
+import { hasFullHiringAccess, hiringScopeOf } from './hiring-access.js';
 
 /* Use cases for candidates (spec docs/modules/hiring.md, step 3). No HTTP and no Prisma here. Full hiring access sees
    every candidate; anyone else only candidates on their own jobs, and only those applications (BR-HIR-022) — another
@@ -152,7 +153,7 @@ export class CandidatesService {
   /** BR-HIR-047 (Q17): correct a candidate — the add form's fields except location, consent and tags — with the same
       rules as adding; salary only with salary access; the duplicate check skips the candidate themselves. */
   async update(id: string, dto: UpdateCandidateDto, user: AuthUser): Promise<CandidateDetailResponse> {
-    const before = await this.found(id, user);
+    const before = await this.writable(id, user);
     if (before.updatedAt.getTime() !== Date.parse(dto.updatedAt)) {
       throw conflict('candidate.changed', 'This candidate was changed by someone else. Reload and try again.');
     }
@@ -231,7 +232,7 @@ export class CandidatesService {
 
   /** BR-HIR-008: add an existing candidate to an open job. */
   async apply(candidateId: string, dto: ApplyToJobDto, user: AuthUser): Promise<ApplicationDetailResponse> {
-    await this.found(candidateId, user);
+    await this.writable(candidateId, user);
     const job = await this.applications.job(dto.jobId, hiringScopeOf(user));
     if (!job) throw notFound('job');
     assertCanApply(job, await this.applications.exists(candidateId, job.id));
@@ -243,7 +244,7 @@ export class CandidatesService {
   }
 
   async setTags(id: string, dto: CandidateTagsDto, user: AuthUser): Promise<CandidateDetailResponse> {
-    const before = await this.found(id, user);
+    const before = await this.writable(id, user);
     const tags = normaliseTags(dto.tags);
     if (tags.join('\n') === before.tags.join('\n'))
       return CandidateDetailResponse.fromDetail(before, viewerOf(user, before));
@@ -252,7 +253,7 @@ export class CandidatesService {
   }
 
   async addNote(id: string, dto: CandidateNoteDto, user: AuthUser): Promise<CandidateDetailResponse> {
-    await this.found(id, user);
+    await this.writable(id, user);
     const text = dto.text.trim();
     if (!text) throw new AppError('candidate.note_required', 'Write a note');
     const saved = await this.candidates.addNote(id, text, actorOf(user), hiringScopeOf(user));
@@ -267,7 +268,7 @@ export class CandidatesService {
     user: AuthUser,
     ip?: string,
   ): Promise<CandidateDetailResponse> {
-    await this.found(id, user);
+    await this.writable(id, user);
     const checked = checkUpload(upload, CV_TYPES);
     const actor = actorOf(user);
     const pending = await this.files.put(checked);
@@ -303,7 +304,7 @@ export class CandidatesService {
 
   /** BR-HIR-053: removes the CV and deletes its file. */
   async removeCv(id: string, user: AuthUser, ip?: string): Promise<CandidateDetailResponse> {
-    await this.found(id, user);
+    await this.writable(id, user);
     const actor = actorOf(user);
     const saved = await this.candidates.clearCv(
       id,
@@ -319,6 +320,13 @@ export class CandidatesService {
     if (!c) throw notFound('candidate');
     return c;
   }
+
+  /** A candidate the caller may change: visible, and not removed (Q10, 409 candidate.removed). */
+  private async writable(id: string, user: AuthUser): Promise<CandidateDetailRecord> {
+    const c = await this.found(id, user);
+    assertNotRemoved(c.removedAt);
+    return c;
+  }
 }
 
 const partiesOf = (job: { recruiterId: string | null; requisition: { hiringManagerId: string } }): JobParties => ({
@@ -330,12 +338,15 @@ const canEdit = (user: AuthUser) => hasPermission(user.permissions, PERMISSIONS.
 
 const viewerOf = (user: AuthUser, c: CandidateDetailRecord) => {
   const scope: HiringScope = hiringScopeOf(user);
+  const live = c.removedAt === null;
   return {
-    canEdit: canEdit(user),
-    canAddApplication: hasPermission(user.permissions, PERMISSIONS.hiring.candidates, 'add'),
+    canEdit: live && canEdit(user),
+    canAddApplication: live && hasPermission(user.permissions, PERMISSIONS.hiring.candidates, 'add'),
     canSeeSalary: canSeeSalary(
       scope,
       c.applications.map((a) => partiesOf(a.job)),
     ),
+    canRemoveData:
+      live && hasFullHiringAccess(user) && hasPermission(user.permissions, PERMISSIONS.hiring.candidates, 'delete'),
   };
 };

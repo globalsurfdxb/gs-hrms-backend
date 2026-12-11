@@ -17,6 +17,7 @@ import {
   type PipelineChange,
   type PipelineState,
 } from '../domain/application.rules.js';
+import { assertNotRemoved } from '../domain/candidate-retention.js';
 import { stageMailKey } from '../domain/mail-templates.js';
 import { ApplicationsRepository, type ApplicationDetailRecord } from '../infrastructure/applications.repository.js';
 import { hiringScopeOf } from './hiring-access.js';
@@ -80,6 +81,8 @@ export class ApplicationsService {
 
   async reopen(id: string, user: AuthUser): Promise<ApplicationDetailResponse> {
     const before = await this.found(id, user);
+    // Q10: a removed candidate's applications stay ended.
+    assertNotRemoved(before.candidate.removedAt);
     return this.apply(before, reopenApplication(await this.stateOf(before)), 'application.reopened', user);
   }
 

@@ -19,6 +19,7 @@ import { ApplicationsService } from './application/applications.service.js';
 import { CandidatesService } from './application/candidates.service.js';
 import { DocumentsLinkService } from './application/documents-link.service.js';
 import { DocumentsNoticeService } from './application/documents-notice.service.js';
+import { CandidateRetentionService } from './application/candidate-retention.service.js';
 import { DocumentsRetentionService } from './application/documents-retention.service.js';
 import { DocumentsService } from './application/documents.service.js';
 import { HiringExpiryService } from './application/hiring-expiry.service.js';
@@ -34,6 +35,7 @@ import { OffersService } from './application/offers.service.js';
 import { RequisitionsService } from './application/requisitions.service.js';
 import { ApplicationsRepository } from './infrastructure/applications.repository.js';
 import { CandidatesRepository } from './infrastructure/candidates.repository.js';
+import { CandidateRetentionRepository } from './infrastructure/candidate-retention.repository.js';
 import { DocumentsRepository } from './infrastructure/documents.repository.js';
 import { HandoffRepository } from './infrastructure/handoff.repository.js';
 import { HiringReportsRepository } from './infrastructure/hiring-reports.repository.js';
@@ -79,6 +81,8 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     DocumentsLinkService,
     DocumentsNoticeService,
     DocumentsRetentionService,
+    CandidateRetentionService,
+    CandidateRetentionRepository,
     DocumentsRepository,
     OffersService,
     OfferLinkService,
