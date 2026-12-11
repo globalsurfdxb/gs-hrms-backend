@@ -249,6 +249,7 @@ export class DocumentsService {
         canReview: canEdit && !!r && r.status === 'SUBMITTED' && passes(() => assertCanCollect(state)),
         canDownload: !!r && r.filesPurgedAt === null,
       },
+      app.job.requisition.location.timezone,
       linkUrl,
     );
   }

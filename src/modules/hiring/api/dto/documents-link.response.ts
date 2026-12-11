@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { MAX_FILE_BYTES } from '../../../../core/files/application/module-files.service.js';
 import { dayOf } from '../../../../shared/time/calendar-day.js';
-import { candidateCanEdit, MAX_FILES_PER_ITEM, PREOFFER_FILE_TYPES } from '../../domain/document-link.js';
+import { candidateCanEdit, linkLastDay, MAX_FILES_PER_ITEM, PREOFFER_FILE_TYPES } from '../../domain/document-link.js';
 import type { DocLinkRecord } from '../../infrastructure/documents.repository.js';
 
 /* What the candidate's documents page shows (step 5a-ii, frontend app/offer/documents/[token]). Built field by field:
@@ -66,6 +66,8 @@ export class DocumentsLinkResponse {
   @ApiProperty({ example: 'Global Surf IT LLC' }) company: string;
   @ApiProperty({ example: 'Dubai' }) location: string;
   @ApiProperty({ example: '2026-12-15', description: '"Send by" date — shown only' }) dueDate: string;
+  @ApiProperty({ example: '2026-12-24', description: 'L1: the last day this link works (location calendar)' })
+  linkLastDay: string;
   @ApiProperty({ description: 'Confirmed willing to share the documents' }) willing: boolean;
   @ApiProperty({ type: String, nullable: true }) submittedAt: string | null;
   @ApiProperty({ type: [DocumentsLinkItemResponse] }) items: DocumentsLinkItemResponse[];
@@ -83,6 +85,8 @@ export class DocumentsLinkResponse {
       company: req.company.name,
       location: req.location.name,
       dueDate: dayOf(r.dueDate),
+      // An open link always has an issue date (DocumentsLinkService.byToken).
+      linkLastDay: linkLastDay(r.linkIssuedAt ?? new Date(), dayOf(r.dueDate), req.location.timezone),
       willing: r.willingAt !== null,
       submittedAt: r.submittedAt?.toISOString() ?? null,
       items: r.items.map((i) => ({

@@ -69,6 +69,7 @@ describe('BR-HIR-039 email values', () => {
 describe('step 5a-ii PR 3: documents values', () => {
   const docs: MailContextData['docs'] = {
     dueDate: new Date('2026-11-05T00:00:00Z'),
+    linkLastDay: '2026-11-14',
     items: [
       { label: 'Passport', hint: 'Front and back pages', required: true, status: 'REJECTED', note: 'Blurred' },
       { label: 'Experience letters', hint: '', required: false, status: 'VERIFIED', note: null },
@@ -80,6 +81,7 @@ describe('step 5a-ii PR 3: documents values', () => {
   it('fills the due date, the checklist (frontend slotList) and what was sent back (issuesText)', () => {
     const v = mailValues({ ...base, docs });
     expect(v['docs.dueDate']).toBe('5 Nov 2026');
+    expect(v['docs.linkLastDay']).toBe('14 Nov 2026'); // L1
     expect(v['docs.list']).toBe('- Passport (front and back pages)\n- Experience letters [optional]\n- PAN card');
     expect(v['docs.issues']).toBe(
       '- Passport: Blurred\n- PAN card: please send a clearer or correct copy\n' +

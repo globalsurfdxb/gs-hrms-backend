@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { dayOf } from '../../../../shared/time/calendar-day.js';
+import { linkExpired, linkLastDay } from '../../domain/document-link.js';
 import type { DocSlot } from '../../domain/document.rules.js';
 import type { DocRequestRecord } from '../../infrastructure/documents.repository.js';
 import { PersonRefResponse, person } from './common.response.js';
@@ -72,10 +73,23 @@ export class DocRequestResponse {
   @ApiProperty() sentAt: string;
   @ApiProperty({ type: PersonRefResponse }) sentBy: PersonRefResponse;
   @ApiProperty({ type: DocWaiverResponse, nullable: true }) waived: DocWaiverResponse | null;
-  @ApiProperty({ description: 'The candidate has a working link (it is shown only when issued — see linkUrl)' })
+  @ApiProperty({
+    description: 'The candidate has a working link (it is shown only when issued — see linkUrl); false once it expired',
+  })
   linkActive: boolean;
   @ApiProperty({ type: String, nullable: true, description: 'When the current link was issued' })
   linkIssuedAt: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-24',
+    description:
+      'L1: the last day the current link works (location calendar): 14 days after it was issued, never before the ' +
+      'send-by date. "Request again" issues a new link',
+  })
+  linkLastDay: string | null;
+  @ApiProperty({ description: 'L1: the current link passed its last day (the candidate needs a new one)' })
+  linkExpired: boolean;
   @ApiProperty({ type: String, nullable: true, description: 'First time the candidate opened the link' })
   openedAt: string | null;
   @ApiProperty({ type: String, nullable: true }) submittedAt: string | null;
@@ -97,7 +111,9 @@ export class DocRequestResponse {
   @ApiProperty() createdAt: string;
   @ApiProperty() updatedAt: string;
 
-  static from(this: void, r: DocRequestRecord): DocRequestResponse {
+  static from(this: void, r: DocRequestRecord, timezone: string): DocRequestResponse {
+    const open = r.linkIssuedAt !== null && ['REQUESTED', 'OPENED', 'SUBMITTED', 'NEEDS_CHANGES'].includes(r.status);
+    const expired = open && linkExpired(r.linkIssuedAt!, dayOf(r.dueDate), timezone);
     return {
       id: r.id,
       status: r.status,
@@ -108,8 +124,10 @@ export class DocRequestResponse {
         r.status === 'WAIVED' && r.waivedBy && r.waivedAt
           ? { reason: r.waivedReason ?? '', by: person(r.waivedBy), at: r.waivedAt.toISOString() }
           : null,
-      linkActive: r.linkIssuedAt !== null && ['REQUESTED', 'OPENED', 'SUBMITTED', 'NEEDS_CHANGES'].includes(r.status),
+      linkActive: open && !expired,
       linkIssuedAt: r.linkIssuedAt?.toISOString() ?? null,
+      linkLastDay: open ? linkLastDay(r.linkIssuedAt!, dayOf(r.dueDate), timezone) : null,
+      linkExpired: expired,
       openedAt: r.openedAt?.toISOString() ?? null,
       submittedAt: r.submittedAt?.toISOString() ?? null,
       willing: r.willingAt !== null,
@@ -197,11 +215,12 @@ export class ApplicationDocumentsResponse {
     cleared: boolean,
     checklist: readonly DocSlot[],
     viewer: DocumentsViewerResponse,
+    timezone: string,
     linkUrl: string | null = null,
   ): ApplicationDocumentsResponse {
     return {
       applicationId,
-      request: request ? DocRequestResponse.from(request) : null,
+      request: request ? DocRequestResponse.from(request, timezone) : null,
       cleared,
       checklist: checklist.map((s) => ({ key: s.key, label: s.label, hint: s.hint, required: s.required })),
       viewer,

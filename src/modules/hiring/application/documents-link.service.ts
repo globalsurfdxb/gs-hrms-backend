@@ -7,6 +7,7 @@ import {
 } from '../../../core/files/application/module-files.service.js';
 import { AppError, notFound } from '../../../shared/errors/app-error.js';
 import type { DeclineDocumentsDto, SaveDocumentsDraftDto } from '../api/dto/documents-link.dto.js';
+import { dayOf } from '../../../shared/time/calendar-day.js';
 import { DocumentsLinkResponse } from '../api/dto/documents-link.response.js';
 import {
   assertCanDecline,
@@ -15,6 +16,7 @@ import {
   assertReferralChangeable,
   assertRoomForFile,
   itemStatusAfterChange,
+  linkExpired,
   linkOpen,
   phoneForDraft,
   PREOFFER_FILE_TYPES,
@@ -216,6 +218,9 @@ export class DocumentsLinkService {
     if (!r) throw invalid();
     const a = r.application;
     if (!linkOpen(r.status, { stage: a.stage, exit: a.exit, hasOffer: a.offer !== null })) throw invalid();
+    // L1: 14 days from issue (never before the "send by" day) — then the same "not a valid link".
+    const timezone = a.job.requisition.location.timezone;
+    if (!r.linkIssuedAt || linkExpired(r.linkIssuedAt, dayOf(r.dueDate), timezone)) throw invalid();
     return r;
   }
 }

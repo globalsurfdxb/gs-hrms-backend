@@ -70,6 +70,7 @@ export const MAIL_FIELDS: readonly MailField[] = [
     marker: '[documents link]',
   },
   { key: 'docs.dueDate', label: 'Documents: send by', sample: '5 Nov 2026' },
+  { key: 'docs.linkLastDay', label: 'Documents: the link works until', sample: '14 Nov 2026' },
   { key: 'docs.list', label: 'Documents: the checklist', sample: '- Education certificates\n- Passport' },
   { key: 'docs.issues', label: 'Documents: what to send again', sample: '- PAN card: the copy is blurred' },
   { key: 'recruiter.name', label: 'Recruiter name', sample: 'Aslima' },
@@ -165,14 +166,14 @@ export const BUILT_IN_TEMPLATES: Readonly<Record<string, TemplateText>> = {
     'Documents request',
     'DOCUMENTS',
     '{{job.title}}: please confirm and share your documents',
-    'Hi {{candidate.firstName}},\n\nThank you for taking part in our interview process for the {{job.title}} role. To move forward, kindly confirm your willingness to proceed with this opportunity.\n\nAdditionally, please provide copies of the following documents so that we can prepare your offer letter:\n{{docs.list}}\n\nPlease also share your Employee Background Verification referral: the contact person’s name, designation and contact number.\n\nYou can confirm and upload everything in one place with your private link below. Your answers are saved as you go, so you can come back to the same link.\n\n{{docs.link}}\n\nPlease send everything by {{docs.dueDate}}. If you have any trouble, reply to this email.' +
+    'Hi {{candidate.firstName}},\n\nThank you for taking part in our interview process for the {{job.title}} role. To move forward, kindly confirm your willingness to proceed with this opportunity.\n\nAdditionally, please provide copies of the following documents so that we can prepare your offer letter:\n{{docs.list}}\n\nPlease also share your Employee Background Verification referral: the contact person’s name, designation and contact number.\n\nYou can confirm and upload everything in one place with your private link below. Your answers are saved as you go, so you can come back to the same link.\n\n{{docs.link}}\n\nThe link works until {{docs.linkLastDay}}. Please send everything by {{docs.dueDate}}. If you have any trouble, reply to this email.' +
       SIGN,
   ),
   'tpl-docs-fix': T(
     'Documents: please send again',
     'DOCUMENTS',
     'Action needed: documents for {{job.title}}',
-    'Hi {{candidate.firstName}},\n\nThank you for sending your documents. We need you to send the following again:\n{{docs.issues}}\n\nPlease use your private link below to replace them. It replaces the link we sent before, and everything else you sent is kept:\n\n{{docs.link}}\n\nOnce these are in we will verify them and move on to your offer letter.' +
+    'Hi {{candidate.firstName}},\n\nThank you for sending your documents. We need you to send the following again:\n{{docs.issues}}\n\nPlease use your private link below to replace them. It replaces the link we sent before, and everything else you sent is kept:\n\n{{docs.link}}\n\nThe link works until {{docs.linkLastDay}}.\n\nOnce these are in we will verify them and move on to your offer letter.' +
       SIGN,
   ),
   'tpl-docs-verified': T(
