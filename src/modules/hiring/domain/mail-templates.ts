@@ -4,7 +4,7 @@
 
    Bodies are plain text. The server makes the email's HTML from it (`mailHtml`): every character is escaped, so neither
    a template nor a merge value (a candidate's name comes from a form) can add markup; blank lines become paragraphs and
-   web addresses links. Private links (offer, documents, joining form) never sit in the stored text: rendering puts a
+   web addresses links. Private links (offer, documents, joining form, feedback) never sit in the stored text: rendering puts a
    marker such as `[offer link]` there and returns the real address separately, to be kept encrypted until sending (M2). */
 
 export const TEMPLATE_CATEGORIES = [
@@ -34,7 +34,12 @@ export interface MailField {
   sample: string;
   /** A private link: masked as this marker in stored text, the address kept encrypted until sending. */
   marker?: string;
+  /** Never a missing field: with no value it is left out (D11, `{{feedback.notice}}`). */
+  optional?: true;
 }
+
+/** D11: the sentence `{{feedback.notice}}` gives when the job asks for feedback after this round. */
+export const FEEDBACK_NOTICE = 'After the interview we will send you a short form about your experience.';
 
 export const MAIL_FIELDS: readonly MailField[] = [
   { key: 'candidate.firstName', label: 'Candidate first name', sample: 'Hamza' },
@@ -73,6 +78,19 @@ export const MAIL_FIELDS: readonly MailField[] = [
   { key: 'docs.linkLastDay', label: 'Documents: the link works until', sample: '14 Nov 2026' },
   { key: 'docs.list', label: 'Documents: the checklist', sample: '- Education certificates\n- Passport' },
   { key: 'docs.issues', label: 'Documents: what to send again', sample: '- PAN card: the copy is blurred' },
+  {
+    key: 'feedback.link',
+    label: 'Link to give feedback on the interview',
+    sample: 'https://hrms.example.com/feedback/sample',
+    marker: '[feedback link]',
+  },
+  { key: 'feedback.linkLastDay', label: 'Interview feedback: the link works until', sample: '28 Oct 2026' },
+  {
+    key: 'feedback.notice',
+    label: 'Interview feedback: notice (empty when the job asks none for the round)',
+    sample: FEEDBACK_NOTICE,
+    optional: true,
+  },
   { key: 'recruiter.name', label: 'Recruiter name', sample: 'Aslima' },
   { key: 'company.name', label: 'Company name', sample: 'Global Surf IT' },
   { key: 'portal.link', label: 'Careers page link', sample: 'https://hrms.example.com/careers/JOB-0001' },
@@ -103,7 +121,8 @@ const T = (
   attachments: string[] = [],
 ): TemplateText => ({ name, category, subject, body, locationId: null, attachments });
 
-/** The 15 built-in templates (frontend DEFAULT_TEMPLATES), by id. Their rows are inserted by the migration. */
+/** The built-in templates, by id: the frontend's 15 (DEFAULT_TEMPLATES) and the two candidate feedback emails (Q28
+    B4). Their rows are inserted by the migrations. */
 export const BUILT_IN_TEMPLATES: Readonly<Record<string, TemplateText>> = {
   'tpl-received': T(
     'Application received',
@@ -160,6 +179,20 @@ export const BUILT_IN_TEMPLATES: Readonly<Record<string, TemplateText>> = {
     'OFFER',
     'Next steps for the {{job.title}} role',
     'Hi {{candidate.firstName}},\n\nWe enjoyed meeting you and would like to move to the offer stage for the {{job.title}} role. We will share the details of the package shortly.' +
+      SIGN,
+  ),
+  'tpl-feedback': T(
+    'Interview feedback request',
+    'INTERVIEW',
+    'How was your interview for {{job.title}}?',
+    'Hi {{candidate.firstName}},\n\nThank you for attending the {{interview.round}} for the {{job.title}} role on {{interview.date}}. We would like to hear about your experience: what went well and what we could do better. It takes about two minutes.\n\n{{feedback.link}}\n\nThe link is private to you and works until {{feedback.linkLastDay}}.' +
+      SIGN,
+  ),
+  'tpl-feedback-reminder': T(
+    'Interview feedback reminder',
+    'INTERVIEW',
+    'Reminder: tell us about your interview for {{job.title}}',
+    'Hi {{candidate.firstName}},\n\nA few days ago we sent you a short form about your {{interview.round}} for the {{job.title}} role. If you have a couple of minutes, please use the private link in that email. It works until {{feedback.linkLastDay}}.\n\nIf you cannot find the email, reply to this one and we will send you a new link.' +
       SIGN,
   ),
   'tpl-docs-request': T(
@@ -231,6 +264,8 @@ export const RULE_KEYS = [
   'DOCS_REQUESTED',
   'DOCS_NEEDS_CHANGES',
   'DOCS_VERIFIED',
+  'FEEDBACK_REQUESTED',
+  'FEEDBACK_REMINDER',
 ] as const;
 export type RuleKey = (typeof RULE_KEYS)[number];
 export const RULE_MODES = ['ASK', 'AUTO', 'OFF'] as const;
@@ -258,6 +293,15 @@ export const RULE_INFO: Readonly<Record<RuleKey, { label: string; when: string }
     when: 'When a documents review is completed with items to send again (with a new private link)',
   },
   DOCS_VERIFIED: { label: 'Documents verified', when: 'When a documents review is completed with everything verified' },
+  // Candidate interview feedback (Q28 B4, BR-HIR-064).
+  FEEDBACK_REQUESTED: {
+    label: 'Interview feedback request',
+    when: 'When an interview is completed and its job asks for feedback, or HR sends a new link (with the private link)',
+  },
+  FEEDBACK_REMINDER: {
+    label: 'Interview feedback reminder',
+    when: 'Once, 7 days after the link was issued, if the candidate has not answered and the first email was sent',
+  },
 };
 
 const INTERVIEW_KEYS: ReadonlySet<RuleKey> = new Set([
@@ -265,13 +309,17 @@ const INTERVIEW_KEYS: ReadonlySet<RuleKey> = new Set([
   'HR_INTERVIEW',
   'INTERVIEW_SCHEDULED',
   'INTERVIEW_RESCHEDULED',
+  'FEEDBACK_REQUESTED',
+  'FEEDBACK_REMINDER',
 ]);
 const OFFER_KEYS: ReadonlySet<RuleKey> = new Set(['OFFER_SENT', 'HIRED']);
 const DOCS_KEYS: ReadonlySet<RuleKey> = new Set(['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES', 'DOCS_VERIFIED']);
+const FEEDBACK_KEYS: ReadonlySet<RuleKey> = new Set(['FEEDBACK_REQUESTED', 'FEEDBACK_REMINDER']);
 
 /** BR-HIR-038: warnings (never refusals) when a rule's template needs values that event does not have — interview
     fields outside interview events, offer fields outside "offer sent" / "hired" (frontend stage-emails page),
-    documents fields outside the documents events. */
+    documents fields outside the documents events, the feedback link outside the feedback request (the reminder points
+    to the earlier email: only a new link can be sent, and it is shown once). `{{feedback.notice}}` fits anywhere. */
 export function ruleWarnings(key: RuleKey, t: Pick<TemplateText, 'subject' | 'body'> | null): string[] {
   if (!t) return [];
   const used = fieldsIn(`${t.subject}\n${t.body}`);
@@ -284,6 +332,14 @@ export function ruleWarnings(key: RuleKey, t: Pick<TemplateText, 'subject' | 'bo
   }
   if (!DOCS_KEYS.has(key) && used.some((f) => f.startsWith('docs.'))) {
     out.push('This template uses documents details, which this event does not have — they would be left empty.');
+  }
+  if (key !== 'FEEDBACK_REQUESTED' && used.includes('feedback.link')) {
+    out.push('This template uses the feedback link, which only the feedback request has — it would be left empty.');
+  }
+  if (!FEEDBACK_KEYS.has(key) && used.includes('feedback.linkLastDay')) {
+    out.push(
+      'This template uses the feedback link’s last day, which this event does not have — it would be left empty.',
+    );
   }
   return out;
 }
@@ -342,11 +398,12 @@ export function renderMail(
   const fill = (text: string, line: boolean) =>
     text.replace(FIELD, (whole, key: string) => {
       const raw = values[key]?.trim();
+      const field = MAIL_FIELDS.find((f) => f.key === key);
       if (!raw) {
+        if (field?.optional) return '';
         missing.add(key);
         return whole;
       }
-      const field = MAIL_FIELDS.find((f) => f.key === key);
       if (field?.marker) {
         links[field.marker] = raw;
         return field.marker;

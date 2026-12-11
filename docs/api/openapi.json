@@ -12403,7 +12403,7 @@
     },
     "/api/hiring/mail/templates": {
       "get": {
-        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Every template — the 15 built-ins (editable, resettable, never deleted) and your own — with the stage emails that send each. Also the merge fields (private links show as markers such as [offer link] in the log), the categories and the attachment labels.",
+        "description": "Needs Operations → Settings (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Every template — the 17 built-ins (editable, resettable, never deleted) and your own — with the stage emails that send each. Also the merge fields (private links show as markers such as [offer link] in the log), the categories and the attachment labels.",
         "operationId": "MailSettingsController_list",
         "parameters": [],
         "responses": {
@@ -12988,7 +12988,9 @@
                 "INTERVIEW_RESCHEDULED",
                 "DOCS_REQUESTED",
                 "DOCS_NEEDS_CHANGES",
-                "DOCS_VERIFIED"
+                "DOCS_VERIFIED",
+                "FEEDBACK_REQUESTED",
+                "FEEDBACK_REMINDER"
               ],
               "type": "string"
             }
@@ -21831,7 +21833,9 @@
               "INTERVIEW_RESCHEDULED",
               "DOCS_REQUESTED",
               "DOCS_NEEDS_CHANGES",
-              "DOCS_VERIFIED"
+              "DOCS_VERIFIED",
+              "FEEDBACK_REQUESTED",
+              "FEEDBACK_REMINDER"
             ]
           },
           "status": {
@@ -25699,7 +25703,9 @@
                 "INTERVIEW_RESCHEDULED",
                 "DOCS_REQUESTED",
                 "DOCS_NEEDS_CHANGES",
-                "DOCS_VERIFIED"
+                "DOCS_VERIFIED",
+                "FEEDBACK_REQUESTED",
+                "FEEDBACK_REMINDER"
               ]
             }
           },
@@ -25948,7 +25954,9 @@
               "INTERVIEW_RESCHEDULED",
               "DOCS_REQUESTED",
               "DOCS_NEEDS_CHANGES",
-              "DOCS_VERIFIED"
+              "DOCS_VERIFIED",
+              "FEEDBACK_REQUESTED",
+              "FEEDBACK_REMINDER"
             ]
           },
           "label": {
@@ -27961,6 +27969,16 @@
             "type": "string",
             "description": "Only in the response of the action that issued it (complete, resend): the candidate’s link — shown once, never stored. Give it to the candidate while email delivery is not live.",
             "example": "https://hrms.example.com/feedback/3q2-…"
+          },
+          "mail": {
+            "nullable": true,
+            "description": "Only on resend (BR-HIR-064): the feedback request email it made — a DRAFT to send / edit / skip while the rule is Ask, or one already queued; null when the rule is off",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StageMailResponse"
+              }
+            ]
           }
         },
         "required": [
@@ -28179,6 +28197,16 @@
             "type": "string",
             "description": "Only in the response of the action that issued it (complete, resend): the candidate’s link — shown once, never stored. Give it to the candidate while email delivery is not live.",
             "example": "https://hrms.example.com/feedback/3q2-…"
+          },
+          "mail": {
+            "nullable": true,
+            "description": "Only on resend (BR-HIR-064): the feedback request email it made — a DRAFT to send / edit / skip while the rule is Ask, or one already queued; null when the rule is off",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StageMailResponse"
+              }
+            ]
           },
           "questions": {
             "type": "array",

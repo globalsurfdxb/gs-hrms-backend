@@ -15,6 +15,8 @@ export type FeedbackRequestState = 'WAITING' | 'EXPIRED' | 'ANSWERED' | 'SKIPPED
 export const FEEDBACK_LINK_VALID_DAYS = 14;
 /** D6: HR may send a new link until 30 days after the interview. */
 export const FEEDBACK_RESEND_DAYS = 30;
+/** D6: the reminder goes 7 days after the link was issued. */
+export const FEEDBACK_REMINDER_DAYS = 7;
 export const REMARKS_MAX = 1000;
 
 export interface FeedbackTrigger {

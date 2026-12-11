@@ -67,7 +67,7 @@ describe('Candidate email API', () => {
   describe('templates (BR-HIR-035…037)', () => {
     it('need Operations → Settings (Q3)', async () => {
       const list = (await get('hr', '/mail/templates').expect(200)).body;
-      expect(list.templates.filter((t: { builtIn: boolean }) => t.builtIn)).toHaveLength(15);
+      expect(list.templates.filter((t: { builtIn: boolean }) => t.builtIn)).toHaveLength(17);
       expect(list.fields.find((f: { key: string }) => f.key === 'offer.link').marker).toBe('[offer link]');
       await get('taManager', '/mail/templates').expect(200);
       expect((await get('recruiter', '/mail/templates').expect(403)).body.code).toBe('auth.forbidden');
@@ -168,7 +168,7 @@ describe('Candidate email API', () => {
   describe('stage rules and settings (BR-HIR-038, M4)', () => {
     it('lists the 13 stage emails and needs a template to send', async () => {
       const rules = (await get('hr', '/mail/rules').expect(200)).body;
-      expect(rules.map((r: { key: string }) => r.key)).toHaveLength(13);
+      expect(rules.map((r: { key: string }) => r.key)).toHaveLength(15);
       expect((await setRule('REJECTED', null, 'ASK', 400)).body.code).toBe('mail_rule.template_required');
       expect((await setRule('REJECTED', 'tpl-nope', 'ASK', 400)).body.code).toBe('mail_rule.invalid_template');
       const warned = (await setRule('REJECTED', 'tpl-offer', 'ASK', 200)).body;

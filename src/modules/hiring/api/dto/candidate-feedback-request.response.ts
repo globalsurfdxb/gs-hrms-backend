@@ -16,6 +16,7 @@ import type {
   FeedbackRequestRecord,
 } from '../../infrastructure/candidate-feedback-requests.repository.js';
 import { person, PersonRefResponse, RefResponse } from './common.response.js';
+import { StageMailResponse } from './mail.response.js';
 
 /* Candidate feedback requests (Q28 B3, BR-HIR-060…063) — built field by field. The answers and remarks are present only
    for full hiring access (BR-HIR-063): the fields are left out, never sent as null. */
@@ -94,6 +95,14 @@ export class CandidateFeedbackRequestResponse {
     example: 'https://hrms.example.com/feedback/3q2-…',
   })
   linkUrl?: string;
+  @ApiPropertyOptional({
+    type: StageMailResponse,
+    nullable: true,
+    description:
+      'Only on resend (BR-HIR-064): the feedback request email it made — a DRAFT to send / edit / skip while the rule ' +
+      'is Ask, or one already queued; null when the rule is off',
+  })
+  mail?: StageMailResponse | null;
 
   static from(
     r: FeedbackRequestRecord,

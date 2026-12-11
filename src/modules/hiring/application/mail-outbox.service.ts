@@ -46,7 +46,12 @@ const SUPERSEDES: Partial<Record<RuleKey, RuleKey[]>> = {
   DOCS_REQUESTED: ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES'],
   DOCS_NEEDS_CHANGES: ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES'],
   DOCS_VERIFIED: ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES', 'DOCS_VERIFIED'],
+  // Per feedback request (`feedbackRequestId`), never the application's other interviews.
+  FEEDBACK_REQUESTED: ['FEEDBACK_REQUESTED', 'FEEDBACK_REMINDER'],
+  FEEDBACK_REMINDER: ['FEEDBACK_REMINDER'],
 };
+/** Candidate feedback emails (Q28 B4): the request carries the link, the reminder points to it. */
+const FEEDBACK_KEYS: RuleKey[] = ['FEEDBACK_REQUESTED', 'FEEDBACK_REMINDER'];
 /** Documents emails that carry the documents link. */
 const DOCS_LINK_KEYS: RuleKey[] = ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES'];
 /** Errors no retry can fix. */
@@ -62,6 +67,8 @@ export interface RuleMailRequest {
   interview?: MailContextData['interview'];
   /** Private links the event issued (the offer link when an offer is sent). */
   links?: MailContextData['links'];
+  /** A candidate feedback email (Q28 B4): its request and that link's last day (location calendar). */
+  feedback?: { requestId: string; linkLastDay: string };
 }
 
 @Injectable()
@@ -210,6 +217,7 @@ export class MailOutboxService implements OnModuleInit {
         body: r.body,
         missing: r.missing,
         linksCipher: this.sealLinks(r.links),
+        candidateFeedbackRequestId: req.feedback?.requestId ?? null,
       },
       req.actor,
     );
@@ -222,8 +230,10 @@ export class MailOutboxService implements OnModuleInit {
       Send / Edit / Skip at once (M1). */
   async forEvent(req: RuleMailRequest): Promise<StageMailResponse | null> {
     try {
+      // A feedback email belongs to one request: without it, superseding would reach the application's other rounds.
+      if (FEEDBACK_KEYS.includes(req.key) && !req.feedback) throw new Error('A feedback email needs its request');
       const stale = SUPERSEDES[req.key];
-      if (stale) await this.mail.supersede(req.applicationId, stale, req.actor);
+      if (stale) await this.mail.supersede(req.applicationId, stale, req.actor, req.feedback?.requestId);
       const m = await this.fromRule(req);
       if (!m) return null;
       // A queued email may already be sent (inline jobs) — report what it is now.
@@ -236,6 +246,12 @@ export class MailOutboxService implements OnModuleInit {
       );
       return null;
     }
+  }
+
+  /** Whether a rule makes emails at all (ASK or AUTO with a template) — the reminder job does nothing while it is off. */
+  async ruleActive(key: RuleKey): Promise<boolean> {
+    const rule = await this.mail.rule(key);
+    return !!rule && rule.mode !== 'OFF' && !!rule.templateId;
   }
 
   /** The offer link was withdrawn: offer emails still waiting would carry a dead link. */
@@ -254,6 +270,16 @@ export class MailOutboxService implements OnModuleInit {
       await this.mail.supersede(applicationId, DOCS_LINK_KEYS, actor);
     } catch (err) {
       this.log.error({ ...errorInfo(err), applicationId }, 'Waiting documents emails could not be skipped');
+    }
+  }
+
+  /** A feedback link stopped working (answered, skipped): that request's waiting feedback emails would carry a dead
+      link or ask again. Called after the action's transaction; never fails it. */
+  async feedbackLinkClosed(applicationId: string, requestId: string, actor: AuditActor): Promise<void> {
+    try {
+      await this.mail.supersede(applicationId, FEEDBACK_KEYS, actor, requestId);
+    } catch (err) {
+      this.log.error({ ...errorInfo(err), applicationId }, 'Waiting feedback emails could not be skipped');
     }
   }
 
@@ -355,9 +381,15 @@ export class MailOutboxService implements OnModuleInit {
 
 type Context = NonNullable<Awaited<ReturnType<MailRepository['context']>>>;
 
-function contextData(ctx: Context, req: Pick<RuleMailRequest, 'interview' | 'links'> | null): MailContextData {
+function contextData(
+  ctx: Context,
+  req: Pick<RuleMailRequest, 'interview' | 'links' | 'feedback'> | null,
+): MailContextData {
   const r = ctx.job.requisition;
   const iv = ctx.interviews[0];
+  const interview =
+    req?.interview ??
+    (iv ? { round: iv.round, startsAt: iv.startsAt, timezone: iv.timezone, mode: iv.mode, link: iv.link } : null);
   const offer = ctx.offer && ctx.offer.status !== 'DECLINED' ? ctx.offer : null;
   return {
     candidate: { name: ctx.candidate.name },
@@ -369,9 +401,7 @@ function contextData(ctx: Context, req: Pick<RuleMailRequest, 'interview' | 'lin
       company: r.company.name,
       recruiter: ctx.job.recruiter?.fullName ?? null,
     },
-    interview:
-      req?.interview ??
-      (iv ? { round: iv.round, startsAt: iv.startsAt, timezone: iv.timezone, mode: iv.mode, link: iv.link } : null),
+    interview,
     offer: offer ? { joiningDate: offer.joiningDate, expiryDate: offer.expiryDate, company: offer.company.name } : null,
     docs: ctx.docRequest
       ? {
@@ -383,6 +413,14 @@ function contextData(ctx: Context, req: Pick<RuleMailRequest, 'interview' | 'lin
           referral: { status: ctx.docRequest.refStatus, note: ctx.docRequest.refNote },
         }
       : null,
+    // D11: the notice when the job asks for feedback after this interview's round.
+    feedback: {
+      asks:
+        !!ctx.job.candidateFeedbackFormId &&
+        !!interview &&
+        (ctx.job.candidateFeedbackRounds as string[]).includes(interview.round),
+      linkLastDay: req?.feedback?.linkLastDay ?? null,
+    },
     links: req?.links,
   };
 }

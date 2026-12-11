@@ -8,6 +8,7 @@ import {
   CandidateFeedbackRequestsRepository,
   type FeedbackLinkRecord,
 } from '../infrastructure/candidate-feedback-requests.repository.js';
+import { MailOutboxService } from './mail-outbox.service.js';
 import { hashLinkToken, looksLikeLinkToken } from './offer-link.token.js';
 
 /* The candidate's interview feedback page (Q28 B3, BR-HIR-061/062; security.md §5 "Feedback link"). No sign-in: the
@@ -26,7 +27,10 @@ const invalid = () =>
 
 @Injectable()
 export class CandidateFeedbackLinkService {
-  constructor(private readonly requests: CandidateFeedbackRequestsRepository) {}
+  constructor(
+    private readonly requests: CandidateFeedbackRequestsRepository,
+    private readonly mail: MailOutboxService,
+  ) {}
 
   /** The page. Every open is audited; the first sets opened_at (HR see "opened"). */
   async open(token: unknown, ip?: string): Promise<FeedbackLinkResponse> {
@@ -51,6 +55,8 @@ export class CandidateFeedbackLinkService {
       CANDIDATE,
       ip,
     );
+    // Answered: a waiting request email or reminder would ask again with a dead link.
+    await this.mail.feedbackLinkClosed(r.application.id, r.id, CANDIDATE);
   }
 
   private async byToken(token: unknown): Promise<FeedbackLinkRecord> {

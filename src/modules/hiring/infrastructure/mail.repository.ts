@@ -116,6 +116,8 @@ export interface NewMessage {
   body: string;
   missing: string[];
   linksCipher: string | null;
+  /** A candidate feedback email's request (Q28 B4). */
+  candidateFeedbackRequestId?: string | null;
 }
 
 export interface MessageFilter {
@@ -366,6 +368,8 @@ export class MailRepository {
           select: {
             code: true,
             recruiter: { select: { fullName: true } },
+            candidateFeedbackFormId: true,
+            candidateFeedbackRounds: true,
             requisition: {
               select: {
                 title: true,
@@ -572,11 +576,17 @@ export class MailRepository {
   }
 
   /** Emails of this kind still waiting for an application (DRAFT or FAILED) can no longer be right — e.g. their offer
-      link stopped working: they become SKIPPED with `mail.superseded`, their links cleared. Returns their ids. */
-  supersede(applicationId: string, triggers: MailTrigger[], actor: AuditActor) {
+      link stopped working: they become SKIPPED with `mail.superseded`, their links cleared. Returns their ids. With
+      `feedbackRequestId`, only that candidate feedback request's emails (an application has one per interview). */
+  supersede(applicationId: string, triggers: MailTrigger[], actor: AuditActor, feedbackRequestId?: string) {
     return this.prisma.$transaction(async (tx) => {
       const stale = await tx.mailMessage.findMany({
-        where: { applicationId, trigger: { in: triggers }, status: { in: ['DRAFT', 'FAILED'] } },
+        where: {
+          applicationId,
+          trigger: { in: triggers },
+          status: { in: ['DRAFT', 'FAILED'] },
+          ...(feedbackRequestId && { candidateFeedbackRequestId: feedbackRequestId }),
+        },
         select: { id: true, trigger: true },
       });
       if (!stale.length) return [];

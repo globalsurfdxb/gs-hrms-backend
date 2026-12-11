@@ -800,6 +800,9 @@ enum MailRuleKey {
   DOCS_REQUESTED
   DOCS_NEEDS_CHANGES
   DOCS_VERIFIED
+  /// Candidate interview feedback (Q28 B4): the link after an interview is completed, and the optional reminder.
+  FEEDBACK_REQUESTED
+  FEEDBACK_REMINDER
 
   @@map("mail_rule_key")
 }
@@ -857,6 +860,8 @@ enum MailTrigger {
   DOCS_REQUESTED
   DOCS_NEEDS_CHANGES
   DOCS_VERIFIED
+  FEEDBACK_REQUESTED
+  FEEDBACK_REMINDER
   MANUAL
 
   @@map("mail_trigger")
@@ -878,46 +883,50 @@ enum MailStatus {
 /// private links masked (`[offer link]`); the real links sit encrypted in `linksCipher` only until the email has left,
 /// then are cleared. Deleted 24 months after creation by the nightly retention job (M3).
 model MailMessage {
-  id             String      @id @default(uuid(7)) @db.Uuid
-  candidateId    String      @map("candidate_id") @db.Uuid
-  applicationId  String?     @map("application_id") @db.Uuid
-  templateId     String?     @map("template_id") @db.VarChar(60)
+  id                         String      @id @default(uuid(7)) @db.Uuid
+  candidateId                String      @map("candidate_id") @db.Uuid
+  applicationId              String?     @map("application_id") @db.Uuid
+  templateId                 String?     @map("template_id") @db.VarChar(60)
   /// The template's name when the email was made; null = written by hand.
-  templateName   String?     @map("template_name") @db.VarChar(80)
-  trigger        MailTrigger
-  status         MailStatus
-  fromName       String      @map("from_name") @db.VarChar(100)
-  fromAddress    String      @map("from_address") @db.VarChar(254)
-  toName         String      @map("to_name") @db.VarChar(200)
-  toAddress      String      @map("to_address") @db.VarChar(254)
-  cc             String[]    @default([])
-  bcc            String[]    @default([])
-  subject        String      @db.VarChar(300)
-  body           String
+  templateName               String?     @map("template_name") @db.VarChar(80)
+  trigger                    MailTrigger
+  status                     MailStatus
+  fromName                   String      @map("from_name") @db.VarChar(100)
+  fromAddress                String      @map("from_address") @db.VarChar(254)
+  toName                     String      @map("to_name") @db.VarChar(200)
+  toAddress                  String      @map("to_address") @db.VarChar(254)
+  cc                         String[]    @default([])
+  bcc                        String[]    @default([])
+  subject                    String      @db.VarChar(300)
+  body                       String
   /// Fields the template could not fill; a draft cannot be sent while its text still has {{…}}.
-  missing        String[]    @default([])
+  missing                    String[]    @default([])
   /// FieldCipher-encrypted JSON {"[offer link]": "https://…"}; null once sent or skipped.
-  linksCipher    String?     @map("links_cipher")
-  attempts       Int         @default(0)
+  linksCipher                String?     @map("links_cipher")
+  attempts                   Int         @default(0)
   /// The transport's message id (SENT) or the error code (FAILED) — never the message.
-  providerId     String?     @map("provider_id") @db.VarChar(300)
-  errorCode      String?     @map("error_code") @db.VarChar(60)
-  createdById    String?     @map("created_by_id") @db.Uuid
-  createdByLabel String      @map("created_by_label") @db.VarChar(200)
-  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  providerId                 String?     @map("provider_id") @db.VarChar(300)
+  errorCode                  String?     @map("error_code") @db.VarChar(60)
+  createdById                String?     @map("created_by_id") @db.Uuid
+  createdByLabel             String      @map("created_by_label") @db.VarChar(200)
+  createdAt                  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Who pressed Send or Skip on a draft.
-  decidedById    String?     @map("decided_by_id") @db.Uuid
-  sentAt         DateTime?   @map("sent_at") @db.Timestamptz(3)
-  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  decidedById                String?     @map("decided_by_id") @db.Uuid
+  sentAt                     DateTime?   @map("sent_at") @db.Timestamptz(3)
+  updatedAt                  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// The candidate feedback request a feedback email is about (Q28 B4): waiting ones are replaced per request.
+  candidateFeedbackRequestId String?     @map("candidate_feedback_request_id") @db.Uuid
 
-  candidate   Candidate     @relation(fields: [candidateId], references: [id], onDelete: Restrict)
-  application Application?  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  template    MailTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  createdBy   Employee?     @relation("MailMessageCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  decidedBy   Employee?     @relation("MailMessageDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  candidate                Candidate                 @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  application              Application?              @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  candidateFeedbackRequest CandidateFeedbackRequest? @relation(fields: [candidateFeedbackRequestId], references: [id], onDelete: Restrict)
+  template                 MailTemplate?             @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdBy                Employee?                 @relation("MailMessageCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy                Employee?                 @relation("MailMessageDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
 
   @@index([candidateId, createdAt])
   @@index([status, createdAt])
+  @@index([candidateFeedbackRequestId])
   @@index([createdAt])
   @@map("mail_messages")
 }
@@ -1044,6 +1053,8 @@ model CandidateFeedbackRequest {
   remarksClearedAt DateTime?               @map("remarks_cleared_at") @db.Timestamptz(3)
   skippedById      String?                 @map("skipped_by_id") @db.Uuid
   skippedAt        DateTime?               @map("skipped_at") @db.Timestamptz(3)
+  /// D6: the reminder email was made (once).
+  reminderMailAt   DateTime?               @map("reminder_mail_at") @db.Timestamptz(3)
   createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1052,6 +1063,7 @@ model CandidateFeedbackRequest {
   version     CandidateFeedbackFormVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
   skippedBy   Employee?                    @relation("CandidateFeedbackSkippedBy", fields: [skippedById], references: [id], onDelete: Restrict)
   answers     CandidateFeedbackAnswer[]
+  mails       MailMessage[]
 
   @@index([applicationId])
   @@index([versionId])
