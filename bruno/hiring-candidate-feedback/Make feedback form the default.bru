@@ -1,0 +1,35 @@
+meta {
+  name: Make feedback form the default
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms/{{feedbackFormId}}/default
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  { "updatedAt": "{{feedbackFormUpdatedAt}}" }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("feedbackFormUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Operations → Settings → Edit (HR, Super Admin). Pre-selected on new jobs; the previous default stops being one. Not an archived form.
+  Note: "Archive" and "Delete" refuse the default (409 candidate_feedback_form.default).
+}
+
+tests {
+  test("default (200)", function () {
+    expect([200, 403, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.isDefault).to.equal(true);
+  });
+}

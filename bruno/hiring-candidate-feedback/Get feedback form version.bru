@@ -1,0 +1,21 @@
+meta {
+  name: Get feedback form version
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms/{{feedbackFormId}}/versions/1
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Operations → Settings (HR and Super Admin edit, the Talent Acquisition Manager views). An older version's questions, to read answers given to it.
+}
+
+tests {
+  test("read (200)", function () {
+    expect([200, 403, 404]).to.include(res.status);
+  });
+}

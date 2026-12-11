@@ -912,3 +912,91 @@ model MailMessage {
   @@index([createdAt])
   @@map("mail_messages")
 }
+
+/**
+ * ------------------------------------------------------------------------------------------------ candidate feedback
+ */
+/**
+ * The candidate's review of their interview experience (decided 2026-12-11, plan INTERVIEW_FEEDBACK_PLAN.md). Not the
+ * interviewer's scorecard of the candidate (spec Q5): every name here says "candidate feedback".
+ */
+
+enum CandidateFeedbackQuestionType {
+  SINGLE_CHOICE
+  MULTI_CHOICE
+
+  @@map("candidate_feedback_question_type")
+}
+
+/// A named questionnaire HR keep in Operations → Settings (BR-HIR-057/058). Its questions live in versions: every save
+/// is a new version, so answers always match the questions they were given.
+model CandidateFeedbackForm {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  /// Unique ignoring case (raw SQL index).
+  name        String    @db.VarChar(80)
+  /// At most one default form (partial unique index); never archived (CHECK).
+  isDefault   Boolean   @default(false) @map("is_default")
+  /// Archived forms cannot be picked on a job; versions and answers stay (D9).
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedById String    @map("updated_by_id") @db.Uuid
+  /// The edit guard: set on every save, default change, archive and restore.
+  updatedAt   DateTime  @map("updated_at") @db.Timestamptz(3)
+
+  createdBy Employee                       @relation("CandidateFeedbackFormCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy Employee                       @relation("CandidateFeedbackFormUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  versions  CandidateFeedbackFormVersion[]
+
+  @@map("candidate_feedback_forms")
+}
+
+/// One saved state of a form — append-only (trigger). Removed only with its form while nothing uses it.
+model CandidateFeedbackFormVersion {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  formId       String   @map("form_id") @db.Uuid
+  version      Int
+  /// The label of the optional free-text box that always ends the form.
+  remarksLabel String   @map("remarks_label") @db.VarChar(100)
+  createdById  String   @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  form      CandidateFeedbackForm       @relation(fields: [formId], references: [id], onDelete: Cascade)
+  createdBy Employee                    @relation("CandidateFeedbackVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  questions CandidateFeedbackQuestion[]
+
+  @@unique([formId, version])
+  @@map("candidate_feedback_form_versions")
+}
+
+/// A question of one version — append-only, written with its version.
+model CandidateFeedbackQuestion {
+  id        String                        @id @default(uuid(7)) @db.Uuid
+  versionId String                        @map("version_id") @db.Uuid
+  position  Int
+  text      String                        @db.VarChar(200)
+  type      CandidateFeedbackQuestionType
+  required  Boolean
+  /// MULTI_CHOICE only (CHECK): 1 ≤ min ≤ max ≤ the number of choices.
+  minPicks  Int?                          @map("min_picks")
+  maxPicks  Int?                          @map("max_picks")
+
+  version CandidateFeedbackFormVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  choices CandidateFeedbackChoice[]
+
+  @@unique([versionId, position])
+  @@map("candidate_feedback_questions")
+}
+
+/// A choice of one question — append-only.
+model CandidateFeedbackChoice {
+  id         String @id @default(uuid(7)) @db.Uuid
+  questionId String @map("question_id") @db.Uuid
+  position   Int
+  text       String @db.VarChar(100)
+
+  question CandidateFeedbackQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, position])
+  @@map("candidate_feedback_choices")
+}

@@ -20,6 +20,9 @@
     <li>Before the offer, HR collects and verifies the candidate's <b>documents</b> and a background-verification referral (or skips this with a reason).</li>
     <li>HR sends an <b>offer letter</b> as a private link. The candidate accepts by signing and typing their name, or declines with a reason.</li>
     <li>An accepted offer becomes a <b>Hired</b> candidate, and HR starts <b>onboarding</b> with the form already filled.</li>
+    <li>After an interview the candidate can get a short <b>feedback form</b> about their interview experience, with
+      questions HR set up in Operations (being built, decided 11 Dec 2026). It is the candidate’s review of the interview,
+      not the interviewers’ scorecard of the candidate.</li>
   </ol>
 
   <h2>A · Requisition — asking for a position</h2>
@@ -208,7 +211,7 @@ flowchart TD
   <h2>Who can do what</h2>
   <table>
     <tr><th>Who</th><th>Can</th></tr>
-    <tr><td>HR, Super Admin</td><td>Everything: requisitions, jobs, all candidates, documents, offers, email templates, stage emails, email settings and the email log, offer-letter templates, reports</td></tr>
+    <tr><td>HR, Super Admin</td><td>Everything: requisitions, jobs, all candidates, documents, offers, email templates, stage emails, email settings and the email log, offer-letter templates, candidate feedback forms, reports</td></tr>
     <tr><td>Talent Acquisition Manager</td><td>All of hiring (no delete), including offer-letter and email templates; chooses the recruiter of every new job</td></tr>
     <tr><td>Recruiter</td><td>Jobs they run: pipeline, candidates, interviews, documents, offers, salary and the candidates' emails on those jobs</td></tr>
     <tr><td>Team Lead, Office Admin</td><td>Raise a requisition (only for their own department or one they head, as hiring manager — Office Admin too, since it has no Jobs access) and follow it; a Team Lead approves the Hiring Manager step of requisitions they manage and sees salary on their jobs</td></tr>
@@ -225,7 +228,8 @@ flowchart TD
         boards by hand and adds applicants to the HRMS. The prototype's public careers pages and share links must be
         removed. <b>Later:</b> push jobs to the website, job boards and social media, and pull applications back.</li>
       <li>The candidate's <b>offer letter link</b> stays (decided 3 Dec 2026) — it is where the candidate signs.</li>
-      <li>No <b>interview feedback or scorecards</b> — only free notes.</li>
+      <li>No <b>interviewer scorecards</b> — only free notes. (The candidate’s own feedback on the interview is a separate
+        feature, decided 11 Dec 2026.)</li>
       <li>No <b>offer approval</b> (even over budget) — kept that way for now (decided 3 Dec 2026). Offers expire and
         jobs close automatically since 7 Dec 2026; HR extends an offer by re-issuing it with a new date and link.</li>
       <li>CVs are not stored (only the file name); in the prototype emails are never really sent and Outlook/Teams are switches only — the backend sends real email (decided 4 Dec 2026: the mail account is set up on the server, not on a screen; Teams meeting links come later).</li>

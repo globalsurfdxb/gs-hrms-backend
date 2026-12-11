@@ -339,6 +339,66 @@ async function seedOnboardingDraft(
   });
 }
 
+/** Hiring: one candidate feedback form (INTERVIEW_FEEDBACK_PLAN.md B1) — the candidate’s review of the interview, made
+    the default when there is none. Created once by name: re-seeding leaves it, and HR’s later versions, alone. */
+async function seedCandidateFeedbackForm(hrId: string) {
+  const name = 'Interview experience';
+  if (await prisma.candidateFeedbackForm.findFirst({ where: { name } })) return;
+  const isDefault = !(await prisma.candidateFeedbackForm.findFirst({ where: { isDefault: true } }));
+  const single = (text: string, choices: string[]) => ({
+    text,
+    type: 'SINGLE_CHOICE' as const,
+    required: true,
+    choices,
+  });
+  const questions = [
+    single('How would you rate your interview experience overall?', ['Excellent', 'Good', 'Fair', 'Poor']),
+    single('Did the interview start at the time you were given?', [
+      'Yes, on time',
+      'A short delay',
+      'A long delay',
+      'It was moved at short notice',
+    ]),
+    single('How clear was the information you got before the interview?', ['Very clear', 'Clear enough', 'Unclear']),
+    {
+      text: 'What went well? Pick any that apply.',
+      type: 'MULTI_CHOICE' as const,
+      required: false,
+      choices: [
+        'The interviewers were prepared',
+        'The questions matched the role',
+        'I learned about the team and the work',
+        'I know what happens next',
+      ],
+    },
+  ];
+  await prisma.candidateFeedbackForm.create({
+    data: {
+      name,
+      isDefault,
+      createdById: hrId,
+      updatedById: hrId,
+      updatedAt: new Date(),
+      versions: {
+        create: {
+          version: 1,
+          remarksLabel: 'Final remarks',
+          createdById: hrId,
+          questions: {
+            create: questions.map((q, position) => ({
+              position,
+              text: q.text,
+              type: q.type,
+              required: q.required,
+              choices: { create: q.choices.map((text, p) => ({ position: p, text })) },
+            })),
+          },
+        },
+      },
+    },
+  });
+}
+
 async function main() {
   const roleIds = new Map<string, string>();
   for (const r of ROLES) {
@@ -401,9 +461,10 @@ async function main() {
   }
 
   await seedOnboardingDraft(employeeIds.get('GS-119')!, companyIds.get('GSIT')!, designationIds);
+  await seedCandidateFeedbackForm(employeeIds.get('GS-119')!);
 
   console.log(
-    `Seeded ${ROLES.length} roles, ${LOCATIONS.length} locations, ${COMPANIES.length} companies, ${PEOPLE.length} personas, 1 onboarding draft.`,
+    `Seeded ${ROLES.length} roles, ${LOCATIONS.length} locations, ${COMPANIES.length} companies, ${PEOPLE.length} personas, 1 onboarding draft, 1 candidate feedback form.`,
   );
 }
 

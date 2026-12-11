@@ -1,0 +1,26 @@
+meta {
+  name: Delete feedback form
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{baseUrl}}/hiring/candidate-feedback/forms/{{feedbackFormId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Operations → Settings → Edit (HR, Super Admin). D9: only a form no job and no candidate ever used, and not the default
+  (409 candidate_feedback_form.in_use / candidate_feedback_form.default) — archive it instead.
+}
+
+tests {
+  test("deleted (204)", function () {
+    expect([204, 403, 404, 409]).to.include(res.status);
+  });
+}

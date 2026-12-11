@@ -100,6 +100,14 @@ Before each step, check the frontend for changes since the commit noted in the s
   triggers allow that one update; never widen them. Removed candidates leave lists, counts and duplicates and refuse
   every write (`assertNotRemoved`, 409 `candidate.removed`). Audit counts only; `candidate.created` audits field
   names, never values. A Prisma `every` with `exit: { in }` lets a NULL exit through — keep `not: null`.
+- Candidate feedback (Q28, decided 2026-12-11, plan `INTERVIEW_FEEDBACK_PLAN.md` D1–D12): the **candidate's** review of
+  their interview — never the interviewer's scorecard of the candidate (Q5). Every name says "candidate feedback"
+  (`candidate_feedback_*`, `/hiring/candidate-feedback/…`); keep Q5 apart. B1 built: forms in Operations → Settings
+  (`hiring:operations:settings`, no new permission; `domain/candidate-feedback-form.ts`, BR-HIR-057/058) — every save
+  is the next version, and versions, questions and choices are never updated (trigger); one default, never archived;
+  delete only a form nothing used, else archive. Plain text only. Audit names, counts and version numbers, never the
+  question text. Coming (B2–B5): the form on a job, a request on completing an interview with a public token link
+  (as the documents link), emails, results.
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes
