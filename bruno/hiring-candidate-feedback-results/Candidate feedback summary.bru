@@ -1,0 +1,34 @@
+meta {
+  name: Candidate feedback summary
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidate-feedback/summary?jobId={{jobId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  jobId: {{jobId}}
+  ~locationId: Dubai
+  ~recruiterId: {{recruiterId}}
+  ~formId: {{feedbackFormId}}
+  ~from: 2026-12-01
+  ~to: 2026-12-31
+}
+
+docs {
+  The candidate's review of their interview — not the interviewer's scorecard. Needs Hiring reports → View and full
+  hiring access (403 hiring.full_access_required). Requests, answered, response rate (answered ÷ (requests − skipped))
+  and, per form version, each question's choice counts. Anonymous: no names, never the remarks; a version's counts are
+  null while it has fewer than 3 answers (BR-HIR-063/066). Filters: job, location, recruiter, form, interview dates.
+}
+
+tests {
+  test("summary (200) — or 403", function () {
+    expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.versions).to.be.an("array");
+  });
+}

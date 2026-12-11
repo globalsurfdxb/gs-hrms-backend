@@ -15351,6 +15351,331 @@
         ]
       }
     },
+    "/api/hiring/candidate-feedback/summary": {
+      "get": {
+        "description": "Candidate feedback is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Needs Hiring reports → View and full hiring access (Jobs → View and Requisitions → View); without full access 403 hiring.full_access_required. Requests, answered, response rate and each question’s choice counts, filtered by job, location, recruiter, form and interview dates (the location’s calendar). Anonymous: no names and never the remarks. Counts are per form version (choices matched by id); while a version has fewer than 3 answers its counts are null (`shown` false). Response rate = answered ÷ (requests − skipped). BR-HIR-066.",
+        "operationId": "CandidateFeedbackResultsController_summary",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": false,
+            "in": "query",
+            "description": "One job",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "The job's location",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "recruiterId",
+            "required": false,
+            "in": "query",
+            "description": "Only the jobs this recruiter recruits for",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "required": false,
+            "in": "query",
+            "description": "One candidate feedback form (every version of it)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Interviews on or after this day (YYYY-MM-DD, the interview location's calendar)",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Interviews on or before this day (YYYY-MM-DD, the interview location's calendar)",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateFeedbackSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Candidate feedback results",
+        "tags": [
+          "Hiring · Candidate feedback results"
+        ]
+      }
+    },
+    "/api/hiring/candidate-feedback/export": {
+      "get": {
+        "description": "Candidate feedback is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Needs Hiring reports → View and full hiring access (Jobs → View and Requisitions → View); without full access 403 hiring.full_access_required. Same filters as the results. One row per answered request: job code, location, form, version, round, interview and submitted dates, then one cell per question (\"question: picks\"). No name, never the remarks; versions with fewer than 3 answers are left out. Every export is audited (Hiring · candidate_feedback.exported, with the filters and row count). At most 10 a minute (429).",
+        "operationId": "CandidateFeedbackResultsController_export",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": false,
+            "in": "query",
+            "description": "One job",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "The job's location",
+            "schema": {
+              "example": "Dubai",
+              "type": "string"
+            }
+          },
+          {
+            "name": "recruiterId",
+            "required": false,
+            "in": "query",
+            "description": "Only the jobs this recruiter recruits for",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "formId",
+            "required": false,
+            "in": "query",
+            "description": "One candidate feedback form (every version of it)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Interviews on or after this day (YYYY-MM-DD, the interview location's calendar)",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Interviews on or before this day (YYYY-MM-DD, the interview location's calendar)",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Export candidate feedback as CSV",
+        "tags": [
+          "Hiring · Candidate feedback results"
+        ]
+      }
+    },
+    "/api/hiring/jobs/{id}/candidate-feedback": {
+      "get": {
+        "description": "Candidate feedback is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Needs Jobs → View. With full hiring access any job; otherwise only the caller’s own jobs (recruiter or hiring manager) — anything else is 404 job.not_found. The job’s totals only. Anonymous: no names and never the remarks. Counts are per form version (choices matched by id); while a version has fewer than 3 answers its counts are null (`shown` false). Response rate = answered ÷ (requests − skipped). BR-HIR-063/066.",
+        "operationId": "CandidateFeedbackResultsController_job",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateFeedbackSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "A job’s candidate feedback totals",
+        "tags": [
+          "Hiring · Candidate feedback results"
+        ]
+      }
+    },
     "/api/onboarding": {
       "get": {
         "description": "Needs Onboarding → View. Every location; newest change first. Discarded cases only with status=DISCARDED.",
@@ -28339,6 +28664,180 @@
         },
         "required": [
           "answers"
+        ]
+      },
+      "FeedbackResultFormResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Interview experience"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "FeedbackResultChoiceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "example": "Very good"
+          },
+          "count": {
+            "type": "number",
+            "nullable": true,
+            "example": 7,
+            "description": "Answers that picked it; null while hidden"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "count"
+        ]
+      },
+      "FeedbackResultQuestionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "number",
+            "example": 1
+          },
+          "text": {
+            "type": "string",
+            "example": "How was your interview experience?"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE_CHOICE",
+              "MULTI_CHOICE"
+            ]
+          },
+          "answered": {
+            "type": "number",
+            "nullable": true,
+            "example": 9,
+            "description": "Answers that answered this question (an optional one may be left out); null while hidden"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackResultChoiceResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "text",
+          "type",
+          "answered",
+          "choices"
+        ]
+      },
+      "FeedbackResultVersionResponse": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/FeedbackResultFormResponse"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number",
+            "example": 2
+          },
+          "answered": {
+            "type": "number",
+            "example": 9,
+            "description": "Answered requests of this version"
+          },
+          "shown": {
+            "type": "boolean",
+            "description": "False while fewer than 3 answers: every count is null (small numbers identify people)"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackResultQuestionResponse"
+            }
+          }
+        },
+        "required": [
+          "form",
+          "versionId",
+          "version",
+          "answered",
+          "shown",
+          "questions"
+        ]
+      },
+      "CandidateFeedbackSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "number",
+            "example": 14,
+            "description": "Requests made (one per completed interview asked)"
+          },
+          "open": {
+            "type": "number",
+            "example": 3,
+            "description": "Still OPEN (waiting or expired)"
+          },
+          "answered": {
+            "type": "number",
+            "example": 9
+          },
+          "skipped": {
+            "type": "number",
+            "example": 1
+          },
+          "closed": {
+            "type": "number",
+            "example": 1,
+            "description": "Closed when the candidate's data was removed"
+          },
+          "responseRate": {
+            "type": "number",
+            "nullable": true,
+            "example": 69,
+            "description": "Answered ÷ (requests − skipped), a whole percent; null when nothing is left to answer"
+          },
+          "versions": {
+            "description": "Per form version asked, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackResultVersionResponse"
+            }
+          }
+        },
+        "required": [
+          "requests",
+          "open",
+          "answered",
+          "skipped",
+          "closed",
+          "responseRate",
+          "versions"
         ]
       },
       "OnboardingOfferRefResponse": {

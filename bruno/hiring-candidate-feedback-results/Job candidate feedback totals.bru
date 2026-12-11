@@ -1,0 +1,24 @@
+meta {
+  name: Job candidate feedback totals
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/hiring/jobs/{{jobId}}/candidate-feedback
+  body: none
+  auth: none
+}
+
+docs {
+  A job's candidate feedback totals (the "Candidate feedback" card on the job). Needs Jobs → View; full hiring access
+  any job, otherwise only your own jobs (recruiter or hiring manager) — anything else is 404 job.not_found. The same
+  shape as the summary, for this job only: anonymous, counts hidden below 3 answers (BR-HIR-063/066).
+}
+
+tests {
+  test("job totals (200)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body).to.have.property("responseRate");
+  });
+}

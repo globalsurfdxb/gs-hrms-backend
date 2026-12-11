@@ -117,7 +117,9 @@ Before each step, check the frontend for changes since the commit noted in the s
   request email (`FEEDBACK_REQUESTED`, ASK) after complete and resend carries the link; waiting feedback emails are replaced
   **per request** (`candidate_feedback_request_id`) — never by application, which would kill another round's only copy of
   its link; the reminder (`FEEDBACK_REMINDER`, OFF, daily 09:15) carries no link and needs the first email sent;
-  `{{feedback.notice}}` is an optional field (never missing). Coming: B5 results.
+  `{{feedback.notice}}` is an optional field (never missing). B5 built (BR-HIR-066, `domain/candidate-feedback-results.ts`):
+  the summary and CSV (Hiring reports + full access) and a job's totals (Jobs, scoped, 404 otherwise) — anonymous, per
+  form version, counts hidden below 3 answers; the results query never selects a name or the remarks — keep it so.
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes
