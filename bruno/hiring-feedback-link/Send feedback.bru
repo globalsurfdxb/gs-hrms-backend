@@ -1,0 +1,37 @@
+meta {
+  name: Send feedback
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/public/candidate-feedback
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Feedback-Token: {{feedbackToken}}
+}
+
+body:json {
+  {
+    "answers": [{ "questionId": "{{feedbackQuestionId}}", "choiceIds": ["{{feedbackChoiceId}}"] }],
+    "remarks": "The panel was friendly and on time."
+  }
+}
+
+docs {
+  Public — run "Open feedback page" first (it saves the first question and choice). Once: every required question
+  answered, one pick for a single choice, a multiple choice within its min / max — otherwise 400
+  feedback_link.invalid_answers with `details.questions`. Remarks: plain text, at most 1,000 characters. The link
+  stops working afterwards (404).
+}
+
+tests {
+  test("sent (204) — or 400 / 404", function () {
+    expect([204, 400, 404]).to.include(res.status);
+    if (res.status === 400) expect(res.body.details.questions).to.be.an("array");
+  });
+}

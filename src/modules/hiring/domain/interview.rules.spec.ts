@@ -2,6 +2,7 @@ import { AppError } from '../../../shared/errors/app-error.js';
 import {
   assertCanInterview,
   assertScheduled,
+  assertStarted,
   checkInterviewInput,
   countWindows,
   endOf,
@@ -85,5 +86,18 @@ describe('BR-HIR-010 interviews', () => {
     expect(countWindows('Asia/Dubai', new Date('2026-12-28T08:00:00Z')).weekEnd).toEqual(
       new Date('2027-01-03T20:00:00Z'),
     );
+  });
+});
+
+describe('BR-HIR-060 D10 completing an interview', () => {
+  const startsAt = new Date('2026-12-20T06:00:00Z');
+  it('refuses completing before the start time', () => {
+    expect(() => assertStarted(startsAt, new Date('2026-12-20T05:59:00Z'))).toThrow(
+      expect.objectContaining({ code: 'interview.not_started', status: 409 }),
+    );
+  });
+  it('allows it from the start time on', () => {
+    expect(() => assertStarted(startsAt, startsAt)).not.toThrow();
+    expect(() => assertStarted(startsAt, new Date('2026-12-21T00:00:00Z'))).not.toThrow();
   });
 });

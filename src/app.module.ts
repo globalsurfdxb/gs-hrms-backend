@@ -32,12 +32,15 @@ import { OrgModule } from './modules/org/org.public.js';
         pinoHttp: {
           level: config.get('LOG_LEVEL', { infer: true }),
           transport: config.get('NODE_ENV', { infer: true }) === 'development' ? { target: 'pino-pretty' } : undefined,
-          // Never log credentials or session tokens. The offer-link token travels in X-Offer-Token, and the Referer of a
-          // call from the candidate's page (/offer/respond/<token>) carries it too (security.md §5).
+          // Never log credentials or session tokens. The candidate link tokens travel in X-Offer-Token, X-Docs-Token and
+          // X-Feedback-Token, and the Referer of a call from the candidate's page (/offer/respond/<token>,
+          // /offer/documents/<token>, /feedback/<token>) carries them too (security.md §5).
           redact: [
             'req.headers.cookie',
             'req.headers.authorization',
             'req.headers["x-offer-token"]',
+            'req.headers["x-docs-token"]',
+            'req.headers["x-feedback-token"]',
             'req.headers.referer',
             'res.headers["set-cookie"]',
           ],

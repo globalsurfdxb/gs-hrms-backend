@@ -134,6 +134,15 @@ describe('Interviews API', () => {
     const same = await w.send('hr', 'put', `/interviews/${i.id}`, { date: day, time: '16:30' }).expect(200);
     expect(same.body.rescheduleCount).toBe(1);
 
+    // D10: not before it starts; moved into the past to complete it.
+    expect((await w.send('hr', 'post', `/interviews/${i.id}/complete`).expect(409)).body.code).toBe(
+      'interview.not_started',
+    );
+    await w.prisma.interview.update({
+      where: { id: i.id },
+      // It was moved to 45 minutes above.
+      data: { startsAt: new Date(Date.now() - 7_200_000), endsAt: new Date(Date.now() - 7_200_000 + 45 * 60_000) },
+    });
     const done = await w.send('hr', 'post', `/interviews/${i.id}/complete`).expect(200);
     expect(done.body).toMatchObject({ status: 'COMPLETED', viewer: { canEdit: false } });
     for (const action of ['complete', 'cancel']) {
@@ -180,6 +189,11 @@ describe('Interviews API', () => {
     const today = dubaiDay(startsAt.getTime()) === dubaiDay(Date.now()) ? 1 : 0;
     expect((await counts()).today).toBe(before.today + today);
 
+    // D10: completed only once started — moved into the past first.
+    await w.prisma.interview.update({
+      where: { id: far.id },
+      data: { startsAt: new Date(Date.now() - 7_200_000), endsAt: new Date(Date.now() - 3_600_000) },
+    });
     await w.send('hr', 'post', `/interviews/${far.id}/complete`).expect(200);
     // Cancelled: no longer counted, and nothing left that ends during a later run.
     await w.send('hr', 'post', `/interviews/${soon.id}/cancel`).expect(200);

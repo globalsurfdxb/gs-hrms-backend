@@ -323,14 +323,15 @@ model Application {
   createdById String            @map("created_by_id") @db.Uuid
   updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  candidate  Candidate     @relation(fields: [candidateId], references: [id], onDelete: Restrict)
-  job        Job           @relation(fields: [jobId], references: [id], onDelete: Restrict)
-  createdBy  Employee      @relation("ApplicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  history    StageChange[]
-  interviews Interview[]
-  docRequest DocRequest?
-  offer      Offer?
-  mails      MailMessage[]
+  candidate                 Candidate                  @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  job                       Job                        @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  createdBy                 Employee                   @relation("ApplicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  history                   StageChange[]
+  interviews                Interview[]
+  docRequest                DocRequest?
+  candidateFeedbackRequests CandidateFeedbackRequest[]
+  offer                     Offer?
+  mails                     MailMessage[]
 
   @@unique([candidateId, jobId])
   @@index([jobId, stage])
@@ -405,9 +406,10 @@ model Interview {
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  application Application            @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  scheduledBy Employee               @relation("InterviewScheduledBy", fields: [scheduledById], references: [id], onDelete: Restrict)
-  panel       InterviewPanelMember[]
+  application              Application               @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  scheduledBy              Employee                  @relation("InterviewScheduledBy", fields: [scheduledById], references: [id], onDelete: Restrict)
+  panel                    InterviewPanelMember[]
+  candidateFeedbackRequest CandidateFeedbackRequest?
 
   @@index([applicationId])
   @@index([status, startsAt])
@@ -972,6 +974,7 @@ model CandidateFeedbackFormVersion {
   form      CandidateFeedbackForm       @relation(fields: [formId], references: [id], onDelete: Cascade)
   createdBy Employee                    @relation("CandidateFeedbackVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   questions CandidateFeedbackQuestion[]
+  requests  CandidateFeedbackRequest[]
 
   @@unique([formId, version])
   @@map("candidate_feedback_form_versions")
@@ -1004,7 +1007,67 @@ model CandidateFeedbackChoice {
   text       String @db.VarChar(100)
 
   question CandidateFeedbackQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers  CandidateFeedbackAnswer[]
 
+  @@unique([id, questionId])
   @@unique([questionId, position])
   @@map("candidate_feedback_choices")
+}
+
+enum CandidateFeedbackStatus {
+  /// Waiting for the candidate; the link works until its last day (computed, BR-HIR-061).
+  OPEN
+  ANSWERED
+  SKIPPED
+  /// The candidate's data was removed (Q10).
+  CLOSED
+
+  @@map("candidate_feedback_status")
+}
+
+/// One per completed interview whose job asks for feedback (BR-HIR-060). The candidate's link token is stored hashed and
+/// only while OPEN; "expired" is computed from link_issued_at in the interview's timezone.
+model CandidateFeedbackRequest {
+  id               String                  @id @default(uuid(7)) @db.Uuid
+  interviewId      String                  @unique @map("interview_id") @db.Uuid
+  applicationId    String                  @map("application_id") @db.Uuid
+  /// The form version the candidate is asked (a snapshot; never deleted while used).
+  versionId        String                  @map("version_id") @db.Uuid
+  status           CandidateFeedbackStatus @default(OPEN)
+  linkTokenHash    String?                 @unique @map("link_token_hash")
+  linkIssuedAt     DateTime                @map("link_issued_at") @db.Timestamptz(3)
+  resendCount      Int                     @default(0) @map("resend_count")
+  openedAt         DateTime?               @map("opened_at") @db.Timestamptz(3)
+  submittedAt      DateTime?               @map("submitted_at") @db.Timestamptz(3)
+  /// Plain text; blanked by retention (BR-HIR-065).
+  remarks          String?                 @db.VarChar(1000)
+  remarksClearedAt DateTime?               @map("remarks_cleared_at") @db.Timestamptz(3)
+  skippedById      String?                 @map("skipped_by_id") @db.Uuid
+  skippedAt        DateTime?               @map("skipped_at") @db.Timestamptz(3)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  interview   Interview                    @relation(fields: [interviewId], references: [id], onDelete: Restrict)
+  application Application                  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  version     CandidateFeedbackFormVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  skippedBy   Employee?                    @relation("CandidateFeedbackSkippedBy", fields: [skippedById], references: [id], onDelete: Restrict)
+  answers     CandidateFeedbackAnswer[]
+
+  @@index([applicationId])
+  @@index([versionId])
+  @@map("candidate_feedback_requests")
+}
+
+/// One picked choice of a submitted request — append-only (trigger). The choice belongs to the question (composite FK).
+model CandidateFeedbackAnswer {
+  requestId  String @map("request_id") @db.Uuid
+  questionId String @map("question_id") @db.Uuid
+  choiceId   String @map("choice_id") @db.Uuid
+
+  request CandidateFeedbackRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  choice  CandidateFeedbackChoice  @relation(fields: [choiceId, questionId], references: [id, questionId], onDelete: Restrict)
+
+  @@id([requestId, choiceId])
+  @@index([questionId, choiceId])
+  @@map("candidate_feedback_answers")
 }

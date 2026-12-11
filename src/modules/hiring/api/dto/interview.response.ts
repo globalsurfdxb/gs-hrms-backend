@@ -4,6 +4,7 @@ import { wallClockIn } from '../../../../shared/time/wall-clock.js';
 import { INTERVIEW_DURATIONS, INTERVIEW_MODES, INTERVIEW_ROUNDS } from '../../domain/interview.rules.js';
 import type { InterviewRecord, PanelCandidateRecord } from '../../infrastructure/interviews.repository.js';
 import { PersonRefResponse, person, RefResponse } from './common.response.js';
+import { InterviewFeedbackRequestResponse } from './candidate-feedback-request.response.js';
 import { StageMailResponse } from './mail.response.js';
 
 /* Explicit response shapes for interviews. Enums are returned as stored (UPPER_SNAKE). Times come both as the
@@ -46,6 +47,14 @@ export class InterviewResponse extends InterviewTimesResponse {
       'On an action only: the email it made (step 8c) — a DRAFT to send / edit / skip, or one already queued',
   })
   mail?: StageMailResponse | null;
+  @ApiPropertyOptional({
+    type: InterviewFeedbackRequestResponse,
+    nullable: true,
+    description:
+      'On completing only (Q28, BR-HIR-060): the candidate feedback request it made, with the candidate’s link shown ' +
+      'once — null when the job asks no feedback for this round',
+  })
+  candidateFeedback?: InterviewFeedbackRequestResponse | null;
   @ApiProperty({ type: InterviewApplicationResponse }) application: InterviewApplicationResponse;
   @ApiProperty({ type: RefResponse, description: 'The candidate (id and name)' }) candidate: RefResponse;
   @ApiProperty({ type: InterviewJobResponse }) job: InterviewJobResponse;

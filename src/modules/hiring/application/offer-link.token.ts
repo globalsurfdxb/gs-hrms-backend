@@ -21,3 +21,8 @@ export const offerLinkUrl = (appOrigin: string, token: string): string =>
     scheme, its own hash column (doc_requests.link_token_hash). */
 export const documentsLinkUrl = (appOrigin: string, token: string): string =>
   `${new URL(appOrigin).origin}/offer/documents/${token}`;
+
+/** The candidate's interview feedback page (Q28 B3, frontend route app/feedback/[token]) — same token scheme, its own
+    hash column (candidate_feedback_requests.link_token_hash). */
+export const feedbackLinkUrl = (appOrigin: string, token: string): string =>
+  `${new URL(appOrigin).origin}/feedback/${token}`;

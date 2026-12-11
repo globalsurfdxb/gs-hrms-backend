@@ -375,7 +375,13 @@ export class InterviewsRepository {
     });
   }
 
-  setStatus(before: InterviewRecord, status: InterviewStatus, actor: AuditActor) {
+  /** Completes or cancels; `also` runs in the same transaction after the change (Q28: the candidate feedback request). */
+  setStatus(
+    before: InterviewRecord,
+    status: InterviewStatus,
+    actor: AuditActor,
+    also?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       await this.guardedUpdate(tx, before, { status });
       await this.audit.record(
@@ -389,6 +395,7 @@ export class InterviewsRepository {
         },
         tx,
       );
+      if (also) await also(tx);
       return tx.interview.findUniqueOrThrow({ where: { id: before.id }, select: INTERVIEW });
     });
   }

@@ -105,6 +105,7 @@ model Employee {
   candidateFeedbackFormsCreated    CandidateFeedbackForm[]        @relation("CandidateFeedbackFormCreatedBy")
   candidateFeedbackFormsUpdated    CandidateFeedbackForm[]        @relation("CandidateFeedbackFormUpdatedBy")
   candidateFeedbackVersionsCreated CandidateFeedbackFormVersion[] @relation("CandidateFeedbackVersionCreatedBy")
+  candidateFeedbackSkipped         CandidateFeedbackRequest[]     @relation("CandidateFeedbackSkippedBy")
   onboarding                       Onboarding?                    @relation("OnboardingEmployee")
   onboardingsSubmitted             Onboarding[]                   @relation("OnboardingSubmittedBy")
   onboardingsDecided               Onboarding[]                   @relation("OnboardingDecidedBy")

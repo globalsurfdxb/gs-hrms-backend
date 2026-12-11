@@ -1,0 +1,32 @@
+meta {
+  name: Resend feedback link
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/hiring/candidate-feedback/requests/{{feedbackRequestId}}/resend
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.linkUrl) bru.setVar("feedbackToken", res.body.linkUrl.split("/feedback/")[1]);
+}
+
+docs {
+  Needs Interviews → Edit, scoped. Only an OPEN request (409 candidate_feedback.not_open), until 30 days after the
+  interview (409 candidate_feedback.resend_window). The old link stops working; the new one (14 days) is in
+  `linkUrl`, shown once and saved as `feedbackToken`.
+}
+
+tests {
+  test("new link (200) — or 409", function () {
+    expect([200, 404, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.linkUrl).to.match(/\/feedback\//);
+  });
+}

@@ -3,6 +3,11 @@ import { FilesModule } from '../../core/files/files.module.js';
 import { OrgModule } from '../org/org.public.js';
 import { ApplicationsController } from './api/applications.controller.js';
 import { CandidateFeedbackFormsController } from './api/candidate-feedback-forms.controller.js';
+import { CandidateFeedbackLinkController } from './api/candidate-feedback-link.controller.js';
+import { CandidateFeedbackRequestsController } from './api/candidate-feedback-requests.controller.js';
+import { CandidateFeedbackLinkService } from './application/candidate-feedback-link.service.js';
+import { CandidateFeedbackRequestsService } from './application/candidate-feedback-requests.service.js';
+import { CandidateFeedbackRequestsRepository } from './infrastructure/candidate-feedback-requests.repository.js';
 import { CandidateFeedbackFormsService } from './application/candidate-feedback-forms.service.js';
 import { CandidateFeedbackFormsRepository } from './infrastructure/candidate-feedback-forms.repository.js';
 import { CandidatesController } from './api/candidates.controller.js';
@@ -50,7 +55,7 @@ import { MailRepository } from './infrastructure/mail.repository.js';
 import { OffersRepository } from './infrastructure/offers.repository.js';
 import { RequisitionsRepository } from './infrastructure/requisitions.repository.js';
 
-// Built step by step — see docs/modules/hiring.md §11. Step 1: requisitions. Step 2: jobs. Step 3: candidates and pipeline. Step 4: interviews. Step 5a-i: pre-offer documents (request, waive, reopen). Step 5a-ii: the candidate's documents link and files. Step 5: offers. Step 6a: letter templates, settings, PDF. Step 6b: the candidate’s offer link and e-signature. Step 8b: candidate email (templates, stage rules, settings, outbox, log). Step 9a: dashboard and reports.
+// Built step by step — see docs/modules/hiring.md §11. Step 1: requisitions. Step 2: jobs. Step 3: candidates and pipeline. Step 4: interviews. Step 5a-i: pre-offer documents (request, waive, reopen). Step 5a-ii: the candidate's documents link and files. Step 5: offers. Step 6a: letter templates, settings, PDF. Step 6b: the candidate’s offer link and e-signature. Step 8b: candidate email (templates, stage rules, settings, outbox, log). Step 9a: dashboard and reports. Q28: candidate interview feedback (forms, job setting, requests and the candidate’s link).
 @Module({
   imports: [OrgModule, FilesModule],
   controllers: [
@@ -69,6 +74,8 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     MailController,
     HiringReportsController,
     CandidateFeedbackFormsController,
+    CandidateFeedbackRequestsController,
+    CandidateFeedbackLinkController,
   ],
   providers: [
     RequisitionsService,
@@ -81,6 +88,9 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     ApplicationsRepository,
     CandidateFeedbackFormsService,
     CandidateFeedbackFormsRepository,
+    CandidateFeedbackRequestsService,
+    CandidateFeedbackLinkService,
+    CandidateFeedbackRequestsRepository,
     InterviewsService,
     InterviewsRepository,
     DocumentsService,
