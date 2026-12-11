@@ -275,6 +275,16 @@ describe('Onboarding submit and approval API', () => {
       expect(await w.prisma.auditLog.count({ where: { entityId: offer.offerId, action: 'offer.hire_linked' } })).toBe(
         1,
       );
+      // BR-HIR-018: the offer names the employee ("Hired as"), and the job's history says who joined from it.
+      const shown = (await w.as.hr.get(`/api/hiring/offers/${offer.offerId}`).expect(200)).body;
+      expect(shown.employee).toEqual({
+        id: s.employee.id,
+        employeeCode: s.employee.employeeCode,
+        name: expect.any(String),
+      });
+      const app = await w.prisma.application.findFirstOrThrow({ where: { offer: { id: offer.offerId } } });
+      const events = await w.prisma.jobEvent.findMany({ where: { jobId: app.jobId }, orderBy: { at: 'asc' } });
+      expect(events.at(-1)?.text).toBe(`Onboarding started for ${shown.employee.name} (${s.employee.employeeCode})`);
       await w
         .send('hr', 'post', `/offers/${offer.offerId}/withdraw-acceptance`, { reason: 'Changed mind' })
         .expect(409);

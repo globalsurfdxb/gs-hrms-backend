@@ -103,6 +103,13 @@ export class OfferResponse {
   @ApiProperty({ type: String, nullable: true }) declineReason: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Set once onboarding creates the employee (step 9)' })
   employeeId: string | null;
+  @ApiProperty({
+    type: PersonRefResponse,
+    nullable: true,
+    description:
+      'The employee onboarding created from this offer (step 9b, BR-HIR-018), whatever their status — for the "Hired as" link',
+  })
+  employee: PersonRefResponse | null;
   @ApiProperty({ type: PersonRefResponse }) createdBy: PersonRefResponse;
   @ApiProperty() createdAt: string;
   @ApiProperty() updatedAt: string;
@@ -141,6 +148,7 @@ export class OfferResponse {
       responseNote: o.responseNote,
       declineReason: o.declineReason,
       employeeId: o.employeeId,
+      employee: o.employee ? person(o.employee) : null,
       createdBy: person(o.createdBy),
       createdAt: o.createdAt.toISOString(),
       updatedAt: o.updatedAt.toISOString(),

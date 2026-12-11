@@ -96,8 +96,10 @@ export class HandoffRepository {
     });
   }
 
-  /** Step 9b / BR-ONB-015: links the accepted offer to the employee onboarding created, inside the caller's
-      transaction. Guarded: an offer no longer ACCEPTED, or already linked, refuses (409) and nothing is created. */
+  /** Step 9b / BR-ONB-015 / BR-HIR-018: links the accepted offer to the employee onboarding created, inside the
+      caller's transaction, and notes it in the offer's and the job's history. Guarded: an offer no longer ACCEPTED, or
+      already linked, refuses (409) and nothing is created. The position was already counted when the offer was
+      accepted (BR-HIR-013), so the job's filled count and status do not change here. */
   async link(tx: Prisma.TransactionClient, offerId: string, employee: { id: string; code: string }, actor: AuditActor) {
     const { count } = await tx.offer.updateMany({
       where: { id: offerId, status: 'ACCEPTED', employeeId: null },
@@ -112,6 +114,19 @@ export class HandoffRepository {
         actorId: actor.id,
         actorLabel: actor.label,
         text: `Hired as ${employee.code} (onboarding submitted)`,
+      },
+    });
+    // The job's History tab (frontend completeHire): who joined from it. The name is the new employee's.
+    const linked = await tx.offer.findUniqueOrThrow({
+      where: { id: offerId },
+      select: { application: { select: { jobId: true } }, employee: { select: { fullName: true } } },
+    });
+    await tx.jobEvent.create({
+      data: {
+        jobId: linked.application.jobId,
+        actorId: actor.id,
+        actorLabel: actor.label,
+        text: `Onboarding started for ${linked.employee?.fullName ?? employee.code} (${employee.code})`,
       },
     });
     await this.audit.record(

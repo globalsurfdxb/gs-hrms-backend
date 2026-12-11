@@ -22573,6 +22573,16 @@
             "nullable": true,
             "description": "Set once onboarding creates the employee (step 9)"
           },
+          "employee": {
+            "nullable": true,
+            "description": "The employee onboarding created from this offer (step 9b, BR-HIR-018), whatever their status — for the \"Hired as\" link",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
           "createdBy": {
             "$ref": "#/components/schemas/PersonRefResponse"
           },
@@ -22612,6 +22622,7 @@
           "responseNote",
           "declineReason",
           "employeeId",
+          "employee",
           "createdBy",
           "createdAt",
           "updatedAt",
@@ -22969,6 +22980,16 @@
             "nullable": true,
             "description": "Set once onboarding creates the employee (step 9)"
           },
+          "employee": {
+            "nullable": true,
+            "description": "The employee onboarding created from this offer (step 9b, BR-HIR-018), whatever their status — for the \"Hired as\" link",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
           "createdBy": {
             "$ref": "#/components/schemas/PersonRefResponse"
           },
@@ -23055,6 +23076,7 @@
           "responseNote",
           "declineReason",
           "employeeId",
+          "employee",
           "createdBy",
           "createdAt",
           "updatedAt",
@@ -23294,6 +23316,16 @@
             "nullable": true,
             "description": "Set once onboarding creates the employee (step 9)"
           },
+          "employee": {
+            "nullable": true,
+            "description": "The employee onboarding created from this offer (step 9b, BR-HIR-018), whatever their status — for the \"Hired as\" link",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefResponse"
+              }
+            ]
+          },
           "createdBy": {
             "$ref": "#/components/schemas/PersonRefResponse"
           },
@@ -23395,6 +23427,7 @@
           "responseNote",
           "declineReason",
           "employeeId",
+          "employee",
           "createdBy",
           "createdAt",
           "updatedAt",

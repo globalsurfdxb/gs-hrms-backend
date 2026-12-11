@@ -71,6 +71,7 @@ export const OFFER = {
   responseNote: true,
   declineReason: true,
   employeeId: true,
+  employee: PERSON,
   createdBy: PERSON,
   createdAt: true,
   updatedAt: true,
