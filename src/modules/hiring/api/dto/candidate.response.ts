@@ -79,6 +79,27 @@ export class CandidateViewerResponse {
   @ApiProperty({ description: 'Salary fields are included' }) canSeeSalary: boolean;
 }
 
+/** The candidate's current CV file (BR-HIR-053): download it from the CV route, never a storage link. */
+export class CandidateCvResponse {
+  @ApiProperty({ example: 'Priya_Nair_CV.pdf' }) fileName: string;
+  @ApiProperty({
+    example: 'application/pdf',
+    enum: ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  })
+  contentType: string;
+  @ApiProperty({ example: 182044 }) sizeBytes: number;
+  @ApiProperty({ example: '2026-12-10T09:30:00.000Z' }) uploadedAt: string;
+
+  static from(this: void, f: { originalName: string; contentType: string; sizeBytes: number; createdAt: Date }) {
+    return {
+      fileName: f.originalName,
+      contentType: f.contentType,
+      sizeBytes: f.sizeBytes,
+      uploadedAt: f.createdAt.toISOString(),
+    };
+  }
+}
+
 export class CandidateDetailResponse extends CandidateResponse {
   @ApiProperty({ example: 'Dubai' }) currentCity: string;
   @ApiProperty({ example: 30 }) noticeDays: number;
@@ -88,8 +109,19 @@ export class CandidateDetailResponse extends CandidateResponse {
   expectedSalary?: MoneyResponse | null;
   @ApiProperty({ example: 'Employment visa (transferable)' }) visaStatus: string;
   @ApiProperty({ type: PersonRefResponse, nullable: true }) referrer: PersonRefResponse | null;
-  @ApiProperty({ example: 'Priya_Nair_CV.pdf', nullable: true, description: 'File name only (no file stored yet)' })
+  @ApiProperty({
+    type: String,
+    example: 'Priya_Nair_CV.pdf',
+    nullable: true,
+    description: 'The CV file’s name; a name with cv null is from before CV uploads (no file)',
+  })
   cvName: string | null;
+  @ApiProperty({
+    type: CandidateCvResponse,
+    nullable: true,
+    description: 'The CV file (BR-HIR-053): GET /hiring/candidates/:id/cv; null when none is uploaded',
+  })
+  cv: CandidateCvResponse | null;
   @ApiProperty({ example: 'linkedin.com/in/priya-nair' }) links: string;
   @ApiProperty({ example: '2026-10-26T08:00:00.000Z' }) consentGivenAt: string;
   @ApiProperty({ type: [CandidateNoteResponse], description: 'Newest first' }) notes: CandidateNoteResponse[];
@@ -111,6 +143,7 @@ export class CandidateDetailResponse extends CandidateResponse {
       referrer: c.referrer ? person(c.referrer) : null,
       agency: c.agency,
       cvName: c.cvName,
+      cv: c.cvFile ? CandidateCvResponse.from(c.cvFile) : null,
       links: c.links,
       consentGivenAt: c.consentGivenAt.toISOString(),
       notes: c.notes.map((n) => ({ id: n.id, text: n.text, by: person(n.author), at: n.at.toISOString() })),

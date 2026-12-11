@@ -192,6 +192,15 @@ export class InterviewsRepository {
     });
   }
 
+  /** BR-HIR-049/053: the CV file of a candidate the employee interviews (found only through panel membership, as
+      candidateForPanelist); null when they are not on any interview of the candidate. */
+  cvForPanelist(id: string, employeeId: string) {
+    return this.prisma.candidate.findFirst({
+      where: { id, applications: { some: { interviews: { some: { panel: { some: { employeeId } } } } } } },
+      select: { cvFile: true },
+    });
+  }
+
   /** BR-HIR-049: a candidate the employee interviews (on the panel of any of their interviews), read-only. Only the
       applications and interviews the employee is on; no contact details, salary, source, notes or stage history. */
   candidateForPanelist(id: string, employeeId: string) {
@@ -210,6 +219,7 @@ export class InterviewsRepository {
         noticeDays: true,
         visaStatus: true,
         cvName: true,
+        cvFile: { select: { id: true, originalName: true, contentType: true, sizeBytes: true, createdAt: true } },
         links: true,
         tags: true,
         applications: {

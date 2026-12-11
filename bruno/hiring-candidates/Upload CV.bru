@@ -1,0 +1,35 @@
+meta {
+  name: Upload CV
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/hiring/candidates/{{candidateId}}/cv
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:multipart-form {
+  file: @file(files/sample.pdf)
+}
+
+docs {
+  Uploads the CV of the candidate in `candidateId` (BR-HIR-053). Needs Candidates → Edit; without full hiring access
+  only a candidate on one of your jobs (another is 404). One current CV per candidate: a new one replaces it and the
+  old file is deleted. PDF or DOCX up to 10 MB, checked by content (legacy .doc is refused: no malware scan). cvName
+  becomes the file's name. Needs FILE_STORAGE_PROVIDER=local (development) or dropbox (503 file.storage_disabled
+  otherwise).
+}
+
+tests {
+  test("uploaded (200), on the candidate", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.cv.fileName).to.equal(res.body.cvName);
+    expect(res.body.cv.contentType).to.equal("application/pdf");
+  });
+}

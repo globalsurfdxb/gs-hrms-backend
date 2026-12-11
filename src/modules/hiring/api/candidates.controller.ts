@@ -1,6 +1,34 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AuthUser } from '../../../core/auth/auth-user.js';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { Response } from 'express';
+import type { AuthUser, HrmsRequest } from '../../../core/auth/auth-user.js';
+import { MAX_FILE_BYTES, type MultipartUpload } from '../../../core/files/application/module-files.service.js';
 import { CurrentUser } from '../../../core/auth/current-user.decorator.js';
 import { ApiErrors } from '../../../core/http/api-docs.js';
 import { RequirePermission } from '../../../core/iam/access.decorators.js';
@@ -17,6 +45,7 @@ import {
 } from './dto/candidate.response.js';
 import { CreateCandidateDto } from './dto/create-candidate.dto.js';
 import { UpdateCandidateDto } from './dto/update-candidate.dto.js';
+import { sendFile } from './send-file.js';
 
 const FEATURE = PERMISSIONS.hiring.candidates;
 const SALARY =
@@ -164,5 +193,72 @@ export class CandidatesController {
   @ApiErrors(400, 401, 403, 404)
   addNote(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CandidateNoteDto, @CurrentUser() user: AuthUser) {
     return this.candidates.addNote(id, dto, user);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
+  @Post(':id/cv')
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 0, fieldNameSize: 100, parts: 1 },
+    }),
+  )
+  @ApiOperation({
+    summary: 'Upload a candidate’s CV',
+    description:
+      `Needs Candidates → Edit. ${SCOPE} BR-HIR-053: one current CV per candidate — a new one replaces it and the old ` +
+      'file is deleted. Multipart form field `file`: PDF or DOCX only (no legacy .doc: it can carry macros and files are not malware-scanned — accepted risk, docs/files.md), up to 10 MB, checked by content (400 ' +
+      'file.type_not_allowed, 413 file.too_large). cvName becomes the file’s name. Stored privately (core/files), ' +
+      'audited with the file ids and size, never the name; 503 file.storage_disabled when file storage is not set up.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } },
+  })
+  @ApiOkResponse({ type: CandidateDetailResponse })
+  @ApiErrors(400, 401, 403, 404, 413, 502, 503)
+  uploadCv(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: MultipartUpload | undefined,
+    @CurrentUser() user: AuthUser,
+    @Req() req: HrmsRequest,
+  ) {
+    return this.candidates.uploadCv(id, file, user, req.ip);
+  }
+
+  @RequirePermission(FEATURE)
+  @Get(':id/cv')
+  @ApiOperation({
+    summary: 'Download a candidate’s CV',
+    description:
+      `Needs Candidates → View. ${SCOPE} BR-HIR-053: streamed through the API as an attachment, never a storage ` +
+      'link; audited (file.downloaded). 404 candidate_cv.not_found when no CV file is uploaded (a cvName from ' +
+      'before CV uploads has no file). Not malware-scanned (accepted risk): open it in a viewer.',
+  })
+  @ApiProduces('application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+  @ApiOkResponse({ description: 'File bytes', schema: { type: 'string', format: 'binary' } })
+  @ApiErrors(400, 401, 403, 404, 502, 503)
+  async downloadCv(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: HrmsRequest,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { file, bytes } = await this.candidates.downloadCv(id, user, req.ip);
+    sendFile(res, file, bytes);
+  }
+
+  @RequirePermission(FEATURE, 'edit')
+  @Delete(':id/cv')
+  @ApiOperation({
+    summary: 'Remove a candidate’s CV',
+    description:
+      `Needs Candidates → Edit. ${SCOPE} BR-HIR-053: the CV file and its stored bytes are deleted and cvName is ` +
+      'cleared; audited. 404 candidate_cv.not_found when there is no CV file.',
+  })
+  @ApiOkResponse({ type: CandidateDetailResponse })
+  @ApiErrors(400, 401, 403, 404, 502, 503)
+  removeCv(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @Req() req: HrmsRequest) {
+    return this.candidates.removeCv(id, user, req.ip);
   }
 }

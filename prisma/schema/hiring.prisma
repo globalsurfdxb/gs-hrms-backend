@@ -258,8 +258,10 @@ model Candidate {
   source          CandidateSource
   referrerId      String?         @map("referrer_id") @db.Uuid
   agency          String?
-  /// File name only until file storage exists (decided 2026-10-23).
+  /// The CV's file name: the uploaded file's name, or (from before CV uploads) a name typed in with no file.
   cvName          String?         @map("cv_name")
+  /// The current CV (step 7, purpose CANDIDATE_CV); replacing it deletes the old file. Null: no file.
+  cvFileId        String?         @unique @map("cv_file_id") @db.Uuid
   links           String          @default("")
   tags            String[]
   consentGivenAt  DateTime        @map("consent_given_at") @db.Timestamptz(3)
@@ -270,6 +272,7 @@ model Candidate {
   location     Location        @relation(fields: [locationId], references: [id], onDelete: Restrict)
   referrer     Employee?       @relation("CandidateReferrer", fields: [referrerId], references: [id], onDelete: Restrict)
   createdBy    Employee        @relation("CandidateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  cvFile       StoredFile?     @relation("CandidateCv", fields: [cvFileId], references: [id], onDelete: Restrict)
   notes        CandidateNote[]
   applications Application[]
   mails        MailMessage[]

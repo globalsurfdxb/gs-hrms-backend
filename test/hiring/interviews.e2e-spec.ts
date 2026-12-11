@@ -280,6 +280,7 @@ describe('Interviews API', () => {
         noticeDays: 30,
         visaStatus: '',
         cvName: 'priya-cv.pdf',
+        cv: null,
         links: '',
         tags: [],
         applications: [

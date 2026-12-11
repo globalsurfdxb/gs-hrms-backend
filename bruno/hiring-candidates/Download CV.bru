@@ -1,0 +1,25 @@
+meta {
+  name: Download CV
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/hiring/candidates/{{candidateId}}/cv
+  body: none
+  auth: none
+}
+
+docs {
+  Streams the CV of the candidate in `candidateId` as an attachment (no storage link), audited (file.downloaded).
+  Needs Candidates → View, scoped like the candidate. 404 candidate_cv.not_found when no CV file is uploaded (a
+  cvName from before CV uploads has no file).
+}
+
+tests {
+  test("downloaded (200), never cached or sniffed", function () {
+    expect(res.status).to.equal(200);
+    expect(res.headers["cache-control"]).to.equal("private, no-store");
+    expect(res.headers["x-content-type-options"]).to.equal("nosniff");
+  });
+}

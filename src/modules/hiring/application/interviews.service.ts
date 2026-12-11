@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { actorOf } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
+import { ModuleFilesService } from '../../../core/files/application/module-files.service.js';
+import type { StoredFile } from '../../../generated/prisma/client.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { AppError, notFound } from '../../../shared/errors/app-error.js';
 import { dayOf, todayIn } from '../../../shared/time/calendar-day.js';
@@ -40,6 +42,7 @@ import {
   type InterviewRecord,
   type SchedulingApplication,
 } from '../infrastructure/interviews.repository.js';
+import { cvNotFound } from '../infrastructure/candidates.repository.js';
 import { hiringScopeOf } from './hiring-access.js';
 import { MailOutboxService } from './mail-outbox.service.js';
 
@@ -59,6 +62,7 @@ export class InterviewsService {
   constructor(
     private readonly interviews: InterviewsRepository,
     private readonly mail: MailOutboxService,
+    private readonly files: ModuleFilesService,
   ) {}
 
   async list(query: ListInterviewsQuery, user: AuthUser): Promise<InterviewListResponse> {
@@ -197,6 +201,15 @@ export class InterviewsService {
     const c = await this.interviews.candidateForPanelist(id, user.employeeId);
     if (!c) throw notFound('candidate');
     return PanelCandidateResponse.from(c);
+  }
+
+  /** BR-HIR-049/053: the CV of a candidate the caller interviews (decided 2026-12-10: panelists may download it,
+      as the frontend's My Interviews page); audited as a download. Any other candidate is 404. */
+  async panelCv(id: string, user: AuthUser, ip?: string): Promise<{ file: StoredFile; bytes: Buffer }> {
+    const c = await this.interviews.cvForPanelist(id, user.employeeId);
+    if (!c) throw notFound('candidate');
+    if (!c.cvFile) throw cvNotFound();
+    return { file: c.cvFile, bytes: await this.files.read(c.cvFile, { actor: actorOf(user), ip }) };
   }
 
   /** The caller's referrals (status only) and the open roles that take referrals (any employee). */

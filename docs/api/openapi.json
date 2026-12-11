@@ -6699,6 +6699,359 @@
         ]
       }
     },
+    "/api/hiring/candidates/{id}/cv": {
+      "post": {
+        "description": "Needs Candidates → Edit. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any candidate; otherwise only candidates on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022), with only those applications; another candidate is 404. BR-HIR-053: one current CV per candidate — a new one replaces it and the old file is deleted. Multipart form field `file`: PDF or DOCX only (no legacy .doc: it can carry macros and files are not malware-scanned — accepted risk, docs/files.md), up to 10 MB, checked by content (400 file.type_not_allowed, 413 file.too_large). cvName becomes the file’s name. Stored privately (core/files), audited with the file ids and size, never the name; 503 file.storage_disabled when file storage is not set up.",
+        "operationId": "CandidatesController_uploadCv",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Upload a candidate’s CV",
+        "tags": [
+          "Hiring · Candidates"
+        ]
+      },
+      "get": {
+        "description": "Needs Candidates → View. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any candidate; otherwise only candidates on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022), with only those applications; another candidate is 404. BR-HIR-053: streamed through the API as an attachment, never a storage link; audited (file.downloaded). 404 candidate_cv.not_found when no CV file is uploaded (a cvName from before CV uploads has no file). Not malware-scanned (accepted risk): open it in a viewer.",
+        "operationId": "CandidatesController_downloadCv",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File bytes",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Download a candidate’s CV",
+        "tags": [
+          "Hiring · Candidates"
+        ]
+      },
+      "delete": {
+        "description": "Needs Candidates → Edit. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any candidate; otherwise only candidates on the caller’s own jobs (hiring manager or recruiter, BR-HIR-022), with only those applications; another candidate is 404. BR-HIR-053: the CV file and its stored bytes are deleted and cvName is cleared; audited. 404 candidate_cv.not_found when there is no CV file.",
+        "operationId": "CandidatesController_removeCv",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Remove a candidate’s CV",
+        "tags": [
+          "Hiring · Candidates"
+        ]
+      }
+    },
     "/api/hiring/jobs/{id}/applications": {
       "get": {
         "description": "Needs Candidates → View. With full hiring access (Jobs → View and Requisitions → View: Super Admin, HR, Talent Acquisition Manager) any job; otherwise only the caller’s own jobs (hiring manager or recruiter, BR-HIR-022) — anything else is 404. The job’s applications with the candidate behind each, for the board and the list. stage = active applications at that stage; exit = an exit or NONE; inStageForDays finds stalled candidates. Sort by applied (default, newest first), name, stage or inStage.",
@@ -8066,7 +8419,7 @@
     },
     "/api/me/candidates/{id}": {
       "get": {
-        "description": "Any signed-in employee on the panel of at least one interview of this candidate (any status), whatever their role (BR-HIR-049). Read-only: name, current role, experience, notice, visa status, CV name, links, tags, and only the applications and interviews you are on. No email, phone, salary, source, notes or stage history. Any other candidate is 404.",
+        "description": "Any signed-in employee on the panel of at least one interview of this candidate (any status), whatever their role (BR-HIR-049). Read-only: name, current role, experience, notice, visa status, the CV (name and file), links, tags, and only the applications and interviews you are on. No email, phone, salary, source, notes or stage history. Any other candidate is 404.",
         "operationId": "MyHiringController_candidate",
         "parameters": [
           {
@@ -8126,6 +8479,125 @@
           }
         ],
         "summary": "A candidate I interview",
+        "tags": [
+          "Hiring · My Space"
+        ]
+      }
+    },
+    "/api/me/candidates/{id}/cv": {
+      "get": {
+        "description": "Any signed-in employee on the panel of at least one interview of this candidate (any status), as the read-only view (BR-HIR-049). BR-HIR-053 (decided 2026-12-10): panelists may download the CV, which can hold contact details the view leaves out; streamed as an attachment and audited (file.downloaded). Any other candidate is 404; 404 candidate_cv.not_found when no CV file is uploaded.",
+        "operationId": "MyHiringController_candidateCv",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File bytes",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "The CV of a candidate I interview",
         "tags": [
           "Hiring · My Space"
         ]
@@ -19193,6 +19665,37 @@
           "history"
         ]
       },
+      "CandidateCvResponse": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "example": "Priya_Nair_CV.pdf"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "application/pdf",
+            "enum": [
+              "application/pdf",
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 182044
+          },
+          "uploadedAt": {
+            "type": "string",
+            "example": "2026-12-10T09:30:00.000Z"
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
       "CandidateNoteResponse": {
         "type": "object",
         "properties": {
@@ -19357,10 +19860,20 @@
             ]
           },
           "cvName": {
-            "type": "object",
+            "type": "string",
             "example": "Priya_Nair_CV.pdf",
             "nullable": true,
-            "description": "File name only (no file stored yet)"
+            "description": "The CV file’s name; a name with cv null is from before CV uploads (no file)"
+          },
+          "cv": {
+            "nullable": true,
+            "description": "The CV file (BR-HIR-053): GET /hiring/candidates/:id/cv; null when none is uploaded",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CandidateCvResponse"
+              }
+            ]
           },
           "links": {
             "type": "string",
@@ -19406,6 +19919,7 @@
           "visaStatus",
           "referrer",
           "cvName",
+          "cv",
           "links",
           "consentGivenAt",
           "notes",
@@ -20887,7 +21401,17 @@
             "type": "string",
             "nullable": true,
             "example": "priya-nair-cv.pdf",
-            "description": "File name only for now"
+            "description": "The CV file’s name; a name with cv null is from before CV uploads (no file)"
+          },
+          "cv": {
+            "nullable": true,
+            "description": "The CV file (BR-HIR-053): GET /me/candidates/:id/cv; null when none is uploaded",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CandidateCvResponse"
+              }
+            ]
           },
           "links": {
             "type": "string",
@@ -20922,6 +21446,7 @@
           "noticeDays",
           "visaStatus",
           "cvName",
+          "cv",
           "links",
           "tags",
           "applications"

@@ -2,13 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { AuditService, type AuditActor } from '../../../core/audit/audit.service.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
 import type {
+  StoredFile,
   ApplicationExit,
   ApplicationStage,
   CandidateSource,
   MailStatus,
   Prisma,
 } from '../../../generated/prisma/client.js';
-import { conflict } from '../../../shared/errors/app-error.js';
+import { AppError, conflict, notFound } from '../../../shared/errors/app-error.js';
 import { appliedHistory } from '../domain/application.rules.js';
 import { APPLICATION_SUMMARY, STAGE_HISTORY } from './applications.repository.js';
 import type { HiringScope } from '../domain/job-scope.js';
@@ -79,6 +80,7 @@ const CANDIDATE_DETAIL = {
   visaStatus: true,
   agency: true,
   cvName: true,
+  cvFile: { select: { id: true, originalName: true, contentType: true, sizeBytes: true, createdAt: true } },
   links: true,
   consentGivenAt: true,
   updatedAt: true,
@@ -109,6 +111,8 @@ const detailSelect = (scope: HiringScope) =>
   }) satisfies Prisma.CandidateSelect;
 
 const AUDIT = { module: 'Hiring', entityType: 'candidate' } as const;
+
+type Tx = Prisma.TransactionClient;
 
 /* The only place the hiring module touches Prisma for candidates. Full hiring access sees every candidate; anyone
    else only candidates on their own jobs (BR-HIR-022; panelists and referrers arrive in step 4). Writes run in a transaction with
@@ -177,6 +181,71 @@ export class CandidatesRepository {
       where: { AND: [{ id }, candidateInScope(scope)] },
       select: detailSelect(scope),
     });
+  }
+
+  /** BR-HIR-053: the candidate's current CV file, when the caller may see the candidate (null: not visible). */
+  cvOf(id: string, scope: HiringScope) {
+    return this.prisma.candidate.findFirst({
+      where: { AND: [{ id }, candidateInScope(scope)] },
+      select: { cvFile: true },
+    });
+  }
+
+  /** BR-HIR-053: a new CV, one per candidate. The candidate row is locked so two uploads do not race; `record` writes
+      the file row in this transaction; the old file, if any, is removed last (its row, then its bytes) — if they
+      cannot be deleted nothing changes. The audit row has file ids and the size, never the file name. */
+  setCv(
+    id: string,
+    scope: HiringScope,
+    record: (tx: Tx) => Promise<{ id: string; originalName: string; sizeBytes: number }>,
+    remove: (tx: Tx, file: StoredFile) => Promise<void>,
+    actor: AuditActor,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await this.lockVisible(tx, id, scope);
+      const file = await record(tx);
+      await tx.candidate.update({ where: { id }, data: { cvFileId: file.id, cvName: file.originalName } });
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          action: 'candidate.cv_uploaded',
+          entityId: id,
+          ...(before.cvFile && { before: { fileId: before.cvFile.id } }),
+          after: { fileId: file.id, sizeBytes: file.sizeBytes },
+        },
+        tx,
+      );
+      if (before.cvFile) await remove(tx, before.cvFile);
+      return tx.candidate.findUniqueOrThrow({ where: { id }, select: detailSelect(scope) });
+    });
+  }
+
+  /** BR-HIR-053: removes the CV (locked as above); the file row and bytes go last. 404 candidate_cv.not_found when
+      there is none. */
+  clearCv(id: string, scope: HiringScope, remove: (tx: Tx, file: StoredFile) => Promise<void>, actor: AuditActor) {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await this.lockVisible(tx, id, scope);
+      if (!before.cvFile) throw cvNotFound();
+      await tx.candidate.update({ where: { id }, data: { cvFileId: null, cvName: null } });
+      await this.audit.record(
+        { ...AUDIT, actor, action: 'candidate.cv_removed', entityId: id, before: { fileId: before.cvFile.id } },
+        tx,
+      );
+      await remove(tx, before.cvFile);
+      return tx.candidate.findUniqueOrThrow({ where: { id }, select: detailSelect(scope) });
+    });
+  }
+
+  /** Locks the candidate row, then re-reads it in the caller's scope (404 when it left it meanwhile). */
+  private async lockVisible(tx: Tx, id: string, scope: HiringScope) {
+    await tx.$queryRaw`SELECT id FROM candidates WHERE id = ${id}::uuid FOR UPDATE`;
+    const c = await tx.candidate.findFirst({
+      where: { AND: [{ id }, candidateInScope(scope)] },
+      select: { id: true, cvFile: true },
+    });
+    if (!c) throw notFound('candidate');
+    return c;
   }
 
   isVisible(id: string, scope: HiringScope): Promise<boolean> {
@@ -358,6 +427,8 @@ function auditable(d: CandidateData, jobId: string | null): Prisma.InputJsonObje
   const { currentSalary, expectedSalary, phoneKey: _key, ...rest } = d;
   return { ...rest, jobId, currentSalary: currentSalary ? 'set' : null, expectedSalary: expectedSalary ? 'set' : null };
 }
+
+export const cvNotFound = () => new AppError('candidate_cv.not_found', 'This candidate has no CV file', 404);
 
 /** The unique email index catches a duplicate added at the same moment as ours. */
 function uniqueEmail(e: unknown): never {

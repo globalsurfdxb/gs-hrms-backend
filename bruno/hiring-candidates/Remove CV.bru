@@ -1,0 +1,28 @@
+meta {
+  name: Remove CV
+  type: http
+  seq: 12
+}
+
+delete {
+  url: {{baseUrl}}/hiring/candidates/{{candidateId}}/cv
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Removes the CV of the candidate in `candidateId`: the file and its stored bytes are deleted and cvName is cleared,
+  audited. Needs Candidates → Edit, scoped like the candidate. 404 candidate_cv.not_found when there is none.
+}
+
+tests {
+  test("removed (200)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.cv).to.equal(null);
+    expect(res.body.cvName).to.equal(null);
+  });
+}

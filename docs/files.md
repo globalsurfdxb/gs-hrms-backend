@@ -64,7 +64,8 @@ bytes must agree. Uploads, downloads and deletes are audited in the same transac
 types — never file names or contents).
 
 **A module's files** (`ONBOARDING_DOCUMENT`: an onboarding case's documents, which exist before the employee does, so
-`ownerEmployeeId` may be null; `PREOFFER_DOCUMENT`: a candidate's pre-offer documents, hiring step 5a-ii) are never
+`ownerEmployeeId` may be null; `PREOFFER_DOCUMENT`: a candidate's pre-offer documents, hiring step 5a-ii; `CANDIDATE_CV`: a candidate's current CV,
+hiring step 7, PDF or DOCX only) are never
 served by `/api/files`; the module's own routes serve them under its permissions. A database check keeps every
 `EMPLOYEE_FILE` tied to an employee; another keeps an uploader employee on every file except `PREOFFER_DOCUMENT`
 (the candidate uploads those on their link — the audit actor is "Candidate (documents link)" with the IP). A module
