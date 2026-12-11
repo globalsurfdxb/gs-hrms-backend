@@ -30,7 +30,8 @@ Before each step, check the frontend for changes since the commit noted in the s
   cross-module write, decided 2026-11-23 because there is no event bus yet. Move it to an event once one exists.
 - Hand-over to Onboarding (step 9, D8): `HiringHandoffService` (hiring.public) is the only way in. Onboarding calls
   `linkHire` inside its submit transaction (accepted, unlinked offer only — else 409 `onboarding.offer_linked`;
-  offer event + audit `offer.hire_linked`). Withdraw acceptance calls the listeners registered with
+  offer event "Hired as …", job event "Onboarding started for …", audit `offer.hire_linked`; the position was counted at
+  acceptance, so nothing is counted again — BR-HIR-018). The offer response names the employee (`employee`). Withdraw acceptance calls the listeners registered with
   `onAcceptanceWithdrawn` through `OffersRepository.change({ also })`, inside the withdraw transaction — Hiring
   never imports Onboarding.
 - Jobs (step 2): only Jobs permission holders reach them; without full access only their own jobs (recruiter or
