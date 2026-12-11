@@ -97,3 +97,37 @@ describe('step 5a-ii PR 3: documents values', () => {
     expect(v['docs.dueDate']).toBeUndefined();
   });
 });
+
+describe('BR-HIR-064 candidate feedback values', () => {
+  const base: MailContextData = {
+    candidate: { name: 'Priya Nair' },
+    job: {
+      title: 'Network Engineer',
+      department: 'IT',
+      city: 'Dubai',
+      country: 'UAE',
+      company: 'GS IT',
+      recruiter: null,
+    },
+    interview: null,
+    offer: null,
+  };
+
+  it('fills the notice when the job asks, the link’s last day and the link the event passed in', () => {
+    const v = mailValues({
+      ...base,
+      feedback: { asks: true, linkLastDay: '2026-12-25' },
+      links: { feedback: 'https://hrms.example.com/feedback/abc' },
+    });
+    expect(v['feedback.notice']).toMatch(/short form/);
+    expect(v['feedback.linkLastDay']).toBe('25 Dec 2026');
+    expect(v['feedback.link']).toBe('https://hrms.example.com/feedback/abc');
+  });
+
+  it('leaves them empty otherwise', () => {
+    const v = mailValues({ ...base, feedback: { asks: false, linkLastDay: null } });
+    expect(v['feedback.notice']).toBeUndefined();
+    expect(v['feedback.linkLastDay']).toBeUndefined();
+    expect(v['feedback.link']).toBeUndefined();
+  });
+});

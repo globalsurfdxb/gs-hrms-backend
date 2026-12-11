@@ -1,5 +1,5 @@
 import { wallClockIn } from '../../../shared/time/wall-clock.js';
-import type { MailValues } from './mail-templates.js';
+import { FEEDBACK_NOTICE, type MailValues } from './mail-templates.js';
 
 /* The values a candidate email is filled with (BR-HIR-039, frontend lib/hiringMail.ts mergeValues). Pure: the caller
    loads the application and passes what it found. Differences from the frontend, fixed 2026-12-04:
@@ -23,8 +23,11 @@ export interface MailContextData {
   offer: { joiningDate: Date; expiryDate: Date; company: string } | null;
   /** The application's pre-offer documents request, if there is one (step 5a-ii PR 3). */
   docs?: MailDocsData | null;
+  /** Candidate interview feedback (Q28 B4): whether the job asks after the interview's round (D11), and the current
+      link's last day when the email is about a request. */
+  feedback?: { asks: boolean; linkLastDay: string | null } | null;
   /** Private links issued by the event (offer link when an offer is sent, …). */
-  links?: { offer?: string; docs?: string; onboarding?: string };
+  links?: { offer?: string; docs?: string; onboarding?: string; feedback?: string };
 }
 
 export interface MailDocsData {
@@ -104,6 +107,9 @@ export function mailValues(c: MailContextData): MailValues {
     v['docs.list'] = docsList(c.docs.items) || undefined;
     v['docs.issues'] = docsIssues(c.docs) || undefined;
   }
+  if (c.feedback?.asks) v['feedback.notice'] = FEEDBACK_NOTICE;
+  if (c.feedback?.linkLastDay) v['feedback.linkLastDay'] = mailDate(c.feedback.linkLastDay);
+  if (c.links?.feedback) v['feedback.link'] = c.links.feedback;
   if (c.links?.offer) v['offer.link'] = c.links.offer;
   if (c.links?.docs) v['docs.link'] = c.links.docs;
   if (c.links?.onboarding) v['onboarding.link'] = c.links.onboarding;

@@ -21,7 +21,8 @@ script:post-response {
 docs {
   Needs Interviews → Edit, scoped. Only an OPEN request (409 candidate_feedback.not_open), until 30 days after the
   interview (409 candidate_feedback.resend_window). The old link stops working; the new one (14 days) is in
-  `linkUrl`, shown once and saved as `feedbackToken`.
+  `linkUrl`, shown once and saved as `feedbackToken`. `mail` is the new feedback request email; the request's earlier
+  waiting emails are skipped (BR-HIR-064). Skip and the candidate's answer skip them too.
 }
 
 tests {

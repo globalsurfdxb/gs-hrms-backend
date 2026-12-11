@@ -44,7 +44,7 @@ const REQUEST = {
   skippedBy: PERSON,
   createdAt: true,
   updatedAt: true,
-  interview: { select: { id: true, round: true, startsAt: true, timezone: true } },
+  interview: { select: { id: true, round: true, startsAt: true, timezone: true, mode: true, link: true } },
   application: {
     select: {
       id: true,
@@ -80,6 +80,7 @@ const FOR_LINK = {
   interview: { select: { round: true, startsAt: true, timezone: true } },
   application: {
     select: {
+      id: true,
       candidate: { select: { removedAt: true } },
       job: { select: { requisition: { select: { title: true, company: { select: { name: true } } } } } },
     },
@@ -237,6 +238,42 @@ export class CandidateFeedbackRequestsRepository {
         tx,
       );
     });
+  }
+
+  /* ---------------------------------------------------------------- the reminder (D6, BR-HIR-064) */
+
+  /** OPEN requests issued before `issuedBefore` with no reminder yet, with their interview and the feedback request
+      emails already sent — the service keeps those whose email carried the current link. */
+  dueForReminder(issuedBefore: Date, take: number) {
+    return this.prisma.candidateFeedbackRequest.findMany({
+      where: {
+        status: 'OPEN',
+        reminderMailAt: null,
+        linkIssuedAt: { lt: issuedBefore },
+        mails: { some: { trigger: 'FEEDBACK_REQUESTED', status: 'SENT' } },
+      },
+      select: {
+        id: true,
+        applicationId: true,
+        linkIssuedAt: true,
+        interview: { select: { round: true, startsAt: true, timezone: true, mode: true, link: true } },
+        mails: {
+          where: { trigger: 'FEEDBACK_REQUESTED', status: 'SENT' },
+          select: { createdAt: true },
+        },
+      },
+      orderBy: { linkIssuedAt: 'asc' },
+      take,
+    });
+  }
+
+  /** Marks the reminder as made — once: false when another run (or a submit, skip or removal) got there first. */
+  async markReminded(id: string): Promise<boolean> {
+    const { count } = await this.prisma.candidateFeedbackRequest.updateMany({
+      where: { id, status: 'OPEN', reminderMailAt: null },
+      data: { reminderMailAt: new Date() },
+    });
+    return count === 1;
   }
 
   /* ---------------------------------------------------------------- the candidate's link (actor = candidate) */

@@ -26,7 +26,8 @@ docs {
   Needs Interviews → Edit. Only a SCHEDULED interview (409 interview.not_scheduled) that has started (409
   interview.not_started, D10). When the job asks for candidate feedback for this round (BR-HIR-060), the same
   transaction makes the request: `candidateFeedback` carries it with the candidate's link, shown once (saved as the
-  runtime variables `feedbackToken` and `feedbackRequestId`); null when the job asks none.
+  runtime variables `feedbackToken` and `feedbackRequestId`); null when the job asks none. `mail` is the Interview
+  feedback request email carrying the link (BR-HIR-064: a DRAFT in the outbox while the rule is Ask; null when off).
 }
 
 tests {

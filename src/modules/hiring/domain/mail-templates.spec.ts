@@ -13,19 +13,20 @@ import {
 } from './mail-templates.js';
 
 describe('BR-HIR-035 built-in email templates', () => {
-  it('has the frontend’s 15 templates, each using only known fields', () => {
-    expect(Object.keys(BUILT_IN_TEMPLATES)).toHaveLength(15);
+  it('has the frontend’s 15 templates and the two feedback emails, each using only known fields', () => {
+    expect(Object.keys(BUILT_IN_TEMPLATES)).toHaveLength(17);
     for (const t of Object.values(BUILT_IN_TEMPLATES)) {
       expect(unknownFields(`${t.subject}\n${t.body}`)).toEqual([]);
     }
   });
 
   it('every merge field has a sample, and only links are private', () => {
-    expect(MAIL_FIELDS).toHaveLength(24);
+    expect(MAIL_FIELDS).toHaveLength(27);
     expect(MAIL_FIELDS.filter((f) => f.marker).map((f) => f.key)).toEqual([
       'onboarding.link',
       'offer.link',
       'docs.link',
+      'feedback.link',
     ]);
   });
 });
@@ -151,5 +152,39 @@ describe('BR-HIR-043 which stage email a pipeline change sends', () => {
     expect(stageMailKey(at('SCREENING'), at('SCREENING', 'WITHDRAWN'))).toBeNull();
     expect(stageMailKey(at('SCREENING', 'ON_HOLD'), at('SCREENING'))).toBeNull();
     expect(stageMailKey(at('SCREENING', 'ON_HOLD'), at('HR_INTERVIEW'))).toBe('HR_INTERVIEW');
+  });
+});
+
+describe('BR-HIR-064 candidate feedback emails', () => {
+  const t = (body: string) => ({ subject: 's', body });
+
+  it('masks the feedback link in the stored text and returns it separately', () => {
+    const r = renderMail(BUILT_IN_TEMPLATES['tpl-feedback']!, {
+      ...sampleValues(),
+      'feedback.link': 'https://hrms.example.com/feedback/abc',
+    });
+    expect(r.body).toContain('[feedback link]');
+    expect(r.body).not.toContain('https://hrms.example.com/feedback/abc');
+    expect(r.links).toEqual({ '[feedback link]': 'https://hrms.example.com/feedback/abc' });
+    expect(r.missing).toEqual([]);
+  });
+
+  it('the reminder carries no link of its own', () => {
+    expect(BUILT_IN_TEMPLATES['tpl-feedback-reminder']!.body).not.toContain('{{feedback.link}}');
+  });
+
+  it('D11: {{feedback.notice}} is never a missing field — left out when the job asks none', () => {
+    const r = renderMail(t('Hi.\n\n{{feedback.notice}}'), {});
+    expect(r.body).toBe('Hi.\n\n');
+    expect(r.missing).toEqual([]);
+    expect(renderMail(t('{{feedback.notice}}'), sampleValues()).body).toMatch(/short form/);
+  });
+
+  it('warns about the feedback link outside the request email, and its last day outside the feedback emails', () => {
+    expect(ruleWarnings('FEEDBACK_REQUESTED', BUILT_IN_TEMPLATES['tpl-feedback']!)).toEqual([]);
+    expect(ruleWarnings('FEEDBACK_REMINDER', BUILT_IN_TEMPLATES['tpl-feedback-reminder']!)).toEqual([]);
+    expect(ruleWarnings('FEEDBACK_REMINDER', t('{{feedback.link}}'))).toHaveLength(1);
+    expect(ruleWarnings('OFFER_SENT', t('{{feedback.linkLastDay}}'))).toHaveLength(1);
+    expect(ruleWarnings('INTERVIEW_SCHEDULED', t('{{feedback.notice}}'))).toEqual([]);
   });
 });

@@ -41,7 +41,7 @@ export class MailSettingsController {
   @ApiOperation({
     summary: 'Email templates',
     description:
-      `Needs Operations → Settings ${WHO} Every template — the 15 built-ins (editable, resettable, never deleted) and ` +
+      `Needs Operations → Settings ${WHO} Every template — the 17 built-ins (editable, resettable, never deleted) and ` +
       'your own — with the stage emails that send each. Also the merge fields (private links show as markers such as ' +
       '[offer link] in the log), the categories and the attachment labels.',
   })

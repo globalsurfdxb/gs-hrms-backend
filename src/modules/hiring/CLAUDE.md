@@ -113,7 +113,11 @@ Before each step, check the frontend for changes since the commit noted in the s
   token in `X-Feedback-Token` (`api/candidate-feedback-link.controller.ts`), 14 days, the same 404 for every dead link,
   answered once under the row lock (BR-HIR-061/062). Answers and remarks only for full access, selected in the query
   (BR-HIR-063) — never widen it to the recruiter, hiring manager or panel. Retention closes requests and blanks remarks
-  (BR-HIR-065). Never audit or log the token, a choice or the remarks. Coming: B4 emails, B5 results.
+  (BR-HIR-065). Never audit or log the token, a choice or the remarks. B4 built (BR-HIR-064): the
+  request email (`FEEDBACK_REQUESTED`, ASK) after complete and resend carries the link; waiting feedback emails are replaced
+  **per request** (`candidate_feedback_request_id`) — never by application, which would kill another round's only copy of
+  its link; the reminder (`FEEDBACK_REMINDER`, OFF, daily 09:15) carries no link and needs the first email sent;
+  `{{feedback.notice}}` is an optional field (never missing). Coming: B5 results.
 - Offers (step 5, `domain/offer.rules.ts`, `OffersRepository.change`): one offer per application (D6); company,
   location and currency come from the requisition, the total is computed — never from the client. Transitions only
   per `OFFER_TRANSITIONS` (BR-HIR-027). No create / send / accept on a CLOSED or FILLED job (D7). The letter comes

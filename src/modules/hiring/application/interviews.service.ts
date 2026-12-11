@@ -175,7 +175,23 @@ export class InterviewsService {
     const saved = await this.interviews.setStatus(before, 'COMPLETED', actor, async (tx) => {
       made.request = await this.feedback.onComplete(tx, before.id, actor);
     });
-    return { ...InterviewResponse.from(saved, viewerOf(user)), candidateFeedback: made.request };
+    const request = made.request;
+    // BR-HIR-064: the feedback request email with the link, after the transaction (never failing it).
+    const mail = request
+      ? await this.feedback.mailRequest(
+          request,
+          saved.application.id,
+          {
+            round: saved.round,
+            startsAt: saved.startsAt,
+            timezone: saved.timezone,
+            mode: saved.mode,
+            link: saved.link,
+          },
+          actor,
+        )
+      : null;
+    return { ...InterviewResponse.from(saved, viewerOf(user)), candidateFeedback: request, mail };
   }
 
   async cancel(id: string, user: AuthUser): Promise<InterviewResponse> {
