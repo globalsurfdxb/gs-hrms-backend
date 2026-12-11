@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsDateString,
   IsISO8601,
   IsInt,
@@ -16,6 +17,7 @@ import {
   Min,
 } from 'class-validator';
 import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
+import { ALL_FEEDBACK_ROUNDS, type FeedbackRound } from '../../domain/candidate-feedback-form.js';
 
 /* BR-HIR-048 (Q14): change a job while DRAFT, OPEN or ON_HOLD. A field left out keeps its value. Title, company,
    department, location, positions, budget and hiring manager stay with the requisition; the recruiter has its own
@@ -92,6 +94,30 @@ export class UpdateJobDto {
   @IsCalendarDay({ message: 'closingDate must be a real date YYYY-MM-DD' })
   @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })
   closingDate?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a20',
+    description:
+      'The candidate feedback form this job asks with (BR-HIR-059); null = none. A newly chosen form must not be ' +
+      'archived; a job keeps an archived form it already had. Affects only interviews completed afterwards.',
+  })
+  @IsOptional()
+  @IsUUID()
+  candidateFeedbackFormId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: ALL_FEEDBACK_ROUNDS,
+    isArray: true,
+    example: ['HR', 'FINAL'],
+    description: 'The interview rounds that ask for feedback (D1); at least one while a form is set.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ALL_FEEDBACK_ROUNDS.length)
+  @IsIn(ALL_FEEDBACK_ROUNDS, { each: true })
+  candidateFeedbackRounds?: FeedbackRound[];
 }
 
 /* BR-HIR-051: reopening a job whose closing date has passed needs a new one (today or later in the location), or the

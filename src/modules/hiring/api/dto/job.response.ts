@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { dayOf } from '../../../../shared/time/calendar-day.js';
+import { ALL_FEEDBACK_ROUNDS, normaliseRounds, type FeedbackRound } from '../../domain/candidate-feedback-form.js';
 import { allowedJobActions, type JobAction } from '../../domain/job.rules.js';
 import type { JobDetailRecord, JobRecord } from '../../infrastructure/jobs.repository.js';
 import { MoneyResponse, PersonRefResponse, person, RefResponse } from './common.response.js';
@@ -40,6 +41,23 @@ export class JobViewerResponse {
       'hiring access on a job with no TA Manager)',
   })
   canChangeRecruiter: boolean;
+}
+
+export class JobFeedbackFormRefResponse {
+  @ApiProperty() id: string;
+  @ApiProperty({ example: 'Interview experience' }) name: string;
+  @ApiProperty({
+    description: 'Archived since it was chosen: kept on this job until changed, not offered for new choices',
+  })
+  archived: boolean;
+}
+
+/** BR-HIR-059: what the job asks the candidate after an interview. */
+export class JobCandidateFeedbackResponse {
+  @ApiProperty({ type: JobFeedbackFormRefResponse, nullable: true, description: 'null = this job asks no feedback' })
+  form: JobFeedbackFormRefResponse | null;
+  @ApiProperty({ enum: ALL_FEEDBACK_ROUNDS, isArray: true, description: 'The rounds that ask, in interview order' })
+  rounds: FeedbackRound[];
 }
 
 /** Candidates on a job: everyone who applied, and those still in the pipeline. */
@@ -85,6 +103,7 @@ export class JobResponse {
   @ApiProperty({ type: JobCandidatesResponse }) candidates: JobCandidatesResponse;
   @ApiProperty() referralEligible: boolean;
   @ApiProperty({ example: '2026-12-15' }) closingDate: string;
+  @ApiProperty({ type: JobCandidateFeedbackResponse }) candidateFeedback: JobCandidateFeedbackResponse;
   @ApiProperty({ enum: JOB_STATUSES }) status: (typeof JOB_STATUSES)[number];
   @ApiProperty({ type: PersonRefResponse }) createdBy: PersonRefResponse;
   @ApiProperty() createdAt: string;
@@ -119,6 +138,16 @@ export class JobResponse {
       candidates: { active: j.applications.length, total: j._count.applications },
       referralEligible: j.referralEligible,
       closingDate: dayOf(j.closingDate),
+      candidateFeedback: {
+        form: j.candidateFeedbackForm
+          ? {
+              id: j.candidateFeedbackForm.id,
+              name: j.candidateFeedbackForm.name,
+              archived: !!j.candidateFeedbackForm.archivedAt,
+            }
+          : null,
+        rounds: normaliseRounds(j.candidateFeedbackRounds ?? []),
+      },
       status: j.status,
       createdBy: person(j.createdBy),
       createdAt: j.createdAt.toISOString(),

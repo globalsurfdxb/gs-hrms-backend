@@ -4,6 +4,7 @@ import {
   assertCanRestore,
   assertNotArchived,
   checkForm,
+  checkJobFeedback,
   type FormInput,
   type QuestionInput,
 } from './candidate-feedback-form.js';
@@ -105,6 +106,39 @@ describe('BR-HIR-058 candidate feedback form life cycle', () => {
     expect(() => assertCanDelete(live, { jobs: 0, requests: 2 })).toThrow(code('candidate_feedback_form.in_use'));
     expect(() => assertCanDelete({ isDefault: true }, { jobs: 0, requests: 0 })).toThrow(
       code('candidate_feedback_form.default'),
+    );
+  });
+});
+
+describe('BR-HIR-059 candidate feedback form on a job', () => {
+  const live = { archivedAt: null };
+  const archived = { archivedAt: new Date() };
+
+  it('keeps the rounds in the interview order, without repeats', () => {
+    expect(checkJobFeedback({ formId: 'f', rounds: ['FINAL', 'HR', 'FINAL'], form: live, formChanged: true })).toEqual({
+      formId: 'f',
+      rounds: ['HR', 'FINAL'],
+    });
+  });
+
+  it('allows no form, with any rounds kept for later', () => {
+    expect(checkJobFeedback({ formId: null, rounds: [], form: null, formChanged: true })).toEqual({
+      formId: null,
+      rounds: [],
+    });
+  });
+
+  it('needs a form that exists, not archived when newly chosen, and at least one round', () => {
+    expect(() => checkJobFeedback({ formId: 'f', rounds: ['HR'], form: null, formChanged: true })).toThrow(
+      code('job.invalid_feedback_form'),
+    );
+    expect(() => checkJobFeedback({ formId: 'f', rounds: ['HR'], form: archived, formChanged: true })).toThrow(
+      code('job.invalid_feedback_form'),
+    );
+    // A job keeps an archived form it already had (D9).
+    expect(checkJobFeedback({ formId: 'f', rounds: ['HR'], form: archived, formChanged: false }).formId).toBe('f');
+    expect(() => checkJobFeedback({ formId: 'f', rounds: [], form: live, formChanged: false })).toThrow(
+      code('job.feedback_rounds_required'),
     );
   });
 });

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { FeedbackRound } from '../domain/candidate-feedback-form.js';
 import { AuditService, type AuditActor } from '../../../core/audit/audit.service.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
 import type { JobStatus, Prisma } from '../../../generated/prisma/client.js';
@@ -23,6 +24,9 @@ export interface JobData {
   recruiterId: string | null;
   taManagerId: string | null;
   status: JobStatus;
+  /** BR-HIR-059: null = no candidate feedback; the rounds that ask, in interview order. */
+  candidateFeedbackFormId: string | null;
+  candidateFeedbackRounds: FeedbackRound[];
 }
 
 export interface JobFilter {
@@ -45,6 +49,8 @@ const JOB = {
   qualifications: true,
   referralEligible: true,
   closingDate: true,
+  candidateFeedbackForm: { select: { id: true, name: true, archivedAt: true } },
+  candidateFeedbackRounds: true,
   createdAt: true,
   updatedAt: true,
   designation: { select: { id: true, title: true } },

@@ -114,6 +114,8 @@ describe('BR-HIR-048 changing a job', () => {
     panelIds: ['b', 'a'],
     referralEligible: true,
     closingDate: '2026-12-31',
+    candidateFeedbackFormId: null,
+    candidateFeedbackRounds: ['SCREENING_CALL', 'TECHNICAL', 'HR', 'FINAL'],
   };
   const open = { status: 'OPEN' as const, filled: 0 };
 
@@ -136,6 +138,16 @@ describe('BR-HIR-048 changing a job', () => {
     expect(() => applyJobEdit({ status: 'CLOSED', filled: 0 }, before, { expMax: 7 })).toThrow(/closed job/);
     expect(() => applyJobEdit({ status: 'FILLED', filled: 1 }, before, { expMax: 7 })).toThrow(/filled job/);
     expect(() => applyJobEdit({ status: 'ON_HOLD', filled: 0 }, before, { expMax: 7 })).not.toThrow();
+  });
+
+  it('BR-HIR-059: names a change of the candidate feedback form or its rounds; the same rounds reordered are no change', () => {
+    const r = applyJobEdit(open, before, { candidateFeedbackFormId: 'f1', candidateFeedbackRounds: ['FINAL', 'HR'] });
+    expect(r.changed).toEqual(['candidateFeedbackFormId', 'candidateFeedbackRounds']);
+    expect(r.after.candidateFeedbackRounds).toEqual(['HR', 'FINAL']);
+    expect(r.history).toBe('Details changed: candidate feedback form, candidate feedback rounds');
+    expect(
+      applyJobEdit(open, before, { candidateFeedbackRounds: ['FINAL', 'HR', 'TECHNICAL', 'SCREENING_CALL'] }).changed,
+    ).toEqual([]);
   });
 
   it('keeps the designation once someone was hired on the job', () => {

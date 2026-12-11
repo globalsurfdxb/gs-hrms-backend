@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsISO8601,
   IsInt,
   IsOptional,
@@ -15,6 +16,7 @@ import {
   Min,
 } from 'class-validator';
 import { IsCalendarDay } from '../../../../shared/time/is-calendar-day.decorator.js';
+import { ALL_FEEDBACK_ROUNDS, type FeedbackRound } from '../../domain/candidate-feedback-form.js';
 
 /* Title, company, department, location, positions, budget and hiring manager come from the requisition.
    Code, status history and filled count are set by the server. */
@@ -85,6 +87,31 @@ export class CreateJobDto {
   @IsCalendarDay({ message: 'closingDate must be a real date YYYY-MM-DD' })
   @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })
   closingDate: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a20',
+    description:
+      'The candidate feedback form this job asks with after an interview (BR-HIR-059; GET /hiring/candidate-feedback/forms/options). ' +
+      'Left out = the default form (none when there is no default); null = no feedback for this job. Not an archived form.',
+  })
+  @IsOptional()
+  @IsUUID()
+  candidateFeedbackFormId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: ALL_FEEDBACK_ROUNDS,
+    isArray: true,
+    example: ['HR', 'FINAL'],
+    description:
+      'The interview rounds that ask for feedback (D1); at least one while a form is set. Left out = every round.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ALL_FEEDBACK_ROUNDS.length)
+  @IsIn(ALL_FEEDBACK_ROUNDS, { each: true })
+  candidateFeedbackRounds?: FeedbackRound[];
 
   @ApiPropertyOptional({ example: true, description: 'true = OPEN now; false/omitted = DRAFT' })
   @IsOptional()
