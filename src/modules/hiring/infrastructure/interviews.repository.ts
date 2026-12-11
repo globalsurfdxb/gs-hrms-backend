@@ -6,6 +6,7 @@ import { conflict } from '../../../shared/errors/app-error.js';
 import type { PipelineChange } from '../domain/application.rules.js';
 import type { HiringScope } from '../domain/job-scope.js';
 import { ApplicationsRepository } from './applications.repository.js';
+import { panelAccessCutoff } from '../domain/candidate-retention.js';
 import { applicationInScope } from './job-scope.where.js';
 import { PERSON } from './requisitions.repository.js';
 
@@ -78,6 +79,22 @@ const upcomingAt = (now: Date): Prisma.InterviewWhereInput => ({ status: 'SCHEDU
 const inLocation = (locationId: string): Prisma.InterviewWhereInput => ({
   application: { job: { requisition: { locationId } } },
 });
+
+/** BR-HIR-056 (Q10, decided 2026-12-11): a panelist sees a candidate through an interview they are on that was not
+    cancelled, on an application that is still open, on hold, or ended (rejected, withdrawn, hired) less than 30 days
+    ago — the ending is the application's latest stage change, so "a change in the last 30 days" covers it. */
+const panelAccess = (employeeId: string, now: Date) => {
+  const mine = { status: { not: 'CANCELLED' }, panel: { some: { employeeId } } } satisfies Prisma.InterviewWhereInput;
+  const onPanel = {
+    interviews: { some: mine },
+    OR: [
+      { exit: null, stage: { not: 'HIRED' } },
+      { exit: 'ON_HOLD' },
+      { history: { some: { at: { gte: panelAccessCutoff(now) } } } },
+    ],
+  } satisfies Prisma.ApplicationWhereInput;
+  return { mine, onPanel };
+};
 
 /* The only place the hiring module touches Prisma for interviews. Reads go through the BR-HIR-022 scope of the
    application behind the interview; writes run in a transaction with their audit row (and, when scheduling moves the
@@ -196,7 +213,7 @@ export class InterviewsRepository {
       candidateForPanelist); null when they are not on any interview of the candidate. */
   cvForPanelist(id: string, employeeId: string) {
     return this.prisma.candidate.findFirst({
-      where: { id, applications: { some: { interviews: { some: { panel: { some: { employeeId } } } } } } },
+      where: { id, removedAt: null, applications: { some: panelAccess(employeeId, new Date()).onPanel } },
       select: { cvFile: true },
     });
   }
@@ -204,10 +221,9 @@ export class InterviewsRepository {
   /** BR-HIR-049: a candidate the employee interviews (on the panel of any of their interviews), read-only. Only the
       applications and interviews the employee is on; no contact details, salary, source, notes or stage history. */
   candidateForPanelist(id: string, employeeId: string) {
-    const mine = { panel: { some: { employeeId } } } satisfies Prisma.InterviewWhereInput;
-    const onPanel = { interviews: { some: mine } } satisfies Prisma.ApplicationWhereInput;
+    const { mine, onPanel } = panelAccess(employeeId, new Date());
     return this.prisma.candidate.findFirst({
-      where: { id, applications: { some: onPanel } },
+      where: { id, removedAt: null, applications: { some: onPanel } },
       select: {
         id: true,
         name: true,

@@ -33,6 +33,7 @@ import { CurrentUser } from '../../../core/auth/current-user.decorator.js';
 import { ApiErrors } from '../../../core/http/api-docs.js';
 import { RequirePermission } from '../../../core/iam/access.decorators.js';
 import { PERMISSIONS } from '../../../core/iam/permission-catalog.js';
+import { CandidateRetentionService } from '../application/candidate-retention.service.js';
 import { CandidatesService } from '../application/candidates.service.js';
 import { ApplicationDetailResponse } from './dto/application.response.js';
 import { ApplyToJobDto, CandidateNoteDto, CandidateTagsDto } from './dto/candidate-actions.dto.js';
@@ -60,7 +61,10 @@ const SCOPE =
 @ApiCookieAuth()
 @Controller('hiring/candidates')
 export class CandidatesController {
-  constructor(private readonly candidates: CandidatesService) {}
+  constructor(
+    private readonly candidates: CandidatesService,
+    private readonly retention: CandidateRetentionService,
+  ) {}
 
   @RequirePermission(FEATURE)
   @Get()
@@ -260,5 +264,26 @@ export class CandidatesController {
   @ApiErrors(400, 401, 403, 404, 502, 503)
   removeCv(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @Req() req: HrmsRequest) {
     return this.candidates.removeCv(id, user, req.ip);
+  }
+
+  @RequirePermission(FEATURE, 'delete')
+  @Post(':id/remove-data')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Remove a candidate’s personal data (on request)',
+    description:
+      `Needs Candidates → Delete and full hiring access (Jobs and Requisitions → View; else 403). ${SCOPE} Q10: what ` +
+      'the daily retention job does 12 months after the last activity, now — for a candidate who asked. The candidate ' +
+      'becomes "Removed candidate": name, contact details, city, company, title, salaries, visa, CV file, links, tags, ' +
+      'notes, stage notes, interview notes, referee details, offer signature and letter text and their emails are ' +
+      'cleared; applications and offers stay so jobs and reports still count them. Cannot be undone. 409 ' +
+      'candidate.hired (hired: the data belongs to the employee record), candidate.in_process (an application in ' +
+      'progress or on hold), candidate.removed. Audited (candidate.data_removed, counts only).',
+  })
+  @ApiOkResponse({ type: CandidateDetailResponse, description: 'The removed candidate, read-only' })
+  @ApiErrors(400, 401, 403, 404, 409, 502, 503)
+  async removeData(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @Req() req: HrmsRequest) {
+    await this.retention.removeNow(id, user, req.ip);
+    return this.candidates.get(id, user);
   }
 }

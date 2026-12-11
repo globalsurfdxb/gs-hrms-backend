@@ -47,7 +47,12 @@ describe('Candidates API', () => {
 
     const audit = await w.prisma.auditLog.findFirstOrThrow({ where: { entityType: 'candidate', entityId: c.id } });
     expect(audit.action).toBe('candidate.created');
-    expect(audit.after).toMatchObject({ currentSalary: 'set', expectedSalary: 'set' });
+    // Q10: field names only — nothing personal outlives a removal in the append-only audit log.
+    expect(audit.after).toMatchObject({
+      fields: expect.arrayContaining(['name', 'email', 'currentSalary']),
+      source: 'LINKEDIN',
+    });
+    expect(JSON.stringify(audit.after)).not.toContain(c.email);
     expect(JSON.stringify(audit.after)).not.toContain('9000');
 
     // Viewing a record with salary is audited.

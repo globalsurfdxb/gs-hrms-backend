@@ -345,6 +345,7 @@ export class MailRepository {
         name: true,
         email: true,
         locationId: true,
+        removedAt: true,
         applications: {
           where: applicationInScope(scope),
           select: { id: true },
