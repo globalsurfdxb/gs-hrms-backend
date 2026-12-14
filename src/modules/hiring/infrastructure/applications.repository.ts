@@ -84,6 +84,8 @@ const DAY = 86_400_000;
 
 /* The only place the hiring module touches Prisma for applications. Every pipeline change appends a stage-history
    line and an audit row in one transaction, guarded against concurrent moves (409). */
+type Tx = Prisma.TransactionClient;
+
 @Injectable()
 export class ApplicationsRepository {
   constructor(
@@ -167,34 +169,40 @@ export class ApplicationsRepository {
   /** BR-HIR-008: a new application at APPLIED with its first history line. */
   create(candidateId: string, jobId: string, actor: AuditActor) {
     return this.prisma.$transaction(async (tx) => {
-      const { id } = await tx.application
-        .create({
-          data: {
-            candidateId,
-            jobId,
-            createdById: actor.id!,
-            history: { create: { ...appliedHistory, actorId: actor.id, actorLabel: actor.label } },
-          },
-          select: { id: true },
-        })
-        .catch((e: unknown) => {
-          if ((e as { code?: string }).code === 'P2002') {
-            throw conflict('application.already_applied', 'This candidate has already applied to this job');
-          }
-          throw e;
-        });
-      await this.audit.record(
-        {
-          ...AUDIT,
-          actor,
-          action: 'application.created',
-          entityId: id,
-          after: { candidateId, jobId, stage: 'APPLIED' },
-        },
-        tx,
-      );
+      const id = await this.createIn(tx, candidateId, jobId, actor);
       return tx.application.findUniqueOrThrow({ where: { id }, select: APPLICATION_DETAIL });
     });
+  }
+
+  /** `create` in the caller's transaction (accepting an application from the careers page, B2b); returns the id. */
+  async createIn(tx: Tx, candidateId: string, jobId: string, actor: AuditActor): Promise<string> {
+    const { id } = await tx.application
+      .create({
+        data: {
+          candidateId,
+          jobId,
+          createdById: actor.id!,
+          history: { create: { ...appliedHistory, actorId: actor.id, actorLabel: actor.label } },
+        },
+        select: { id: true },
+      })
+      .catch((e: unknown) => {
+        if ((e as { code?: string }).code === 'P2002') {
+          throw conflict('application.already_applied', 'This candidate has already applied to this job');
+        }
+        throw e;
+      });
+    await this.audit.record(
+      {
+        ...AUDIT,
+        actor,
+        action: 'application.created',
+        entityId: id,
+        after: { candidateId, jobId, stage: 'APPLIED' },
+      },
+      tx,
+    );
+    return id;
   }
 
   /** Applies a pipeline change (BR-HIR-009) with its history line and audit row. */

@@ -1,0 +1,22 @@
+meta {
+  name: Download application CV
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/hiring/inbound-applications/{{inboundId}}/cv
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Candidates → View (scoped). The CV of the application in `inboundId`, only once the malware scan passed it —
+  409 file.scan_pending while it is checked, 409 file.infected after it was deleted. Audited (file.downloaded).
+}
+
+tests {
+  test("the file (200) — or 409 while it is not clean", function () {
+    expect([200, 409]).to.include(res.status);
+  });
+}

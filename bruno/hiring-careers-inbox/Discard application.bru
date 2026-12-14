@@ -1,0 +1,27 @@
+meta {
+  name: Discard application
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/hiring/inbound-applications/{{inboundId}}/discard
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Candidates → Add (scoped). BR-HIR-069: a NEW application is not taken forward; it is deleted later with its CV
+  (D9). 409 inbound.decided once accepted or discarded.
+}
+
+tests {
+  test("discarded (200), or already decided (409)", function () {
+    expect([200, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.status).to.equal("DISCARDED");
+  });
+}

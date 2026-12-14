@@ -83,6 +83,7 @@ model Employee {
   candidatesCreated                Candidate[]                    @relation("CandidateCreatedBy")
   candidateNotes                   CandidateNote[]                @relation("CandidateNoteAuthor")
   applicationsCreated              Application[]                  @relation("ApplicationCreatedBy")
+  inboundApplicationsDecided       InboundApplication[]           @relation("InboundApplicationDecidedBy")
   stageChanges                     StageChange[]                  @relation("StageChangeActor")
   interviewPanels                  InterviewPanelMember[]         @relation("InterviewPanel")
   interviewsScheduled              Interview[]                    @relation("InterviewScheduledBy")

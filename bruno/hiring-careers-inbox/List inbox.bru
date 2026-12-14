@@ -1,0 +1,30 @@
+meta {
+  name: List inbox
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/hiring/inbound-applications?status=NEW
+  body: none
+  auth: none
+}
+
+docs {
+  Needs Candidates → View; without full hiring access only applications to your own jobs (BR-HIR-022). BR-HIR-069:
+  applications from the careers page, newest first, NEW by default (also ACCEPTED, DISCARDED; ?jobId= for one job).
+  Each shows the CV's malware scan and, for NEW ones, a candidate on file with the same email or phone (D5). Saves the
+  first one's id as `inboundId` (send "Hiring · Careers page → Apply for a job" first).
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length) bru.setEnvVar("inboundId", res.body.items[0].id);
+}
+
+tests {
+  test("the inbox (200)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body).to.have.property("items");
+    expect(res.body).to.have.property("total");
+  });
+}

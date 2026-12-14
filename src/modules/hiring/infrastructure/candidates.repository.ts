@@ -224,6 +224,33 @@ export class CandidatesRepository {
     });
   }
 
+  /** The CV of an accepted careers page application (B2b), in the caller's transaction: only when the candidate has
+      none (D5 — an existing candidate's details are never overwritten). `record` writes the file's row; returns
+      false, writing nothing, when the candidate already has a CV. */
+  async attachCvIfNoneIn(
+    tx: Tx,
+    id: string,
+    record: (tx: Tx) => Promise<StoredFile>,
+    actor: AuditActor,
+  ): Promise<boolean> {
+    const [row] = await tx.$queryRaw<{ cv_file_id: string | null }[]>`
+      SELECT cv_file_id FROM candidates WHERE id = ${id}::uuid FOR UPDATE`;
+    if (!row || row.cv_file_id) return false;
+    const file = await record(tx);
+    await tx.candidate.update({ where: { id }, data: { cvFileId: file.id, cvName: file.originalName } });
+    await this.audit.record(
+      {
+        ...AUDIT,
+        actor,
+        action: 'candidate.cv_uploaded',
+        entityId: id,
+        after: { fileId: file.id, sizeBytes: file.sizeBytes, from: 'careers_page' },
+      },
+      tx,
+    );
+    return true;
+  }
+
   /** BR-HIR-053: removes the CV (locked as above); the file row and bytes go last. 404 candidate_cv.not_found when
       there is none. */
   clearCv(id: string, scope: HiringScope, remove: (tx: Tx, file: StoredFile) => Promise<void>, actor: AuditActor) {
@@ -286,35 +313,51 @@ export class CandidatesRepository {
   /** Adds the candidate with their consent time, the first note and, when jobId is given, the application. */
   create(data: CandidateData, note: string | null, jobId: string | null, actor: AuditActor, scope: HiringScope) {
     return this.prisma.$transaction(async (tx) => {
-      const { id } = await tx.candidate
-        .create({
-          data: { ...data, consentGivenAt: new Date(), createdById: actor.id! },
-          select: { id: true },
-        })
-        .catch(uniqueEmail);
-      if (note) await tx.candidateNote.create({ data: { candidateId: id, text: note, authorId: actor.id! } });
-      if (jobId) {
-        await tx.application.create({
-          data: {
-            candidateId: id,
-            jobId,
-            createdById: actor.id!,
-            history: { create: { ...appliedHistory, actorId: actor.id, actorLabel: actor.label } },
-          },
-        });
-      }
-      await this.audit.record(
-        {
-          ...AUDIT,
-          actor,
-          action: 'candidate.created',
-          entityId: id,
-          after: auditable(data, jobId),
-        },
-        tx,
-      );
+      const { id } = await this.createIn(tx, data, note, jobId, actor);
       return tx.candidate.findUniqueOrThrow({ where: { id }, select: detailSelect(scope) });
     });
+  }
+
+  /** `create` in the caller's transaction (accepting an application from the careers page, B2b). `consentGivenAt`:
+      when the candidate consented (the apply form's time), else now. */
+  async createIn(
+    tx: Tx,
+    data: CandidateData,
+    note: string | null,
+    jobId: string | null,
+    actor: AuditActor,
+    consentGivenAt = new Date(),
+  ): Promise<{ id: string; applicationId: string | null }> {
+    const { id } = await tx.candidate
+      .create({
+        data: { ...data, consentGivenAt, createdById: actor.id! },
+        select: { id: true },
+      })
+      .catch(uniqueEmail);
+    if (note) await tx.candidateNote.create({ data: { candidateId: id, text: note, authorId: actor.id! } });
+    let applicationId: string | null = null;
+    if (jobId) {
+      ({ id: applicationId } = await tx.application.create({
+        data: {
+          candidateId: id,
+          jobId,
+          createdById: actor.id!,
+          history: { create: { ...appliedHistory, actorId: actor.id, actorLabel: actor.label } },
+        },
+        select: { id: true },
+      }));
+    }
+    await this.audit.record(
+      {
+        ...AUDIT,
+        actor,
+        action: 'candidate.created',
+        entityId: id,
+        after: auditable(data, jobId),
+      },
+      tx,
+    );
+    return { id, applicationId };
   }
 
   setTags(before: CandidateDetailRecord, tags: string[], actor: AuditActor, scope: HiringScope) {

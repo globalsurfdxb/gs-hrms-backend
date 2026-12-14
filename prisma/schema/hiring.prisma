@@ -290,6 +290,8 @@ model Candidate {
   cvFile       StoredFile?     @relation("CandidateCv", fields: [cvFileId], references: [id], onDelete: Restrict)
   notes        CandidateNote[]
   applications Application[]
+  /// Careers page applications HR accepted into this candidate (B2b).
+  inboundApplications InboundApplication[]
   mails        MailMessage[]
 
   @@index([phoneKey])
@@ -332,6 +334,8 @@ model Application {
   job                       Job                        @relation(fields: [jobId], references: [id], onDelete: Restrict)
   createdBy                 Employee                   @relation("ApplicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   history                   StageChange[]
+  /// The careers page application this one came from, when HR accepted it from the inbox (B2b).
+  inboundApplication        InboundApplication?
   interviews                Interview[]
   docRequest                DocRequest?
   candidateFeedbackRequests CandidateFeedbackRequest[]
@@ -1123,12 +1127,23 @@ model InboundApplication {
   /// The version of the privacy notice and consent text the form showed.
   consentVersion  String                   @map("consent_version")
   status          InboundApplicationStatus @default(NEW)
+  /// Set on accept (B2b, BR-HIR-069): the candidate (new, or the existing one it matched) and the application made.
+  candidateId     String?                  @map("candidate_id") @db.Uuid
+  applicationId   String?                  @unique @map("application_id") @db.Uuid
+  /// Who accepted or discarded it, and when (CHECK: set exactly when not NEW).
+  decidedById     String?                  @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?                @map("decided_at") @db.Timestamptz(3)
   createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  job    Job        @relation(fields: [jobId], references: [id], onDelete: Restrict)
-  cvFile StoredFile @relation(fields: [cvFileId], references: [id], onDelete: Restrict)
+  job         Job          @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  cvFile      StoredFile   @relation(fields: [cvFileId], references: [id], onDelete: Restrict)
+  candidate   Candidate?   @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  decidedBy   Employee?    @relation("InboundApplicationDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
 
   @@index([jobId, status, createdAt])
   @@index([email, createdAt])
+  @@index([candidateId])
+  @@index([decidedById])
   @@map("inbound_applications")
 }

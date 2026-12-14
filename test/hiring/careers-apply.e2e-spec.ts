@@ -6,45 +6,15 @@ vi.hoisted(() => {
   process.env['TRUST_PROXY_HOPS'] = '1';
 });
 
-import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
-import { createServer, type AddressInfo, type Server } from 'node:net';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { PrismaService } from '../../src/core/database/prisma.service.js';
 import { CAREERS_CONSENT_VERSION } from '../../src/modules/hiring/domain/careers-apply.js';
 import { createTestApp, ORIGIN } from '../app.js';
+import { careersStandIns } from '../careers-stand-ins.js';
 import { PDF, removeStoredFile, storedFileExists } from '../files.js';
 import { hiringWorld } from './hiring-fixtures.js';
 
-/** A stand-in clamd: FOUND when the streamed bytes hold "EVIL", otherwise OK. */
-function fakeClamd(): Promise<Server> {
-  const server = createServer((socket) => {
-    let buf = Buffer.alloc(0);
-    socket.on('data', (data: Buffer) => {
-      buf = Buffer.concat([buf, data]);
-      if (buf.subarray(buf.length - 4).readUInt32BE(0) !== 0) return;
-      socket.end(buf.includes('EVIL') ? 'stream: Fake.Evil FOUND\0' : 'stream: OK\0');
-    });
-  });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
-
-/** A stand-in for Cloudflare's siteverify: success only for the token "good" sent with the test secret. */
-function fakeTurnstile(): Promise<HttpServer> {
-  const server = createHttpServer((req, res) => {
-    let body = '';
-    req.on('data', (c: Buffer) => (body += c.toString()));
-    req.on('end', () => {
-      const form = new URLSearchParams(body);
-      const success = form.get('secret') === 'test-secret' && form.get('response') === 'good';
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ success }));
-    });
-  });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
-
-const port = (s: Server | HttpServer) => (s.address() as AddressInfo).port;
 const DOCX = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00]);
 
 /* Applying on the public careers page (job distribution B2a, BR-HIR-068), with a stand-in ClamAV and Turnstile. Each
@@ -53,8 +23,7 @@ describe('Careers page — applying (public)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let w: Awaited<ReturnType<typeof hiringWorld>>;
-  let clamd: Server;
-  let turnstile: HttpServer;
+  let standIns: Awaited<ReturnType<typeof careersStandIns>>;
   let job: { id: string; code: string };
   let ipNo = 10;
   const unique = () => `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
@@ -92,11 +61,7 @@ describe('Careers page — applying (public)', () => {
   const stored = (email: string) => prisma.inboundApplication.findMany({ where: { email }, include: { cvFile: true } });
 
   beforeAll(async () => {
-    clamd = await fakeClamd();
-    turnstile = await fakeTurnstile();
-    process.env['CLAMAV_URL'] = `tcp://127.0.0.1:${port(clamd)}`;
-    process.env['TURNSTILE_SECRET_KEY'] = 'test-secret';
-    process.env['TURNSTILE_VERIFY_URL'] = `http://127.0.0.1:${port(turnstile)}/siteverify`;
+    standIns = await careersStandIns();
     process.env['TRUST_PROXY_HOPS'] = '1';
     app = await createTestApp();
     prisma = app.get(PrismaService);
@@ -104,8 +69,7 @@ describe('Careers page — applying (public)', () => {
     job = await w.job();
   });
   afterAll(async () => {
-    for (const key of ['CLAMAV_URL', 'TURNSTILE_SECRET_KEY', 'TURNSTILE_VERIFY_URL', 'TRUST_PROXY_HOPS'])
-      delete process.env[key];
+    delete process.env['TRUST_PROXY_HOPS'];
     const rows = await prisma.inboundApplication.findMany({
       where: { email: { startsWith: 'apply.' } },
       include: { cvFile: true },
@@ -114,8 +78,7 @@ describe('Careers page — applying (public)', () => {
     for (const r of rows) await removeStoredFile(r.cvFile.storageKey);
     await prisma.storedFile.deleteMany({ where: { id: { in: rows.map((r) => r.cvFileId) } } });
     await app.close();
-    await new Promise<void>((done) => clamd.close(() => done()));
-    await new Promise<void>((done) => turnstile.close(() => done()));
+    await standIns.stop();
   });
 
   it('says on the job page that applying is open', async () => {
