@@ -137,6 +137,10 @@ model Job {
   expMax                  Int              @map("exp_max")
   qualifications          String           @default("")
   referralEligible        Boolean          @default(true) @map("referral_eligible")
+  /// Shown on the public careers page while OPEN and before the closing date (Q29, BR-HIR-067). Jobs made before the
+  /// careers page start unlisted; a new job is listed unless HR turns it off (D3). Partial index jobs_careers_idx
+  /// (OPEN and listed, by closing date) is in the migration.
+  listed                  Boolean          @default(false)
   closingDate             DateTime         @map("closing_date") @db.Date
   /// Runs the job. Empty while a job handed to the Talent Acquisition Manager waits for them to choose (BR-HIR-021).
   recruiterId             String?          @map("recruiter_id") @db.Uuid

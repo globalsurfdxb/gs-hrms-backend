@@ -83,6 +83,16 @@ export class CreateJobDto {
   @IsBoolean()
   referralEligible?: boolean;
 
+  @ApiPropertyOptional({
+    example: true,
+    default: true,
+    description:
+      'Show the job on the public careers page while it is open and before its closing date (BR-HIR-067). Left out = shown.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  listed?: boolean;
+
   @ApiProperty({ example: '2026-12-15', description: 'YYYY-MM-DD' })
   @IsCalendarDay({ message: 'closingDate must be a real date YYYY-MM-DD' })
   @IsISO8601({ strict: true }, { message: 'closingDate must be a real date' })

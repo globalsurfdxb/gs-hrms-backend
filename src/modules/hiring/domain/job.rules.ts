@@ -129,6 +129,8 @@ export interface JobEditable {
   /** Sorted, so the same people in another order is no change. */
   panelIds: string[];
   referralEligible: boolean;
+  /** BR-HIR-067: shown on the public careers page while OPEN and before the closing date. */
+  listed: boolean;
   /** YYYY-MM-DD */
   closingDate: string;
   /** BR-HIR-059: the candidate feedback form (null = none) and the rounds that ask, in interview order. */
@@ -147,6 +149,7 @@ const JOB_FIELD_LABEL: Record<keyof JobEditable, string> = {
   qualifications: 'qualifications',
   panelIds: 'interviewers',
   referralEligible: 'referral eligibility',
+  listed: 'careers page listing',
   closingDate: 'closing date',
   candidateFeedbackFormId: 'candidate feedback form',
   candidateFeedbackRounds: 'candidate feedback rounds',
@@ -181,6 +184,7 @@ export function applyJobEdit(
     qualifications: e.qualifications === undefined ? before.qualifications : e.qualifications.trim(),
     panelIds: [...checked.panelIds].sort(),
     referralEligible: e.referralEligible ?? before.referralEligible,
+    listed: e.listed ?? before.listed,
     closingDate: e.closingDate ?? before.closingDate,
     candidateFeedbackFormId:
       e.candidateFeedbackFormId === undefined ? before.candidateFeedbackFormId : e.candidateFeedbackFormId,

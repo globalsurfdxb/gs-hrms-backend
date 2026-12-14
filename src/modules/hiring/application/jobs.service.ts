@@ -141,6 +141,8 @@ export class JobsService {
         expMax: input.expMax,
         qualifications: dto.qualifications?.trim() ?? '',
         referralEligible: dto.referralEligible ?? true,
+        // D3: a new job is on the careers page unless HR turns it off; it shows only while OPEN.
+        listed: dto.listed ?? true,
         closingDate: dateOfDay(dto.closingDate),
         recruiterId: handOver ? null : dto.recruiterId!,
         taManagerId: taManager?.id ?? null,
@@ -172,6 +174,7 @@ export class JobsService {
       qualifications: before.qualifications,
       panelIds: before.panel.map((p) => p.employee.id),
       referralEligible: before.referralEligible,
+      listed: before.listed,
       closingDate: before.closingDate.toISOString().slice(0, 10),
       candidateFeedbackFormId: before.candidateFeedbackForm?.id ?? null,
       candidateFeedbackRounds: before.candidateFeedbackRounds,

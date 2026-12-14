@@ -1,0 +1,29 @@
+meta {
+  name: List careers jobs
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/public/careers
+  body: none
+  auth: none
+}
+
+docs {
+  Public — no sign-in (run "zz-session → Sign out" to try it as a job seeker). BR-HIR-067: every job that is OPEN,
+  listed by HR ("listed" on the job) and not past its closing date, newest first. Optional `?locationId=`.
+  Only public fields: title, company, department, location, employment type, experience, closing date — never the
+  budget or any names. 60 requests a minute per IP; cacheable for a minute.
+}
+
+tests {
+  test("open jobs (200)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.jobs).to.be.an("array");
+    for (const j of res.body.jobs) {
+      expect(j).to.not.have.property("budgetMin");
+      expect(j).to.not.have.property("recruiter");
+    }
+  });
+}
