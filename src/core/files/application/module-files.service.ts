@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto';
 import type { FilePurpose, Prisma, StoredFile } from '../../../generated/prisma/client.js';
 import { FILE_STORES, type FileStores, type StorageProviderName } from '../infrastructure/file-storage.js';
 import { FilesRepository, type FileAuditContext } from '../infrastructure/files.repository.js';
-import type { CheckedUpload } from './file-rules.js';
+import { assertServable, type CheckedUpload } from './file-rules.js';
+import { FileScanService } from './file-scan.service.js';
 
 export {
+  assertServable,
   checkUpload,
   MAX_FILE_BYTES,
   type CheckedUpload,
@@ -34,7 +36,8 @@ type Tx = Prisma.TransactionClient;
      transaction fails;
    - delete: `remove` as the last step of the module's transaction — the row and its audit row, then the bytes; if the
      bytes cannot be deleted the transaction rolls back and nothing changes (deleting again is safe);
-   - read: `read` (bytes, then a download audit row). */
+   - read: `read` (bytes, then a download audit row) — refused while a malware scan is pending or found malware;
+   - scan: `record` with `scan: true` saves the file PENDING; call `requestScan` after the transaction commits. */
 @Injectable()
 export class ModuleFilesService {
   private readonly log = new Logger(ModuleFilesService.name);
@@ -42,6 +45,7 @@ export class ModuleFilesService {
   constructor(
     private readonly files: FilesRepository,
     @Inject(FILE_STORES) private readonly stores: FileStores,
+    private readonly scans: FileScanService,
   ) {}
 
   /** Writes checked bytes to the current store under a new id (503 file.storage_disabled when none is set up). */
@@ -62,8 +66,14 @@ export class ModuleFilesService {
   record(
     tx: Tx,
     file: PendingFile,
-    /** uploadedById is null only for a candidate's PREOFFER_DOCUMENT (uploaded on their link; CHECK in the database). */
-    meta: { purpose: ModuleFilePurpose; ownerEmployeeId: string | null; uploadedById: string | null },
+    /** uploadedById is null only for a candidate's PREOFFER_DOCUMENT (uploaded on their link; CHECK in the database).
+        `scan`: a file taken from anyone — saved PENDING, served once ClamAV passes it (call `requestScan`). */
+    meta: {
+      purpose: ModuleFilePurpose;
+      ownerEmployeeId: string | null;
+      uploadedById: string | null;
+      scan?: boolean;
+    },
     ctx: FileAuditContext,
   ): Promise<StoredFile> {
     return this.files.createIn(
@@ -78,6 +88,7 @@ export class ModuleFilesService {
         originalName: file.originalName,
         contentType: file.contentType,
         sizeBytes: file.sizeBytes,
+        ...(meta.scan ? { scanStatus: 'PENDING' as const } : {}),
       },
       ctx,
     );
@@ -93,7 +104,14 @@ export class ModuleFilesService {
       );
   }
 
+  /** Queues the malware scan of a file recorded with `scan: true`. Call after the transaction committed. */
+  requestScan(fileId: string): Promise<void> {
+    return this.scans.request(fileId);
+  }
+
+  /** 409 file.scan_pending while the scan has not passed the file; 409 file.infected once it found malware. */
   async read(file: StoredFile, ctx: FileAuditContext): Promise<Buffer> {
+    assertServable(file);
     const bytes = await this.stores.of(file.provider).get(file.storageKey);
     await this.files.recordDownload(file, ctx);
     return bytes;

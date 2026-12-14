@@ -56,6 +56,11 @@ export const envSchema = z
     DROPBOX_APP_KEY: z.string().optional(),
     DROPBOX_APP_SECRET: z.string().optional(),
     DROPBOX_REFRESH_TOKEN: z.string().optional(),
+    /** Malware scanner (ClamAV clamd, docs/files.md): `tcp://host:3310`. Not set = files that need a scan stay pending. */
+    CLAMAV_URL: z
+      .string()
+      .regex(/^(tcp:\/\/[^\s/]+:\d+)?$/, 'must look like tcp://host:3310')
+      .optional(),
     /** Outgoing mail (core/mail). Locally Mailpit: smtp://localhost:1025. Not set = sending is off (mail.not_configured). */
     SMTP_URL: z.string().optional(),
     /** Background jobs: pg-boss (default) or inline — run at once inside the request; e2e tests only. */
@@ -69,6 +74,7 @@ export const envSchema = z
     ENTRA_TENANT_ID: e.ENTRA_TENANT_ID || undefined,
     ENTRA_CLIENT_ID: e.ENTRA_CLIENT_ID || undefined,
     ENTRA_CLIENT_SECRET: e.ENTRA_CLIENT_SECRET || undefined,
+    CLAMAV_URL: e.CLAMAV_URL || undefined,
   }))
   .superRefine((e, ctx) => {
     if (e.FILE_STORAGE_PROVIDER === 'dropbox') {

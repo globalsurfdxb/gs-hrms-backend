@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { FilePurpose, Prisma, StoredFile } from '../../../generated/prisma/client.js';
-import { AuditService, type AuditActor } from '../../audit/audit.service.js';
+import { AuditService, SYSTEM_ACTOR, type AuditActor } from '../../audit/audit.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
 
 /** Frontend audit module of each kind of file. */
@@ -64,6 +64,7 @@ export class FilesRepository {
           ownerEmployeeId: file.ownerEmployeeId,
           sizeBytes: file.sizeBytes,
           contentType: file.contentType,
+          ...(file.scanStatus === 'PENDING' ? { scanStatus: file.scanStatus } : {}),
         },
         ip: ctx.ip,
       },
@@ -116,6 +117,54 @@ export class FilesRepository {
       );
     }
     return files.length;
+  }
+
+  findForScan(id: string) {
+    return this.prisma.storedFile.findUnique({ where: { id } });
+  }
+
+  /** Files still waiting for a scan that were saved before `before` (the sweep), oldest first. */
+  async pendingScan(before: Date, limit: number): Promise<string[]> {
+    const rows = await this.prisma.storedFile.findMany({
+      where: { scanStatus: 'PENDING', createdAt: { lt: before } },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
+  /** Records ClamAV's answer on a PENDING file with its audit row (as the system); for an infected file
+      `deleteBytes` runs last in the same transaction, so the bytes and the status go together. False when the file is
+      gone or no longer PENDING (scanned already). */
+  markScanned(
+    file: StoredFile,
+    verdict: { clean: true } | { clean: false; signature: string },
+    deleteBytes: () => Promise<void>,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.storedFile.updateMany({
+        where: { id: file.id, scanStatus: 'PENDING' },
+        data: { scanStatus: verdict.clean ? 'CLEAN' : 'INFECTED', scannedAt: new Date() },
+      });
+      if (!count) return false;
+      await this.audit.record(
+        {
+          actor: SYSTEM_ACTOR,
+          module: AUDIT_MODULE[file.purpose],
+          action: verdict.clean ? 'file.scan_clean' : 'file.infected',
+          entityType: 'file',
+          entityId: file.id,
+          before: { scanStatus: 'PENDING' },
+          after: verdict.clean
+            ? { purpose: file.purpose, scanStatus: 'CLEAN' }
+            : { purpose: file.purpose, scanStatus: 'INFECTED', signature: verdict.signature },
+        },
+        tx,
+      );
+      if (!verdict.clean) await deleteBytes();
+      return true;
+    });
   }
 
   recordDownload(file: StoredFile, ctx: FileAuditContext) {

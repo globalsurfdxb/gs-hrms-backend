@@ -25,6 +25,36 @@ on their documents link (passport, Aadhaar, PAN, payslips of people who are not 
 scan, PDF / PNG / JPG only. HR downloads them through the API as attachments (`nosniff`); open them in the browser's
 viewer. Files of candidates who are not hired are deleted 90 days after the application ends (Q20).
 
+## Malware scan (job distribution B0, 2026-12-14)
+
+Files taken from **anyone** — the careers apply form (B2) — are scanned by **ClamAV** (D6 in
+`JOB_DISTRIBUTION_PLAN.md`). Files from known people (HR, employees, a candidate on their private link) are not: an
+accepted risk, as above. Each file has a `scan_status`:
+
+| `scan_status` | Meaning                                                     | Served?                      |
+| ------------- | ----------------------------------------------------------- | ---------------------------- |
+| `NOT_SCANNED` | From a known person; every file stored before B0            | Yes                          |
+| `PENDING`     | Saved with `scan: true`, waiting for ClamAV                 | No — 409 `file.scan_pending` |
+| `CLEAN`       | ClamAV found nothing                                        | Yes                          |
+| `INFECTED`    | ClamAV found malware; the bytes were deleted, the row stays | No — 409 `file.infected`     |
+
+- A module saves such a file with `ModuleFilesService.record(tx, file, { …, scan: true }, ctx)` and, after its
+  transaction commits, calls `requestScan(fileId)`. The job `files.scan` (`application/file-scan.service.ts`) reads
+  the bytes from the store, streams them to clamd (`INSTREAM`, `infrastructure/clamav.scanner.ts`) and records the
+  answer with an audit row as the system (`file.scan_clean` / `file.infected` with the signature name). An infected
+  file's bytes are deleted in the same transaction. The module reads the status from the row (e.g. to block an
+  application).
+- No answer (ClamAV down, timeout, an error line) fails the job, which is retried (5 times, from 60 s). Every
+  10 minutes `files.scan-sweep` queues files still pending after 5 minutes.
+- Without `CLAMAV_URL` such files stay `PENDING` — never served, never marked clean — and a warning is logged once.
+- Only the bytes go to ClamAV; logs and job data carry file ids only. A database check keeps `scanned_at` set exactly
+  when the answer is `CLEAN` or `INFECTED`.
+
+**ClamAV hosting** (not set up yet): run the `clamav/clamav:stable` image as a private service next to the backend
+(Render private service, about 1–2 GB of memory for the signatures, which it updates itself with freshclam) and set
+`CLAMAV_URL=tcp://<host>:3310` on the backend. Port 3310 must never be reachable from the internet. On Azure, Defender
+for Storage can replace it (below).
+
 ## Local development and tests
 
 In `.env`:
@@ -33,7 +63,9 @@ In `.env`:
 FILE_STORAGE_PROVIDER=local
 ```
 
-Files land in `.local-files/` (one file per generated id). Nobody needs Dropbox credentials locally. The e2e tests
+Files land in `.local-files/` (one file per generated id). Nobody needs Dropbox credentials locally. ClamAV runs
+in Docker (`npm run services:up` or `db:up`; `CLAMAV_URL=tcp://localhost:3310`); its first start downloads the
+signatures and takes a few minutes. The e2e tests use a stand-in clamd (`test/platform/file-scan.e2e-spec.ts`). The e2e tests
 always use the local store in a temporary folder (`test/setup-env.ts`), whatever `.env` says.
 
 ## Dropbox setup
@@ -85,5 +117,5 @@ Onboarding (O3) is the first user: `/api/onboarding/:id/documents/:slot` (`docs/
 ## Later: Azure Blob
 
 When the backend moves to Azure: add an Azure Blob provider behind `FileStorageProvider` (Managed Identity, private
-container), a malware-scan state per file (served only once Defender for Storage has passed it), then copy each
+container), Defender for Storage writing the same `scan_status` (served only once it has passed the file), then copy each
 Dropbox object to Blob and update `provider` and `storage_key`. Keep the Dropbox settings until every file is moved.

@@ -1,3 +1,4 @@
+import type { StoredFile } from '../../../generated/prisma/client.js';
 import { AppError } from '../../../shared/errors/app-error.js';
 import { MAX_FILE_BYTES } from '../infrastructure/file-storage.js';
 
@@ -80,4 +81,16 @@ export function safeFileName(value: string): string {
   if (!name || name.length > 180 || !name.includes('.'))
     throw new AppError('file.invalid_name', 'Invalid file name', 400);
   return name;
+}
+
+/** Only files that were never meant to be scanned, or that the scan passed, are served. */
+export function assertServable(file: Pick<StoredFile, 'scanStatus'>): void {
+  if (file.scanStatus === 'PENDING')
+    throw new AppError(
+      'file.scan_pending',
+      'The file is still being checked for viruses. Try again in a few minutes',
+      409,
+    );
+  if (file.scanStatus === 'INFECTED')
+    throw new AppError('file.infected', 'The file contained malware and was deleted', 409);
 }
