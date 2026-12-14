@@ -24,6 +24,7 @@ import {
   MAIL_FIELDS,
   mailHtml,
   mailText,
+  modeAllowed,
   RULE_INFO,
   RULE_KEYS,
   renderMail,
@@ -180,6 +181,12 @@ export class MailTemplatesService {
     const before = await this.mail.rule(key);
     if (!before) throw notFound('mail_rule');
     guard(before.updatedAt, dto.updatedAt);
+    if (!modeAllowed(key, dto.mode)) {
+      throw new AppError(
+        'mail_rule.mode_not_allowed',
+        'This email goes to someone who is not a candidate yet, so it cannot wait as a draft. Choose Automatic or Off.',
+      );
+    }
     if (dto.mode !== 'OFF' && !dto.templateId) {
       throw new AppError('mail_rule.template_required', 'Choose the template this stage email sends');
     }

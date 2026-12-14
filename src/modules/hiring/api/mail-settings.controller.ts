@@ -160,7 +160,8 @@ export class MailSettingsController {
     summary: 'Change a stage email',
     description:
       `Needs Operations → Settings → Edit ${WHO} Choose the template and mode (BR-HIR-038). ASK or AUTO needs a template (400 ` +
-      'mail_rule.template_required). A mismatch between template and event is only a warning.',
+      'mail_rule.template_required). APPLICATION_RECEIVED (the careers page confirmation) is AUTO or OFF only (400 ' +
+      'mail_rule.mode_not_allowed). A mismatch between template and event is only a warning.',
   })
   @ApiParam({ name: 'key', enum: RULE_KEYS })
   @ApiOkResponse({ type: MailRuleResponse })

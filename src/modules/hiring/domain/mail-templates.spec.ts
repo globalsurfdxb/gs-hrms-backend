@@ -3,6 +3,7 @@ import {
   MAIL_FIELDS,
   mailHtml,
   mailText,
+  modeAllowed,
   renderMail,
   retentionCutoff,
   ruleWarnings,
@@ -186,5 +187,23 @@ describe('BR-HIR-064 candidate feedback emails', () => {
     expect(ruleWarnings('FEEDBACK_REMINDER', t('{{feedback.link}}'))).toHaveLength(1);
     expect(ruleWarnings('OFFER_SENT', t('{{feedback.linkLastDay}}'))).toHaveLength(1);
     expect(ruleWarnings('INTERVIEW_SCHEDULED', t('{{feedback.notice}}'))).toEqual([]);
+  });
+});
+
+describe('BR-HIR-071 careers page confirmation (D8)', () => {
+  const t = (body: string) => ({ subject: 'Hi', body });
+
+  it('is Automatic or Off only — never a draft for HR', () => {
+    expect(modeAllowed('APPLICATION_RECEIVED', 'ASK')).toBe(false);
+    expect(modeAllowed('APPLICATION_RECEIVED', 'AUTO')).toBe(true);
+    expect(modeAllowed('APPLICATION_RECEIVED', 'OFF')).toBe(true);
+    expect(modeAllowed('APPLIED', 'ASK')).toBe(true);
+  });
+
+  it('the built-in "Application received" fits; any field it cannot fill is a warning', () => {
+    expect(ruleWarnings('APPLICATION_RECEIVED', BUILT_IN_TEMPLATES['tpl-received']!)).toEqual([]);
+    expect(ruleWarnings('APPLICATION_RECEIVED', t('{{portal.link}} {{job.department}}'))).toEqual([]);
+    expect(ruleWarnings('APPLICATION_RECEIVED', t('{{onboarding.dueDate}}'))).toHaveLength(1);
+    expect(ruleWarnings('APPLICATION_RECEIVED', t('{{offer.link}}')).length).toBeGreaterThan(0);
   });
 });

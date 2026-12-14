@@ -170,6 +170,17 @@ export class CandidateRetentionRepository {
 
         const feedbackRemarks = await closeFeedbackForRemoval(tx, apps);
 
+        // B2c (BR-HIR-071): the careers page applications HR accepted into this candidate still hold what was sent
+        // (name, email, phone, message) and their own CV — deleted now rather than 30 days after the decision.
+        const inbound = await tx.inboundApplication.findMany({
+          where: { candidateId: id },
+          select: { id: true, cvFile: true },
+        });
+        if (inbound.length) {
+          await tx.inboundApplication.deleteMany({ where: { id: { in: inbound.map((i) => i.id) } } });
+          for (const i of inbound) await removeFile(tx, i.cvFile);
+        }
+
         if (c.cvFile) await removeFile(tx, c.cvFile);
         await this.audit.record(
           {
@@ -184,7 +195,8 @@ export class CandidateRetentionRepository {
               notes: notes.count,
               emails: mails.count,
               feedbackRemarks,
-              files: leftovers.length + (c.cvFile ? 1 : 0),
+              careersApplications: inbound.length,
+              files: leftovers.length + inbound.length + (c.cvFile ? 1 : 0),
             },
           },
           tx,

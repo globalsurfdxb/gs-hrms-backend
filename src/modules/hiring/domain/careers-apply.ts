@@ -17,6 +17,8 @@ export const CAREERS_CV_MAX_BYTES = 5 * 1024 * 1024;
     hour. Over a limit the request is answered exactly like an accepted one and nothing is stored. */
 export const APPLICATIONS_PER_EMAIL_PER_DAY = 3;
 export const APPLICATIONS_PER_IP_PER_HOUR = 30;
+/** D8 (B2c): the confirmation email goes at most once in 24 hours to one address, whatever it applied for. */
+export const RECEIPTS_PER_EMAIL_PER_DAY = 1;
 
 /** D14: the apply link's `?src=` names the board; anything else, or nothing, is the careers page. */
 const BOARD_SOURCES: Record<string, CandidateSource> = {

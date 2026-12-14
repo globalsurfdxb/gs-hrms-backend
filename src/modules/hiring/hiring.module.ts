@@ -10,6 +10,8 @@ import { InboundApplicationsController } from './api/inbound-applications.contro
 import { InboundApplicationsService } from './application/inbound-applications.service.js';
 import { CareersApplyGuard } from './api/careers-apply.guard.js';
 import { CareersApplyService } from './application/careers-apply.service.js';
+import { CareersReceiptService } from './application/careers-receipt.service.js';
+import { CareersRetentionService } from './application/careers-retention.service.js';
 import { InboundApplicationsRepository } from './infrastructure/inbound-applications.repository.js';
 import { CandidateFeedbackRequestsController } from './api/candidate-feedback-requests.controller.js';
 import { CandidateFeedbackResultsController } from './api/candidate-feedback-results.controller.js';
@@ -109,6 +111,8 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     CandidateFeedbackLinkService,
     CareersService,
     CareersApplyService,
+    CareersReceiptService,
+    CareersRetentionService,
     InboundApplicationsService,
     CareersApplyGuard,
     CandidateFeedbackResultsService,

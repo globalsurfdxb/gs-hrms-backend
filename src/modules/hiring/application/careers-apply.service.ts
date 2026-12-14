@@ -18,6 +18,7 @@ import {
   sourceFromSrc,
 } from '../domain/careers-apply.js';
 import { InboundApplicationsRepository } from '../infrastructure/inbound-applications.repository.js';
+import { CareersReceiptService } from './careers-receipt.service.js';
 import { CareersService } from './careers.service.js';
 
 /* Applying on the public careers page (job distribution B2a, BR-HIR-068; JOB_DISTRIBUTION_PLAN.md D5–D7, D14).
@@ -44,6 +45,7 @@ export class CareersApplyService {
     private readonly turnstile: TurnstileService,
     private readonly files: ModuleFilesService,
     private readonly inbound: InboundApplicationsRepository,
+    private readonly receipts: CareersReceiptService,
   ) {}
 
   /** 503 careers.apply_closed, 404 careers.job_not_found, 400 careers.bot_check_failed — before the body is read. */
@@ -112,6 +114,8 @@ export class CareersApplyService {
       .catch((err: unknown) =>
         this.log.warn({ error: (err as Error)?.name ?? 'Error', fileId: stored.cvFileId }, 'CV scan not queued'),
       );
+    // B2c (D8): the confirmation email, when HR turned it on. Never fails or changes the answer.
+    await this.receipts.request(stored.id);
     return RECEIVED;
   }
 }

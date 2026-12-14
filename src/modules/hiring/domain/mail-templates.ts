@@ -266,10 +266,17 @@ export const RULE_KEYS = [
   'DOCS_VERIFIED',
   'FEEDBACK_REQUESTED',
   'FEEDBACK_REMINDER',
+  'APPLICATION_RECEIVED',
 ] as const;
 export type RuleKey = (typeof RULE_KEYS)[number];
 export const RULE_MODES = ['ASK', 'AUTO', 'OFF'] as const;
 export type RuleMode = (typeof RULE_MODES)[number];
+
+/** Job distribution B2c (D8): the careers page confirmation goes to someone who is not a candidate yet, so there is no
+    candidate for HR's draft — off or automatic only. */
+export function modeAllowed(key: RuleKey, mode: RuleMode): boolean {
+  return !(key === 'APPLICATION_RECEIVED' && mode === 'ASK');
+}
 
 /** Label and when it fires (frontend RULE_KEYS and help text). */
 export const RULE_INFO: Readonly<Record<RuleKey, { label: string; when: string }>> = {
@@ -302,6 +309,11 @@ export const RULE_INFO: Readonly<Record<RuleKey, { label: string; when: string }
     label: 'Interview feedback reminder',
     when: 'Once, 7 days after the link was issued, if the candidate has not answered and the first email was sent',
   },
+  // Job distribution B2c (D8, BR-HIR-071).
+  APPLICATION_RECEIVED: {
+    label: 'Careers page application received',
+    when: 'When someone applies on the careers page (Off or Automatic only; at most one a day per address, no link)',
+  },
 };
 
 const INTERVIEW_KEYS: ReadonlySet<RuleKey> = new Set([
@@ -315,6 +327,18 @@ const INTERVIEW_KEYS: ReadonlySet<RuleKey> = new Set([
 const OFFER_KEYS: ReadonlySet<RuleKey> = new Set(['OFFER_SENT', 'HIRED']);
 const DOCS_KEYS: ReadonlySet<RuleKey> = new Set(['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES', 'DOCS_VERIFIED']);
 const FEEDBACK_KEYS: ReadonlySet<RuleKey> = new Set(['FEEDBACK_REQUESTED', 'FEEDBACK_REMINDER']);
+/** The fields the careers page confirmation can fill (B2c): no interview, offer, documents or private link yet. */
+export const RECEIPT_FIELDS: ReadonlySet<string> = new Set([
+  'candidate.firstName',
+  'candidate.fullName',
+  'job.title',
+  'job.location',
+  'job.department',
+  'recruiter.name',
+  'company.name',
+  'portal.link',
+  'feedback.notice',
+]);
 
 /** BR-HIR-038: warnings (never refusals) when a rule's template needs values that event does not have — interview
     fields outside interview events, offer fields outside "offer sent" / "hired" (frontend stage-emails page),
@@ -335,6 +359,11 @@ export function ruleWarnings(key: RuleKey, t: Pick<TemplateText, 'subject' | 'bo
   }
   if (key !== 'FEEDBACK_REQUESTED' && used.includes('feedback.link')) {
     out.push('This template uses the feedback link, which only the feedback request has — it would be left empty.');
+  }
+  if (key === 'APPLICATION_RECEIVED' && used.some((f) => !RECEIPT_FIELDS.has(f))) {
+    out.push(
+      'The careers page confirmation fills only the name, job, recruiter, company and careers page link — with any other field it is not sent.',
+    );
   }
   if (!FEEDBACK_KEYS.has(key) && used.includes('feedback.linkLastDay')) {
     out.push(

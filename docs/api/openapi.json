@@ -12967,7 +12967,7 @@
     },
     "/api/hiring/mail/rules/{key}": {
       "put": {
-        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Choose the template and mode (BR-HIR-038). ASK or AUTO needs a template (400 mail_rule.template_required). A mismatch between template and event is only a warning.",
+        "description": "Needs Operations → Settings → Edit (Q3: by default HR and Super Admin edit, the Talent Acquisition Manager views) — anyone else gets 403. Choose the template and mode (BR-HIR-038). ASK or AUTO needs a template (400 mail_rule.template_required). APPLICATION_RECEIVED (the careers page confirmation) is AUTO or OFF only (400 mail_rule.mode_not_allowed). A mismatch between template and event is only a warning.",
         "operationId": "MailSettingsController_setRule",
         "parameters": [
           {
@@ -12990,7 +12990,8 @@
                 "DOCS_NEEDS_CHANGES",
                 "DOCS_VERIFIED",
                 "FEEDBACK_REQUESTED",
-                "FEEDBACK_REMINDER"
+                "FEEDBACK_REMINDER",
+                "APPLICATION_RECEIVED"
               ],
               "type": "string"
             }
@@ -22998,7 +22999,8 @@
               "DOCS_NEEDS_CHANGES",
               "DOCS_VERIFIED",
               "FEEDBACK_REQUESTED",
-              "FEEDBACK_REMINDER"
+              "FEEDBACK_REMINDER",
+              "APPLICATION_RECEIVED"
             ]
           },
           "status": {
@@ -26868,7 +26870,8 @@
                 "DOCS_NEEDS_CHANGES",
                 "DOCS_VERIFIED",
                 "FEEDBACK_REQUESTED",
-                "FEEDBACK_REMINDER"
+                "FEEDBACK_REMINDER",
+                "APPLICATION_RECEIVED"
               ]
             }
           },
@@ -27119,7 +27122,8 @@
               "DOCS_NEEDS_CHANGES",
               "DOCS_VERIFIED",
               "FEEDBACK_REQUESTED",
-              "FEEDBACK_REMINDER"
+              "FEEDBACK_REMINDER",
+              "APPLICATION_RECEIVED"
             ]
           },
           "label": {

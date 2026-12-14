@@ -190,6 +190,8 @@ export class MailOutboxService implements OnModuleInit {
       queued at once, unless a field could not be filled: then it waits as a DRAFT too, rather than being dropped
       silently or sent with {{…}} in it (the frontend dropped it). Each candidate of a bulk action is checked on its own. */
   async fromRule(req: RuleMailRequest): Promise<MailMessageRecord | null> {
+    // The careers page confirmation is sent by CareersReceiptService, to someone who is not a candidate (B2c).
+    if (req.key === 'APPLICATION_RECEIVED') return null;
     const rule = await this.mail.rule(req.key);
     if (!rule || rule.mode === 'OFF' || !rule.templateId) return null;
     const row = await this.mail.template(rule.templateId);
