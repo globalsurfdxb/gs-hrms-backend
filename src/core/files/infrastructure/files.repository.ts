@@ -9,6 +9,7 @@ const AUDIT_MODULE: Record<FilePurpose, string> = {
   ONBOARDING_DOCUMENT: 'Onboarding',
   PREOFFER_DOCUMENT: 'Hiring',
   CANDIDATE_CV: 'Hiring',
+  CAREERS_CV: 'Hiring',
 };
 
 export interface FileAuditContext {

@@ -168,6 +168,7 @@ model Job {
   panel                 JobPanelMember[]
   events                JobEvent[]
   applications          Application[]
+  inboundApplications   InboundApplication[]
 
   @@index([status])
   @@index([recruiterId])
@@ -1086,4 +1087,48 @@ model CandidateFeedbackAnswer {
   @@id([requestId, choiceId])
   @@index([questionId, choiceId])
   @@map("candidate_feedback_answers")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Applications from the public careers page (job distribution B2, BR-HIR-068; JOB_DISTRIBUTION_PLAN.md D5–D9).
+
+/// HR's inbox: NEW until HR accepts it (a candidate and an application are made, B2b) or discards it. Whether the CV
+/// passed the malware scan is the file's scan_status, not a status here.
+enum InboundApplicationStatus {
+  NEW
+  ACCEPTED
+  DISCARDED
+
+  @@map("inbound_application_status")
+}
+
+/// What someone sent with the careers page's apply form. Nothing here is trusted: it becomes a candidate only when HR
+/// accepts it. No IP on the row — the audit row keeps it. The CV is a CAREERS_CV stored file, served only once CLEAN.
+model InboundApplication {
+  id              String                   @id @default(uuid(7)) @db.Uuid
+  jobId           String                   @map("job_id") @db.Uuid
+  /// From the apply link's ?src= (D14): a known board, otherwise CAREERS_PAGE.
+  source          CandidateSource
+  name            String
+  /// Stored lower-case.
+  email           String
+  phone           String
+  currentCity     String                   @default("") @map("current_city")
+  experienceYears Decimal                  @map("experience_years") @db.Decimal(4, 1)
+  noticeDays      Int                      @map("notice_days")
+  /// Plain text, at most 1,000 characters.
+  message         String                   @default("")
+  cvFileId        String                   @unique @map("cv_file_id") @db.Uuid
+  consentAt       DateTime                 @map("consent_at") @db.Timestamptz(3)
+  /// The version of the privacy notice and consent text the form showed.
+  consentVersion  String                   @map("consent_version")
+  status          InboundApplicationStatus @default(NEW)
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  job    Job        @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  cvFile StoredFile @relation(fields: [cvFileId], references: [id], onDelete: Restrict)
+
+  @@index([jobId, status, createdAt])
+  @@index([email, createdAt])
+  @@map("inbound_applications")
 }

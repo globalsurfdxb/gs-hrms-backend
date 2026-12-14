@@ -17,3 +17,6 @@ process.env['JOBS_MODE'] = 'inline';
 process.env['FILE_STORAGE_PROVIDER'] = 'local';
 process.env['FILE_LOCAL_DIR'] = join(tmpdir(), 'hrms-e2e-files');
 for (const key of ['DROPBOX_APP_KEY', 'DROPBOX_APP_SECRET', 'DROPBOX_REFRESH_TOKEN']) process.env[key] = '';
+
+// No malware scanner or bot check unless a test starts its own stand-ins (test/hiring/careers-apply.e2e-spec.ts).
+for (const key of ['CLAMAV_URL', 'TURNSTILE_SECRET_KEY']) process.env[key] = '';

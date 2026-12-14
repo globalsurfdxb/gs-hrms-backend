@@ -55,13 +55,21 @@ export class CareersJobResponse extends CareersJobSummaryResponse {
   @ApiProperty({ description: 'Plain text; line breaks kept' }) description: string;
   @ApiProperty({ type: [String], example: ['Cisco', 'SD-WAN'] }) skills: string[];
   @ApiProperty({ example: 'CCNA or higher' }) qualifications: string;
+  @ApiProperty({
+    example: true,
+    description:
+      'True when the apply form takes applications (BR-HIR-068: the malware scanner and the bot check are set up). ' +
+      'False: show another way to apply instead of the form.',
+  })
+  applyOpen: boolean;
 
-  static fromDetail(this: void, j: CareersJobRecord): CareersJobResponse {
+  static fromDetail(this: void, j: CareersJobRecord, applyOpen: boolean): CareersJobResponse {
     return {
       ...CareersJobSummaryResponse.from(j),
       description: j.description,
       skills: j.skills,
       qualifications: j.qualifications,
+      applyOpen,
     };
   }
 }

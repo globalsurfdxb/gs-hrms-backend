@@ -5,6 +5,10 @@ import { ApplicationsController } from './api/applications.controller.js';
 import { CandidateFeedbackFormsController } from './api/candidate-feedback-forms.controller.js';
 import { CandidateFeedbackLinkController } from './api/candidate-feedback-link.controller.js';
 import { CareersController } from './api/careers.controller.js';
+import { CareersApplyController } from './api/careers-apply.controller.js';
+import { CareersApplyGuard } from './api/careers-apply.guard.js';
+import { CareersApplyService } from './application/careers-apply.service.js';
+import { InboundApplicationsRepository } from './infrastructure/inbound-applications.repository.js';
 import { CandidateFeedbackRequestsController } from './api/candidate-feedback-requests.controller.js';
 import { CandidateFeedbackResultsController } from './api/candidate-feedback-results.controller.js';
 import { CandidateFeedbackResultsService } from './application/candidate-feedback-results.service.js';
@@ -82,6 +86,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     CandidateFeedbackRequestsController,
     CandidateFeedbackLinkController,
     CareersController,
+    CareersApplyController,
     CandidateFeedbackResultsController,
   ],
   providers: [
@@ -90,6 +95,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     JobsService,
     JobsRepository,
     CareersRepository,
+    InboundApplicationsRepository,
     CandidatesService,
     CandidatesRepository,
     ApplicationsService,
@@ -99,6 +105,8 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     CandidateFeedbackRequestsService,
     CandidateFeedbackLinkService,
     CareersService,
+    CareersApplyService,
+    CareersApplyGuard,
     CandidateFeedbackResultsService,
     CandidateFeedbackRequestsRepository,
     InterviewsService,

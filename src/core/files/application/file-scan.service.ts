@@ -39,6 +39,11 @@ export class FileScanService implements OnModuleInit {
     this.jobs.scheduleDaily(SCAN_SWEEP_QUEUE, '*/10 * * * *');
   }
 
+  /** True when a malware scanner is configured (CLAMAV_URL). */
+  get available(): boolean {
+    return !!this.scanner;
+  }
+
   /** Queues the scan of a file saved PENDING. Call after the transaction that recorded the file has committed. */
   request(fileId: string): Promise<void> {
     return this.jobs.send(SCAN_QUEUE, { fileId }, { key: fileId });

@@ -56,4 +56,18 @@ export class CareersRepository {
   byCode(code: string, now: Date): Promise<CareersJobRecord | null> {
     return this.prisma.job.findFirst({ where: { code, ...shown(now) }, select: CAREERS_JOB });
   }
+
+  /** For applying (BR-HIR-068): the job's id with what decides whether it is shown — the id is never returned. */
+  forApply(code: string, now: Date) {
+    return this.prisma.job.findFirst({
+      where: { code, ...shown(now) },
+      select: {
+        id: true,
+        status: true,
+        listed: true,
+        closingDate: true,
+        requisition: { select: { location: { select: { timezone: true } } } },
+      },
+    });
+  }
 }

@@ -104,6 +104,12 @@ export class ModuleFilesService {
       );
   }
 
+  /** True when files taken from the public can be scanned (a scanner is configured); a public upload stays closed
+      otherwise, so nothing waits for a scan that never comes. */
+  get scanAvailable(): boolean {
+    return this.scans.available;
+  }
+
   /** Queues the malware scan of a file recorded with `scan: true`. Call after the transaction committed. */
   requestScan(fileId: string): Promise<void> {
     return this.scans.request(fileId);
