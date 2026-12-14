@@ -128,6 +128,11 @@ Before each step, check the frontend for changes since the commit noted in the s
   **one transaction**, each guarded by `updatedAt` / `filled`. HR records answers on SENT offers only, after expiry
   too (BR-HIR-028, Q6). Audit offer actions without amounts; `offer.salary_viewed` on a detail read with salary,
   `offer.salary_list_viewed` (offer ids) once per list page that showed totals. The list never carries the lines.
+- Careers page (Q29 B1, tech lead 2026-12-14, plan `JOB_DISTRIBUTION_PLAN.md`, BR-HIR-067, `domain/careers.ts`):
+  `GET /api/public/careers` and `/:code`, public — OPEN and `listed` jobs whose closing date is today or later in the
+  job's location. `CareersRepository` selects **only** the public fields (D4) — never add the budget, requisition,
+  people, internal ids or candidates. Every job not shown is the same 404 `careers.job_not_found`. `listed` is a job
+  detail (BR-HIR-048); existing jobs start unlisted, new ones listed. Jobs reach the boards by hand (no board APIs).
 - Public routes (careers, offer link, documents link) live in their own controllers with `@Public()` + reason; never reveal
   whether a person is already on file. Offer link (step 6b, `api/offer-link.controller.ts`, BR-HIR-014/034): 256-bit
   token in the `X-Offer-Token` header (never the URL — request logs record URLs), only its SHA-256 stored

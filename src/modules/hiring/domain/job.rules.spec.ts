@@ -113,6 +113,7 @@ describe('BR-HIR-048 changing a job', () => {
     qualifications: '',
     panelIds: ['b', 'a'],
     referralEligible: true,
+    listed: false,
     closingDate: '2026-12-31',
     candidateFeedbackFormId: null,
     candidateFeedbackRounds: ['SCREENING_CALL', 'TECHNICAL', 'HR', 'FINAL'],
@@ -130,6 +131,13 @@ describe('BR-HIR-048 changing a job', () => {
     expect(r.after.skills).toEqual(['Cisco', 'SD-WAN']);
     expect(r.history).toBe('Details changed: key skills, experience, closing date');
     expect(applyJobEdit(open, before, { description: ' Run client networks ' }).changed).toEqual([]);
+  });
+
+  it('BR-HIR-067: turning the careers page listing on or off is a job detail', () => {
+    const r = applyJobEdit(open, before, { listed: true });
+    expect(r.after.listed).toBe(true);
+    expect(r.history).toBe('Details changed: careers page listing');
+    expect(applyJobEdit(open, before, { listed: false }).changed).toEqual([]);
   });
 
   it('checks the edit like a new job, and only while DRAFT, OPEN or ON_HOLD', () => {

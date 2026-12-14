@@ -102,6 +102,11 @@ export class JobResponse {
   @ApiProperty({ type: [PersonRefResponse] }) panel: PersonRefResponse[];
   @ApiProperty({ type: JobCandidatesResponse }) candidates: JobCandidatesResponse;
   @ApiProperty() referralEligible: boolean;
+  @ApiProperty({
+    description:
+      'Shown on the public careers page while OPEN and before the closing date (BR-HIR-067). Off for jobs made before the careers page.',
+  })
+  listed: boolean;
   @ApiProperty({ example: '2026-12-15' }) closingDate: string;
   @ApiProperty({ type: JobCandidateFeedbackResponse }) candidateFeedback: JobCandidateFeedbackResponse;
   @ApiProperty({ enum: JOB_STATUSES }) status: (typeof JOB_STATUSES)[number];
@@ -137,6 +142,7 @@ export class JobResponse {
       panel: j.panel.map((p) => person(p.employee)),
       candidates: { active: j.applications.length, total: j._count.applications },
       referralEligible: j.referralEligible,
+      listed: j.listed,
       closingDate: dayOf(j.closingDate),
       candidateFeedback: {
         form: j.candidateFeedbackForm

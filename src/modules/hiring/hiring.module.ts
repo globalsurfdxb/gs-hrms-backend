@@ -4,10 +4,13 @@ import { OrgModule } from '../org/org.public.js';
 import { ApplicationsController } from './api/applications.controller.js';
 import { CandidateFeedbackFormsController } from './api/candidate-feedback-forms.controller.js';
 import { CandidateFeedbackLinkController } from './api/candidate-feedback-link.controller.js';
+import { CareersController } from './api/careers.controller.js';
 import { CandidateFeedbackRequestsController } from './api/candidate-feedback-requests.controller.js';
 import { CandidateFeedbackResultsController } from './api/candidate-feedback-results.controller.js';
 import { CandidateFeedbackResultsService } from './application/candidate-feedback-results.service.js';
 import { CandidateFeedbackLinkService } from './application/candidate-feedback-link.service.js';
+import { CareersService } from './application/careers.service.js';
+import { CareersRepository } from './infrastructure/careers.repository.js';
 import { CandidateFeedbackRequestsService } from './application/candidate-feedback-requests.service.js';
 import { CandidateFeedbackRequestsRepository } from './infrastructure/candidate-feedback-requests.repository.js';
 import { CandidateFeedbackFormsService } from './application/candidate-feedback-forms.service.js';
@@ -78,6 +81,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     CandidateFeedbackFormsController,
     CandidateFeedbackRequestsController,
     CandidateFeedbackLinkController,
+    CareersController,
     CandidateFeedbackResultsController,
   ],
   providers: [
@@ -85,6 +89,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     RequisitionsRepository,
     JobsService,
     JobsRepository,
+    CareersRepository,
     CandidatesService,
     CandidatesRepository,
     ApplicationsService,
@@ -93,6 +98,7 @@ import { RequisitionsRepository } from './infrastructure/requisitions.repository
     CandidateFeedbackFormsRepository,
     CandidateFeedbackRequestsService,
     CandidateFeedbackLinkService,
+    CareersService,
     CandidateFeedbackResultsService,
     CandidateFeedbackRequestsRepository,
     InterviewsService,

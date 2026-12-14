@@ -1,0 +1,31 @@
+meta {
+  name: Get careers job
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/public/careers/{{jobCode}}
+  body: none
+  auth: none
+}
+
+docs {
+  Public — run "Hiring · Jobs → Create job from requisition" first (with publish: true): it saves the job's code as
+  `jobCode`. The job's public details, adding the description, key skills and qualifications. A job that is not
+  shown — unlisted, a draft, on hold, closed, filled or past its closing date — is the same 404
+  careers.job_not_found as an unknown code.
+}
+
+tests {
+  test("the job (200) — or 404 when it is not shown", function () {
+    expect([200, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(res.body.code).to.equal(bru.getEnvVar("jobCode"));
+      expect(res.body).to.not.have.property("budgetMin");
+    }
+    if (res.status === 404) {
+      expect(res.body.code).to.equal("careers.job_not_found");
+    }
+  });
+}

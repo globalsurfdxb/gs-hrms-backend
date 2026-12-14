@@ -19,6 +19,7 @@ export interface JobData {
   expMax: number;
   qualifications: string;
   referralEligible: boolean;
+  listed: boolean;
   closingDate: Date;
   /** Null while the job waits for its TA Manager to choose (BR-HIR-021). */
   recruiterId: string | null;
@@ -48,6 +49,7 @@ const JOB = {
   expMax: true,
   qualifications: true,
   referralEligible: true,
+  listed: true,
   closingDate: true,
   candidateFeedbackForm: { select: { id: true, name: true, archivedAt: true } },
   candidateFeedbackRounds: true,

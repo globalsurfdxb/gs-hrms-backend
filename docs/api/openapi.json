@@ -15351,6 +15351,113 @@
         ]
       }
     },
+    "/api/public/careers": {
+      "get": {
+        "description": "Public — no sign-in. BR-HIR-067: every job that is OPEN, listed by HR and not past its closing date (the last day to apply, in the job’s location), newest first, at most 200. Optionally one location. Only public fields: title, company, department, location, employment type, experience, closing date. 60 requests a minute per IP.",
+        "operationId": "CareersController_list",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "Only jobs in this location",
+            "schema": {
+              "example": "dubai",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareersListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open jobs on the careers page",
+        "tags": [
+          "Hiring · Careers page (public)"
+        ]
+      }
+    },
+    "/api/public/careers/{code}": {
+      "get": {
+        "description": "Public — no sign-in. BR-HIR-067: the job’s public details, adding the description, key skills and qualifications. A job that is not shown (unlisted, not open, past its closing date) is the same 404 careers.job_not_found as an unknown code.",
+        "operationId": "CareersController_job",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "JOB-0012",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareersJobResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One job on the careers page",
+        "tags": [
+          "Hiring · Careers page (public)"
+        ]
+      }
+    },
     "/api/hiring/candidate-feedback/summary": {
       "get": {
         "description": "Candidate feedback is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Needs Hiring reports → View and full hiring access (Jobs → View and Requisitions → View); without full access 403 hiring.full_access_required. Requests, answered, response rate and each question’s choice counts, filtered by job, location, recruiter, form and interview dates (the location’s calendar). Anonymous: no names and never the remarks. Counts are per form version (choices matched by id); while a version has fewer than 3 answers its counts are null (`shown` false). Response rate = answered ÷ (requests − skipped). BR-HIR-066.",
@@ -20488,6 +20595,10 @@
           "referralEligible": {
             "type": "boolean"
           },
+          "listed": {
+            "type": "boolean",
+            "description": "Shown on the public careers page while OPEN and before the closing date (BR-HIR-067). Off for jobs made before the careers page."
+          },
           "closingDate": {
             "type": "string",
             "example": "2026-12-15"
@@ -20543,6 +20654,7 @@
           "panel",
           "candidates",
           "referralEligible",
+          "listed",
           "closingDate",
           "candidateFeedback",
           "status",
@@ -20790,6 +20902,10 @@
           "referralEligible": {
             "type": "boolean"
           },
+          "listed": {
+            "type": "boolean",
+            "description": "Shown on the public careers page while OPEN and before the closing date (BR-HIR-067). Off for jobs made before the careers page."
+          },
           "closingDate": {
             "type": "string",
             "example": "2026-12-15"
@@ -20852,6 +20968,7 @@
           "panel",
           "candidates",
           "referralEligible",
+          "listed",
           "closingDate",
           "candidateFeedback",
           "status",
@@ -20922,6 +21039,12 @@
             "type": "boolean",
             "example": true,
             "default": true
+          },
+          "listed": {
+            "type": "boolean",
+            "example": true,
+            "default": true,
+            "description": "Show the job on the public careers page while it is open and before its closing date (BR-HIR-067). Left out = shown."
           },
           "closingDate": {
             "type": "string",
@@ -21034,6 +21157,11 @@
           "referralEligible": {
             "type": "boolean",
             "example": true
+          },
+          "listed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Show the job on the public careers page while it is open and before its closing date (BR-HIR-067)."
           },
           "closingDate": {
             "type": "string",
@@ -28664,6 +28792,198 @@
         },
         "required": [
           "answers"
+        ]
+      },
+      "CareersNameResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "GS IT Solutions"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CareersLocationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "dubai"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "city": {
+            "type": "string",
+            "example": "Dubai"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city"
+        ]
+      },
+      "CareersJobSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "JOB-0012",
+            "description": "Also the page address: /careers/<code>"
+          },
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "company": {
+            "$ref": "#/components/schemas/CareersNameResponse"
+          },
+          "department": {
+            "$ref": "#/components/schemas/CareersNameResponse"
+          },
+          "location": {
+            "$ref": "#/components/schemas/CareersLocationResponse"
+          },
+          "employmentType": {
+            "type": "string",
+            "enum": [
+              "FULL_TIME",
+              "CONTRACT",
+              "INTERN"
+            ]
+          },
+          "expMin": {
+            "type": "number",
+            "example": 2
+          },
+          "expMax": {
+            "type": "number",
+            "example": 6
+          },
+          "closingDate": {
+            "type": "string",
+            "example": "2026-12-31",
+            "description": "The last day to apply, in the job’s location"
+          },
+          "postedOn": {
+            "type": "string",
+            "example": "2026-12-10",
+            "description": "The day the job was created"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "company",
+          "department",
+          "location",
+          "employmentType",
+          "expMin",
+          "expMax",
+          "closingDate",
+          "postedOn"
+        ]
+      },
+      "CareersListResponse": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "description": "Newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareersJobSummaryResponse"
+            }
+          }
+        },
+        "required": [
+          "jobs"
+        ]
+      },
+      "CareersJobResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "JOB-0012",
+            "description": "Also the page address: /careers/<code>"
+          },
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          },
+          "company": {
+            "$ref": "#/components/schemas/CareersNameResponse"
+          },
+          "department": {
+            "$ref": "#/components/schemas/CareersNameResponse"
+          },
+          "location": {
+            "$ref": "#/components/schemas/CareersLocationResponse"
+          },
+          "employmentType": {
+            "type": "string",
+            "enum": [
+              "FULL_TIME",
+              "CONTRACT",
+              "INTERN"
+            ]
+          },
+          "expMin": {
+            "type": "number",
+            "example": 2
+          },
+          "expMax": {
+            "type": "number",
+            "example": 6
+          },
+          "closingDate": {
+            "type": "string",
+            "example": "2026-12-31",
+            "description": "The last day to apply, in the job’s location"
+          },
+          "postedOn": {
+            "type": "string",
+            "example": "2026-12-10",
+            "description": "The day the job was created"
+          },
+          "description": {
+            "type": "string",
+            "description": "Plain text; line breaks kept"
+          },
+          "skills": {
+            "example": [
+              "Cisco",
+              "SD-WAN"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualifications": {
+            "type": "string",
+            "example": "CCNA or higher"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "company",
+          "department",
+          "location",
+          "employmentType",
+          "expMin",
+          "expMax",
+          "closingDate",
+          "postedOn",
+          "description",
+          "skills",
+          "qualifications"
         ]
       },
       "FeedbackResultFormResponse": {

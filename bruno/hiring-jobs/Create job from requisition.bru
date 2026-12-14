@@ -23,6 +23,7 @@ body:json {
     "qualifications": "CCNA or higher",
     "panelIds": ["{{reqHiringManagerId}}"],
     "referralEligible": true,
+    "listed": true,
     "closingDate": "2027-01-31",
     "candidateFeedbackRounds": ["HR", "FINAL"],
     "publish": false
@@ -32,6 +33,7 @@ body:json {
 script:post-response {
   if (res.status === 201) {
     bru.setEnvVar("jobId", res.body.id);
+    bru.setEnvVar("jobCode", res.body.code);
     bru.setEnvVar("jobUpdatedAt", res.body.updatedAt);
   }
 }
