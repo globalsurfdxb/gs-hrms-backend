@@ -150,7 +150,11 @@ Before each step, check the frontend for changes since the commit noted in the s
   answer. Retention (`CareersRetentionService`, daily 03:55, `domain/careers-retention.ts`): accepted / discarded 30
   days after the decision, NEW 6 months after the job closed (no history or change since), NEW with an infected CV
   after 30 days — row first, then the CV, under the row lock. Removing a candidate deletes the applications accepted
-  into them.
+  into them. Board postings (B3, BR-HIR-070, `domain/job-posting.ts`, `JobPostingsService`): a record only — never call a
+  board. Jobs → View (scoped) to see; Jobs → Edit + full access to record (OPEN job), correct (LIVE) or mark removed
+  (TAKEN_DOWN / MISTAKE, final). Never deleted (trigger `job_postings_keep`). Each write locks the job row FOR SHARE
+  and writes a job History entry and an audit row. `takeDown` (LIVE on a job not OPEN) and `repost` are worked out
+  in the domain, never stored.
 - Public routes (careers, offer link, documents link) live in their own controllers with `@Public()` + reason; never reveal
   whether a person is already on file. Offer link (step 6b, `api/offer-link.controller.ts`, BR-HIR-014/034): 256-bit
   token in the `X-Offer-Token` header (never the URL — request logs record URLs), only its SHA-256 stored

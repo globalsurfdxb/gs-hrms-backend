@@ -169,6 +169,7 @@ model Job {
   events                JobEvent[]
   applications          Application[]
   inboundApplications   InboundApplication[]
+  postings              JobPosting[]
 
   @@index([status])
   @@index([recruiterId])
@@ -1155,4 +1156,67 @@ model InboundApplication {
   @@index([candidateId])
   @@index([decidedById])
   @@map("inbound_applications")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Where a job is posted on the job boards (job distribution B3, BR-HIR-070; JOB_DISTRIBUTION_PLAN.md D10, D11).
+
+/// The boards HR posts on by hand. OTHER needs a board name.
+enum JobPostingBoard {
+  LINKEDIN
+  NAUKRI
+  BAYT
+  INDEED
+  OTHER
+
+  @@map("job_posting_board")
+}
+
+enum JobPostingStatus {
+  LIVE
+  REMOVED
+
+  @@map("job_posting_status")
+}
+
+/// Why a posting was marked removed: taken down from the board, or recorded by mistake (decided 2026-12-14: never
+/// deleted).
+enum JobPostingRemoval {
+  TAKEN_DOWN
+  MISTAKE
+
+  @@map("job_posting_removal")
+}
+
+/// A record that a job is posted on a board — by hand; the HRMS sends nothing to the board (D10). While the job is not
+/// OPEN, a LIVE posting is a take-down reminder until it is marked removed (D11). Corrected while LIVE, never deleted.
+/// CHECKs in the migration: board name only (and required) for OTHER; http(s) link; removed fields set exactly when
+/// REMOVED; removed on or after posted.
+model JobPosting {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  jobId         String             @map("job_id") @db.Uuid
+  board         JobPostingBoard
+  /// For OTHER only, e.g. "GulfTalent".
+  boardName     String             @default("") @map("board_name")
+  /// The posting on the board, as HR copied it.
+  url           String
+  /// The day it went live on the board (the job location's calendar).
+  postedOn      DateTime           @map("posted_on") @db.Date
+  status        JobPostingStatus   @default(LIVE)
+  removedOn     DateTime?          @map("removed_on") @db.Date
+  removedReason JobPostingRemoval? @map("removed_reason")
+  removedById   String?            @map("removed_by_id") @db.Uuid
+  createdById   String             @map("created_by_id") @db.Uuid
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  createdBy Employee  @relation("JobPostingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  removedBy Employee? @relation("JobPostingRemovedBy", fields: [removedById], references: [id], onDelete: Restrict)
+
+  @@index([jobId, status])
+  @@index([status])
+  @@index([createdById])
+  @@index([removedById])
+  @@map("job_postings")
 }

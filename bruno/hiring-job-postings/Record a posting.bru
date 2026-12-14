@@ -1,0 +1,43 @@
+meta {
+  name: Record a posting
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/hiring/jobs/{{jobId}}/postings
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "board": "NAUKRI",
+    "url": "https://www.naukri.com/job-listings-network-engineer-1234",
+    "postedOn": "2026-12-14"
+  }
+}
+
+docs {
+  Needs Jobs → Edit and full hiring access. BR-HIR-070: an OPEN job only (409 job_posting.job_not_open); OTHER needs
+  boardName; posted today or earlier. A record only — nothing is sent to the board. Saves `postingId` and
+  `postingVersion`.
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setEnvVar("postingId", res.body.id);
+    bru.setEnvVar("postingVersion", res.body.updatedAt);
+  }
+}
+
+tests {
+  test("recorded (201)", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.status).to.equal("LIVE");
+  });
+}

@@ -1,0 +1,34 @@
+meta {
+  name: Mark a posting removed
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/hiring/jobs/{{jobId}}/postings/{{postingId}}/remove
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "reason": "TAKEN_DOWN",
+    "updatedAt": "{{postingVersion}}"
+  }
+}
+
+docs {
+  Needs Jobs → Edit and full hiring access. TAKEN_DOWN from the board, or MISTAKE; removedOn defaults to today in the
+  job's location. Final — a repost is a new record.
+}
+
+tests {
+  test("removed (200)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("REMOVED");
+  });
+}
