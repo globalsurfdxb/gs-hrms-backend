@@ -143,7 +143,14 @@ Before each step, check the frontend for changes since the commit noted in the s
   `InboundApplicationsRepository.decide`. Accept makes the candidate with `CandidatesRepository.createIn` or adds the
   match with `ApplicationsRepository.createIn` in that one transaction; a match never has its details changed (D5)
   and a match the caller may not see is refused unnamed. The CV is **copied** to a `CANDIDATE_CV` (`attachCvIfNoneIn`)
-  so the application's file can be deleted on its own; never point a candidate at a `CAREERS_CV`.
+  so the application's file can be deleted on its own; never point a candidate at a `CAREERS_CV`. B2c (BR-HIR-071):
+  the confirmation email (`CareersReceiptService`, rule `APPLICATION_RECEIVED`, default OFF) is Automatic or Off only
+  (`modeAllowed`) — never a draft, never in the candidate mail log, no link, once per application (`receipt_sent_at`
+  claimed under the address's advisory lock) and at most one a day per address; it never fails or changes the apply
+  answer. Retention (`CareersRetentionService`, daily 03:55, `domain/careers-retention.ts`): accepted / discarded 30
+  days after the decision, NEW 6 months after the job closed (no history or change since), NEW with an infected CV
+  after 30 days — row first, then the CV, under the row lock. Removing a candidate deletes the applications accepted
+  into them.
 - Public routes (careers, offer link, documents link) live in their own controllers with `@Public()` + reason; never reveal
   whether a person is already on file. Offer link (step 6b, `api/offer-link.controller.ts`, BR-HIR-014/034): 256-bit
   token in the `X-Offer-Token` header (never the URL — request logs record URLs), only its SHA-256 stored

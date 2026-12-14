@@ -284,15 +284,15 @@ model Candidate {
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  location     Location        @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  referrer     Employee?       @relation("CandidateReferrer", fields: [referrerId], references: [id], onDelete: Restrict)
-  createdBy    Employee        @relation("CandidateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  cvFile       StoredFile?     @relation("CandidateCv", fields: [cvFileId], references: [id], onDelete: Restrict)
-  notes        CandidateNote[]
-  applications Application[]
+  location            Location             @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  referrer            Employee?            @relation("CandidateReferrer", fields: [referrerId], references: [id], onDelete: Restrict)
+  createdBy           Employee             @relation("CandidateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  cvFile              StoredFile?          @relation("CandidateCv", fields: [cvFileId], references: [id], onDelete: Restrict)
+  notes               CandidateNote[]
+  applications        Application[]
   /// Careers page applications HR accepted into this candidate (B2b).
   inboundApplications InboundApplication[]
-  mails        MailMessage[]
+  mails               MailMessage[]
 
   @@index([phoneKey])
   @@index([locationId])
@@ -812,6 +812,9 @@ enum MailRuleKey {
   /// Candidate interview feedback (Q28 B4): the link after an interview is completed, and the optional reminder.
   FEEDBACK_REQUESTED
   FEEDBACK_REMINDER
+  /// Job distribution B2c (D8, BR-HIR-071): the confirmation to someone who applied on the careers page. Off or
+  /// automatic only (never ASK: there is no candidate yet for a draft), no link, at most one a day per address.
+  APPLICATION_RECEIVED
 
   @@map("mail_rule_key")
 }
@@ -872,6 +875,8 @@ enum MailTrigger {
   FEEDBACK_REQUESTED
   FEEDBACK_REMINDER
   MANUAL
+  /// Kept in step with mail_rule_key (B2c). No message has it: the careers page confirmation is not kept in this log.
+  APPLICATION_RECEIVED
 
   @@map("mail_trigger")
 }
@@ -1133,6 +1138,10 @@ model InboundApplication {
   /// Who accepted or discarded it, and when (CHECK: set exactly when not NEW).
   decidedById     String?                  @map("decided_by_id") @db.Uuid
   decidedAt       DateTime?                @map("decided_at") @db.Timestamptz(3)
+  /// When the confirmation email (APPLICATION_RECEIVED, D8) was handed to the mail server; null = none. Claimed
+  /// before sending (released if sending fails), so it goes once, and checked across the address's rows for "at most
+  /// one a day".
+  receiptSentAt   DateTime?                @map("receipt_sent_at") @db.Timestamptz(3)
   createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
 
   job         Job          @relation(fields: [jobId], references: [id], onDelete: Restrict)
