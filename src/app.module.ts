@@ -15,6 +15,7 @@ import { FilesModule } from './core/files/files.module.js';
 import { JobsModule } from './core/jobs/jobs.module.js';
 import { MailModule } from './core/mail/mail.module.js';
 import { PdfModule } from './core/pdf/pdf.module.js';
+import { TurnstileModule } from './core/turnstile/turnstile.module.js';
 import { HealthController } from './core/health/health.controller.js';
 import { IamModule } from './core/iam/iam.module.js';
 import { PermissionsGuard } from './core/iam/permissions.guard.js';
@@ -58,6 +59,7 @@ import { OrgModule } from './modules/org/org.public.js';
     IamModule,
     FilesModule,
     PdfModule,
+    TurnstileModule,
     JobsModule,
     MailModule,
     // In-process domain events (D8): a module publishes, others listen, without importing each other's internals.

@@ -1,0 +1,46 @@
+meta {
+  name: Apply for a job
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/public/careers/{{jobCode}}/apply?src=naukri
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Turnstile-Token: XXXX.DUMMY.TOKEN.XXXX
+}
+
+body:multipart-form {
+  name: Priya Nair
+  email: priya.apply@example.com
+  phone: +971 50 123 4567
+  currentCity: Dubai
+  experienceYears: 4.5
+  noticeDays: 30
+  message: Five years of SD-WAN work.
+  consent: true
+  consentVersion: 2026-12-14
+  file: @file(files/sample.pdf)
+}
+
+docs {
+  Public — run "Hiring · Jobs → Create job from requisition" first (with publish: true): it saves `jobCode`.
+  BR-HIR-068: needs a malware scanner (CLAMAV_URL, `npm run services:up`) and the bot check (TURNSTILE_SECRET_KEY);
+  without them 503 careers.apply_closed. Locally use Cloudflare's test secret 1x0000000000000000000000000000000AA,
+  which accepts any token, e.g. the dummy one in the header. Always 202 { received: true } once the form is valid —
+  also when a limit drops it (3 a day per email): change the email to send more. The CV is scanned before HR can open
+  it; the application waits in HR's inbox. 5 requests a minute per IP.
+}
+
+tests {
+  test("received (202) — or 503 while the form is closed", function () {
+    expect([202, 503]).to.include(res.status);
+    if (res.status === 202) expect(res.body).to.eql({ received: true });
+    if (res.status === 503) expect(res.body.code).to.equal("careers.apply_closed");
+  });
+}

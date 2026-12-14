@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { createTestApp } from '../app.js';
+import { createTestApp, ORIGIN } from '../app.js';
 import { hiringWorld } from './hiring-fixtures.js';
 
 /* The public careers page (Q29 B1, BR-HIR-067; JOB_DISTRIBUTION_PLAN.md D1–D4). No sign-in. Only OPEN, listed jobs
@@ -62,6 +62,19 @@ describe('Careers page (public)', () => {
     ]) {
       expect(text).not.toContain(leak);
     }
+  });
+
+  it('keeps the apply form closed without a malware scanner and a bot check (BR-HIR-068)', async () => {
+    const job = await w.job();
+    const page = await pub().get(`/api/public/careers/${job.code}`).expect(200);
+    expect(page.body.applyOpen).toBe(false);
+    const r = await pub()
+      .post(`/api/public/careers/${job.code}/apply`)
+      .set('Origin', ORIGIN)
+      .set('X-Turnstile-Token', 'anything')
+      .field('name', 'Priya Nair')
+      .expect(503);
+    expect(r.body.code).toBe('careers.apply_closed');
   });
 
   it('hides an unlisted job, a draft, a job on hold and a closed one — the same 404 as an unknown code', async () => {

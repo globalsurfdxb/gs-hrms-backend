@@ -38,6 +38,9 @@ accepted risk, as above. Each file has a `scan_status`:
 | `CLEAN`       | ClamAV found nothing                                        | Yes                          |
 | `INFECTED`    | ClamAV found malware; the bytes were deleted, the row stays | No — 409 `file.infected`     |
 
+- The careers apply form (hiring B2a, BR-HIR-068) is the first user: purpose `CAREERS_CV`, no uploader employee
+  (a database check allows that only for `PREOFFER_DOCUMENT` and `CAREERS_CV`), and the form is open only while a
+  scanner is configured (`ModuleFilesService.scanAvailable`).
 - A module saves such a file with `ModuleFilesService.record(tx, file, { …, scan: true }, ctx)` and, after its
   transaction commits, calls `requestScan(fileId)`. The job `files.scan` (`application/file-scan.service.ts`) reads
   the bytes from the store, streams them to clamd (`INSTREAM`, `infrastructure/clamav.scanner.ts`) and records the

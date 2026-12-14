@@ -15458,6 +15458,192 @@
         ]
       }
     },
+    "/api/public/careers/{code}/apply": {
+      "post": {
+        "description": "Public — no sign-in. Only when the job page says applyOpen (else 503 careers.apply_closed) and the job is shown (else 404 careers.job_not_found). The Turnstile token in X-Turnstile-Token is checked first (400 careers.bot_check_failed; 503 bot_check.unavailable). Multipart form: the fields below and `file`, the CV — PDF or DOCX up to 5 MB, checked by content (400 file.type_not_allowed, 413 file.too_large). Consent to the current privacy notice (consentVersion 2026-12-14; 400 careers.consent_required / careers.consent_outdated). ?src= records the job board. Always 202 { received: true } once the form is valid — also when a limit drops it (3 a day per email, 30 an hour per IP) — so the answer never says whether someone applied before. The CV is malware-scanned before HR can open it; the application waits in HR’s inbox. 5 requests a minute per IP.",
+        "operationId": "CareersApplyController_submit",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "JOB-0012",
+              "type": "string"
+            }
+          },
+          {
+            "name": "src",
+            "required": false,
+            "in": "query",
+            "description": "The board the apply link came from (linkedin, naukri, bayt, indeed); anything else = careers page",
+            "schema": {
+              "example": "naukri",
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Turnstile-Token",
+            "in": "header",
+            "description": "The token from the Cloudflare Turnstile widget on the form (one use)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email",
+                  "phone",
+                  "experienceYears",
+                  "noticeDays",
+                  "consent",
+                  "consentVersion",
+                  "file"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Priya Nair"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "priya.nair@example.com"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "+971 50 123 4567"
+                  },
+                  "currentCity": {
+                    "type": "string",
+                    "example": "Dubai"
+                  },
+                  "experienceYears": {
+                    "type": "number",
+                    "example": 4.5
+                  },
+                  "noticeDays": {
+                    "type": "integer",
+                    "example": 30
+                  },
+                  "message": {
+                    "type": "string",
+                    "example": "I have five years of SD-WAN work."
+                  },
+                  "consent": {
+                    "type": "string",
+                    "enum": [
+                      "true"
+                    ]
+                  },
+                  "consentVersion": {
+                    "type": "string",
+                    "example": "2026-12-14"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyReceivedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Apply for a job on the careers page",
+        "tags": [
+          "Hiring · Careers page (public)"
+        ]
+      }
+    },
     "/api/hiring/candidate-feedback/summary": {
       "get": {
         "description": "Candidate feedback is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Needs Hiring reports → View and full hiring access (Jobs → View and Requisitions → View); without full access 403 hiring.full_access_required. Requests, answered, response rate and each question’s choice counts, filtered by job, location, recruiter, form and interview dates (the location’s calendar). Anonymous: no names and never the remarks. Counts are per form version (choices matched by id); while a version has fewer than 3 answers its counts are null (`shown` false). Response rate = answered ÷ (requests − skipped). BR-HIR-066.",
@@ -28968,6 +29154,11 @@
           "qualifications": {
             "type": "string",
             "example": "CCNA or higher"
+          },
+          "applyOpen": {
+            "type": "boolean",
+            "example": true,
+            "description": "True when the apply form takes applications (BR-HIR-068: the malware scanner and the bot check are set up). False: show another way to apply instead of the form."
           }
         },
         "required": [
@@ -28983,7 +29174,20 @@
           "postedOn",
           "description",
           "skills",
-          "qualifications"
+          "qualifications",
+          "applyOpen"
+        ]
+      },
+      "ApplyReceivedResponse": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "received"
         ]
       },
       "FeedbackResultFormResponse": {

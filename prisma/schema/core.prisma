@@ -100,6 +100,9 @@ enum FilePurpose {
   PREOFFER_DOCUMENT
   /// A candidate's CV (hiring step 7), uploaded by HR — one current CV per candidate (candidates.cv_file_id).
   CANDIDATE_CV
+  /// A CV sent with an application on the public careers page (job distribution B2) — no uploader employee, always
+  /// malware-scanned (scan_status PENDING until ClamAV passes it).
+  CAREERS_CV
 
   @@map("file_purpose")
 }
@@ -124,7 +127,7 @@ model StoredFile {
   purpose         FilePurpose
   /// Null only for a module's files that belong to no employee yet (CHECK: EMPLOYEE_FILE always has an owner).
   ownerEmployeeId String?             @map("owner_employee_id") @db.Uuid
-  /// Null only for PREOFFER_DOCUMENT files, which the candidate uploads on their link (CHECK).
+  /// Null only for PREOFFER_DOCUMENT and CAREERS_CV files, which people without an account upload (CHECK).
   uploadedById    String?             @map("uploaded_by_id") @db.Uuid
   originalName    String              @map("original_name")
   contentType     String              @map("content_type")
@@ -143,6 +146,8 @@ model StoredFile {
   docFile            DocFile?
   /// Set when the file is a candidate's current CV (purpose CANDIDATE_CV).
   candidateCv        Candidate?          @relation("CandidateCv")
+  /// Set when the file is the CV of an application from the careers page (purpose CAREERS_CV).
+  inboundApplication InboundApplication?
 
   @@index([ownerEmployeeId, createdAt])
   @@index([uploadedById])

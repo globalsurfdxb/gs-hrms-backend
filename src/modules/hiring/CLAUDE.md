@@ -133,6 +133,12 @@ Before each step, check the frontend for changes since the commit noted in the s
   job's location. `CareersRepository` selects **only** the public fields (D4) — never add the budget, requisition,
   people, internal ids or candidates. Every job not shown is the same 404 `careers.job_not_found`. `listed` is a job
   detail (BR-HIR-048); existing jobs start unlisted, new ones listed. Jobs reach the boards by hand (no board APIs).
+  Applying (B2a, BR-HIR-068, `domain/careers-apply.ts`, `api/careers-apply.controller.ts`): open only while a malware
+  scanner and Turnstile are configured (`CareersService.applyOpen`) — never store a public CV without a scan to come.
+  `CareersApplyGuard` checks the job and the Turnstile token before the body is read. The CV is a `CAREERS_CV` saved
+  with `scan: true`; the application is an `InboundApplication` (HR's inbox, B2b) — never a candidate until HR
+  accepts it. Every valid request gets the same 202, also when a limit drops it; audit ids and the IP, never the
+  name, email, phone or message.
 - Public routes (careers, offer link, documents link) live in their own controllers with `@Public()` + reason; never reveal
   whether a person is already on file. Offer link (step 6b, `api/offer-link.controller.ts`, BR-HIR-014/034): 256-bit
   token in the `X-Offer-Token` header (never the URL — request logs record URLs), only its SHA-256 stored

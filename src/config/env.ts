@@ -61,6 +61,10 @@ export const envSchema = z
       .string()
       .regex(/^(tcp:\/\/[^\s/]+:\d+)?$/, 'must look like tcp://host:3310')
       .optional(),
+    /** Cloudflare Turnstile (core/turnstile), the bot check on the careers apply form. Not set = the form stays closed. */
+    TURNSTILE_SECRET_KEY: z.string().optional(),
+    /** Cloudflare's siteverify unless set (a stand-in in the e2e tests). */
+    TURNSTILE_VERIFY_URL: z.url().optional(),
     /** Outgoing mail (core/mail). Locally Mailpit: smtp://localhost:1025. Not set = sending is off (mail.not_configured). */
     SMTP_URL: z.string().optional(),
     /** Background jobs: pg-boss (default) or inline — run at once inside the request; e2e tests only. */
@@ -75,6 +79,7 @@ export const envSchema = z
     ENTRA_CLIENT_ID: e.ENTRA_CLIENT_ID || undefined,
     ENTRA_CLIENT_SECRET: e.ENTRA_CLIENT_SECRET || undefined,
     CLAMAV_URL: e.CLAMAV_URL || undefined,
+    TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY || undefined,
   }))
   .superRefine((e, ctx) => {
     if (e.FILE_STORAGE_PROVIDER === 'dropbox') {
