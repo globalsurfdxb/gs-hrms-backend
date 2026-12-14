@@ -36,7 +36,8 @@ To do:
 - [ ] `core/notifications`: in-app notices (`toIds`/`toRoles`, read state), rules from DB, event listeners
 - [x] `core/files`: private employee file API + Dropbox App Folder adapter (temporary)
 - [x] `core/files`: local disk store for development and tests; files owned by a module (onboarding documents)
-- [ ] `core/files`: Azure Blob/Azurite adapter, malware scan-status gate — parked, Dropbox for now (2026-12-08)
+- [x] `core/files`: malware scan-status gate — ClamAV for files taken from the public (job distribution B0, 2026-12-14)
+- [ ] `core/files`: Azure Blob/Azurite adapter — parked, Dropbox for now (2026-12-08)
 - [ ] `core/mail`: SMTP (Mailpit) locally, Microsoft Graph in Azure, mail log
 - [ ] `core/pdf`: Gotenberg client, HTML template rendering
 - [x] `/admin/audit` read API with filters and CSV export

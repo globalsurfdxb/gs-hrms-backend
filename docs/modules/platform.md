@@ -183,5 +183,6 @@ typed event from its `*.public.ts`, others listen with `@OnEvent`, without impor
 after the transaction commits.
 
 **Files — Dropbox for now** (decision 2026-12-08, [files.md](../files.md)); a local disk store in development and
-tests. Blob with a Defender scan gate when the backend moves to Azure. **PDF — done** (hiring 6a): Gotenberg with
+tests. Files taken from the public are scanned by ClamAV and served only once clean (`scan_status`, job distribution
+B0, 2026-12-14). Blob with Defender scanning when the backend moves to Azure. **PDF — done** (hiring 6a): Gotenberg with
 JavaScript disabled and no network.

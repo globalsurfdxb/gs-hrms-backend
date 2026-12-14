@@ -13,7 +13,7 @@ cp .env.example .env             # then fill the three keys:
 openssl rand -base64 48          #   → SESSION_COOKIE_SECRET
 openssl rand -base64 32          #   → FIELD_ENCRYPTION_KEY
 openssl rand -base64 32          #   → FIELD_BLIND_INDEX_KEY
-npm run db:up                    # Postgres, Azurite (Blob), Mailpit (email), Gotenberg (PDF)
+npm run db:up                    # Postgres, Azurite (Blob), Mailpit (email), Gotenberg (PDF), ClamAV (malware scan)
 npm run db:migrate               # create tables (local database only)
 npm run db:seed                  # fictional personas
 npm run dev                      # same as start:dev
@@ -24,7 +24,7 @@ npm run dev                      # same as start:dev
 |                  | Local (default)                                                                  | Hosted (Neon)                                                                                                  |
 | ---------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `.env`           | `DATABASE_URL` = the Docker URL from `.env.example`, `DIRECT_DATABASE_URL` empty | `DATABASE_URL` = Neon's **pooled** URL (host ends in `-pooler`), `DIRECT_DATABASE_URL` = Neon's **direct** URL |
-| Docker           | `npm run db:up` (all four services)                                              | `npm run services:up` (Azurite, Mailpit, Gotenberg); `npm run db:up` too if you run e2e tests                  |
+| Docker           | `npm run db:up` (all five services)                                              | `npm run services:up` (Azurite, Mailpit, Gotenberg, ClamAV); `npm run db:up` too if you run e2e tests          |
 | Apply migrations | `npm run db:migrate`                                                             | `npm run db:deploy` (`prisma migrate deploy`) — check `npx prisma migrate status` first                        |
 | Seed             | `npm run db:seed`                                                                | only on an empty database meant for demo data — ask first, it is shared                                        |
 

@@ -104,6 +104,18 @@ enum FilePurpose {
   @@map("file_purpose")
 }
 
+/// Malware scan of a stored file (job distribution D6, docs/files.md). Files from known people (HR, employees, a
+/// candidate on their private link) are NOT_SCANNED — an accepted risk. Files taken from anyone (the careers apply
+/// form) are saved PENDING and served only once ClamAV has passed them (CLEAN); an INFECTED file's bytes are deleted.
+enum FileScanStatus {
+  NOT_SCANNED
+  PENDING
+  CLEAN
+  INFECTED
+
+  @@map("file_scan_status")
+}
+
 /// File bytes live in a private storage provider; the database owns authorization and provider-independent metadata.
 model StoredFile {
   id              String              @id @default(uuid(7)) @db.Uuid
@@ -117,6 +129,10 @@ model StoredFile {
   originalName    String              @map("original_name")
   contentType     String              @map("content_type")
   sizeBytes       Int                 @map("size_bytes")
+  /// Only NOT_SCANNED and CLEAN files are served (`ModuleFilesService.read`).
+  scanStatus      FileScanStatus      @default(NOT_SCANNED) @map("scan_status")
+  /// When ClamAV gave its answer (CHECK: set exactly when CLEAN or INFECTED).
+  scannedAt       DateTime?           @map("scanned_at") @db.Timestamptz(3)
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
   owner              Employee?           @relation("FileOwner", fields: [ownerEmployeeId], references: [id], onDelete: Cascade)
@@ -130,5 +146,7 @@ model StoredFile {
 
   @@index([ownerEmployeeId, createdAt])
   @@index([uploadedById])
+  /// Partial index stored_files_scan_pending_idx (created_at WHERE scan_status = 'PENDING'), hand-written in the
+  /// migration: the sweep that queues files again.
   @@map("stored_files")
 }

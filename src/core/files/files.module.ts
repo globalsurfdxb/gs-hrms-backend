@@ -13,6 +13,8 @@ import { FilesRepository } from './infrastructure/files.repository.js';
 import { FilesController } from './api/files.controller.js';
 import { FilesService } from './application/files.service.js';
 import { ModuleFilesService } from './application/module-files.service.js';
+import { FILE_SCANNER, FileScanService } from './application/file-scan.service.js';
+import { ClamavScanner, parseClamavUrl, type MalwareScanner } from './infrastructure/clamav.scanner.js';
 
 const CURRENT: Record<Env['FILE_STORAGE_PROVIDER'], StorageProviderName | null> = {
   disabled: null,
@@ -32,14 +34,24 @@ function fileStores(config: ConfigService<Env, true>): FileStores {
   return new FileStores(stores, CURRENT[config.get('FILE_STORAGE_PROVIDER', { infer: true })]);
 }
 
+/** ClamAV when CLAMAV_URL is set; otherwise none, and files waiting for a scan stay pending. */
+function fileScanner(config: ConfigService<Env, true>): MalwareScanner | null {
+  const url = config.get('CLAMAV_URL', { infer: true });
+  if (!url) return null;
+  const { host, port } = parseClamavUrl(url);
+  return new ClamavScanner(host, port);
+}
+
 /** Employee files (`/api/files`) and, for modules, `ModuleFilesService` (their own files, served by their routes). */
 @Module({
   controllers: [FilesController],
   providers: [
     FilesService,
     ModuleFilesService,
+    FileScanService,
     FilesRepository,
     { provide: FILE_STORES, inject: [ConfigService], useFactory: fileStores },
+    { provide: FILE_SCANNER, inject: [ConfigService], useFactory: fileScanner },
   ],
   exports: [ModuleFilesService],
 })

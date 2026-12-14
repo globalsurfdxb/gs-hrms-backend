@@ -7,7 +7,7 @@ import { employeeScopeOf, inEmployeeScope } from '../../iam/data-scope.js';
 import { notFound } from '../../../shared/errors/app-error.js';
 import { FILE_STORES, type FileStores } from '../infrastructure/file-storage.js';
 import { FilesRepository } from '../infrastructure/files.repository.js';
-import { checkUpload, type MultipartUpload } from './file-rules.js';
+import { assertServable, checkUpload, type MultipartUpload } from './file-rules.js';
 
 /* Private files (docs/files.md). Bytes go to the configured store under a generated key; the database holds the
    metadata and who may reach it. `/api/files` serves employee files only — a module's files go through that
@@ -61,6 +61,7 @@ export class FilesService {
 
   async download(id: string, user: AuthUser, ip?: string): Promise<{ file: StoredFile; bytes: Buffer }> {
     const file = await this.employeeFile(id, user, 'view');
+    assertServable(file);
     const bytes = await this.stores.of(file.provider).get(file.storageKey);
     await this.files.recordDownload(file, { actor: actorOf(user), ip });
     return { file, bytes };

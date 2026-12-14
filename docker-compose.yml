@@ -47,6 +47,16 @@ services:
     ports:
       - '127.0.0.1:3002:3000'
 
+  # Malware scanner for files taken from the public (core/files, docs/files.md). Downloads its signatures on the
+  # first start (a few minutes, ~1 GB of memory); `docker compose logs clamav` shows when it listens.
+  clamav:
+    image: clamav/clamav:stable
+    ports:
+      - '127.0.0.1:3310:3310'
+    volumes:
+      - clamav:/var/lib/clamav
+
 volumes:
   pgdata:
   azurite:
+  clamav:

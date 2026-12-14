@@ -68,8 +68,8 @@ Frontend (separate repo `gs-hrms`, Next.js) is the functional spec. Its mock sto
 ## Commands
 
 ```bash
-npm run db:up            # Postgres, Azurite, Mailpit, Gotenberg (Docker)
-npm run services:up      # Azurite, Mailpit, Gotenberg only (hosted database)
+npm run db:up            # Postgres, Azurite, Mailpit, Gotenberg, ClamAV (Docker)
+npm run services:up      # Azurite, Mailpit, Gotenberg, ClamAV only (hosted database)
 npm run db:migrate       # prisma migrate dev — local database (TEST_DATABASE_URL) only
 npm run db:deploy        # prisma migrate deploy — DIRECT_DATABASE_URL, else DATABASE_URL
 npm run db:seed          # fictional personas GS-120 (Super Admin) … GS-087 (Employee)

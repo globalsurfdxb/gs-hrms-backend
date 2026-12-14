@@ -9,7 +9,7 @@ import {
   type FileStorageProvider,
 } from '../infrastructure/file-storage.js';
 import { LocalDiskStorageProvider } from '../infrastructure/local-disk-storage.provider.js';
-import { checkUpload, safeFileName } from './file-rules.js';
+import { assertServable, checkUpload, safeFileName } from './file-rules.js';
 
 const pdf = Buffer.from('%PDF-1.7\n…');
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
@@ -131,5 +131,21 @@ describe('FileStores', () => {
     expect(code(() => assertStorageKey('0190b1c2-7d4e-4a5b-9c6d-7e8f9a0b1c2d'))).toBe('ok');
     expect(code(() => assertStorageKey('../other/0190b1c2-7d4e-4a5b-9c6d-7e8f9a0b1c2d'))).toBe('file.invalid_key');
     expect(code(() => assertStorageKey('------------------------------------'))).toBe('file.invalid_key');
+  });
+});
+
+describe('assertServable (D6 malware scan)', () => {
+  it('serves files that need no scan or that the scan passed', () => {
+    expect(() => assertServable({ scanStatus: 'NOT_SCANNED' })).not.toThrow();
+    expect(() => assertServable({ scanStatus: 'CLEAN' })).not.toThrow();
+  });
+
+  it('holds a file while its scan is pending and refuses an infected one', () => {
+    expect(() => assertServable({ scanStatus: 'PENDING' })).toThrow(
+      expect.objectContaining({ code: 'file.scan_pending', status: 409 }),
+    );
+    expect(() => assertServable({ scanStatus: 'INFECTED' })).toThrow(
+      expect.objectContaining({ code: 'file.infected', status: 409 }),
+    );
   });
 });
