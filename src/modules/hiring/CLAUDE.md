@@ -138,7 +138,12 @@ Before each step, check the frontend for changes since the commit noted in the s
   `CareersApplyGuard` checks the job and the Turnstile token before the body is read. The CV is a `CAREERS_CV` saved
   with `scan: true`; the application is an `InboundApplication` (HR's inbox, B2b) — never a candidate until HR
   accepts it. Every valid request gets the same 202, also when a limit drops it; audit ids and the IP, never the
-  name, email, phone or message.
+  name, email, phone or message. The inbox (B2b, BR-HIR-069, `InboundApplicationsService`): Candidates → View / Add,
+  scoped through the job in the query (`jobInScope`); accept and discard run under the row lock in
+  `InboundApplicationsRepository.decide`. Accept makes the candidate with `CandidatesRepository.createIn` or adds the
+  match with `ApplicationsRepository.createIn` in that one transaction; a match never has its details changed (D5)
+  and a match the caller may not see is refused unnamed. The CV is **copied** to a `CANDIDATE_CV` (`attachCvIfNoneIn`)
+  so the application's file can be deleted on its own; never point a candidate at a `CAREERS_CV`.
 - Public routes (careers, offer link, documents link) live in their own controllers with `@Public()` + reason; never reveal
   whether a person is already on file. Offer link (step 6b, `api/offer-link.controller.ts`, BR-HIR-014/034): 256-bit
   token in the `X-Offer-Token` header (never the URL — request logs record URLs), only its SHA-256 stored

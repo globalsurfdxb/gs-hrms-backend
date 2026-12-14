@@ -1,0 +1,32 @@
+meta {
+  name: Accept application
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/hiring/inbound-applications/{{inboundId}}/accept
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Candidates → Add (scoped). BR-HIR-069: a NEW application whose CV passed the scan, on an OPEN job, becomes a
+  candidate at Applied (source, consent time, a copy of the CV, the message as the first note) — or, when a candidate
+  on file has the same email or phone, that candidate is added to the job unchanged (D5). Saves `candidateId`.
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("candidateId", res.body.candidateId);
+}
+
+tests {
+  test("accepted (200), or refused (409)", function () {
+    expect([200, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.status).to.equal("ACCEPTED");
+  });
+}

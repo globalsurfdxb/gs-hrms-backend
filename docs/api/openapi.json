@@ -15644,6 +15644,530 @@
         ]
       }
     },
+    "/api/hiring/inbound-applications": {
+      "get": {
+        "description": "Needs Candidates → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) every job’s applications; otherwise only those to the caller’s own jobs (hiring manager or recruiter, BR-HIR-022); another is 404. Applications sent on the careers page (BR-HIR-068), newest first; NEW by default. Each shows the CV’s malware scan (PENDING: no download yet; INFECTED: deleted — discard it) and, for NEW ones, a candidate on file with the same email or phone (D5; name only when you may see them; alreadyOnJob when they applied to this job). Everything in it was typed by someone without an account: show it as plain text.",
+        "operationId": "InboundApplicationsController_list",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": false,
+            "in": "query",
+            "description": "One job",
+            "schema": {
+              "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "NEW",
+              "type": "string",
+              "enum": [
+                "NEW",
+                "ACCEPTED",
+                "DISCARDED"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundApplicationListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "The careers inbox",
+        "tags": [
+          "Hiring · Careers inbox"
+        ]
+      }
+    },
+    "/api/hiring/inbound-applications/{id}": {
+      "get": {
+        "description": "Needs Candidates → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) every job’s applications; otherwise only those to the caller’s own jobs (hiring manager or recruiter, BR-HIR-022); another is 404. Everything in it was typed by someone without an account: show it as plain text.",
+        "operationId": "InboundApplicationsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundApplicationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "One application from the careers page",
+        "tags": [
+          "Hiring · Careers inbox"
+        ]
+      }
+    },
+    "/api/hiring/inbound-applications/{id}/cv": {
+      "get": {
+        "description": "Needs Candidates → View. With full hiring access (Super Admin, HR, Talent Acquisition Manager) every job’s applications; otherwise only those to the caller’s own jobs (hiring manager or recruiter, BR-HIR-022); another is 404. Only once the malware scan passed it (409 file.scan_pending while it is checked, 409 file.infected after it was deleted). Streamed as an attachment, audited (file.downloaded).",
+        "operationId": "InboundApplicationsController_cv",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File bytes",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Download the CV of an application",
+        "tags": [
+          "Hiring · Careers inbox"
+        ]
+      }
+    },
+    "/api/hiring/inbound-applications/{id}/accept": {
+      "post": {
+        "description": "Needs Candidates → Add. With full hiring access (Super Admin, HR, Talent Acquisition Manager) every job’s applications; otherwise only those to the caller’s own jobs (hiring manager or recruiter, BR-HIR-022); another is 404. BR-HIR-069: only a NEW one (409 inbound.decided) whose CV passed the malware scan (409 inbound.cv_pending / inbound.cv_infected), on an OPEN job (409 application.job_not_open). Adds a new candidate at Applied with the source, consent time, a copy of the CV and the message as the first note — or, when a candidate on file has the same email or phone (D5), adds that candidate to the job without changing their details (409 application.already_applied when already on it; 409 candidate.duplicate when it is a candidate you may not see — HR accepts it). Returns the application with candidateId and applicationId.",
+        "operationId": "InboundApplicationsController_accept",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundApplicationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Accept an application: the candidate on the job",
+        "tags": [
+          "Hiring · Careers inbox"
+        ]
+      }
+    },
+    "/api/hiring/inbound-applications/{id}/discard": {
+      "post": {
+        "description": "Needs Candidates → Add. With full hiring access (Super Admin, HR, Talent Acquisition Manager) every job’s applications; otherwise only those to the caller’s own jobs (hiring manager or recruiter, BR-HIR-022); another is 404. BR-HIR-069: only a NEW one (409 inbound.decided). It is not taken forward and is deleted later with its CV (D9).",
+        "operationId": "InboundApplicationsController_discard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundApplicationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Discard an application",
+        "tags": [
+          "Hiring · Careers inbox"
+        ]
+      }
+    },
     "/api/hiring/candidate-feedback/summary": {
       "get": {
         "description": "Candidate feedback is the candidate’s review of their interview experience — not the interviewer’s scorecard of the candidate. Needs Hiring reports → View and full hiring access (Jobs → View and Requisitions → View); without full access 403 hiring.full_access_required. Requests, answered, response rate and each question’s choice counts, filtered by job, location, recruiter, form and interview dates (the location’s calendar). Anonymous: no names and never the remarks. Counts are per form version (choices matched by id); while a version has fewer than 3 answers its counts are null (`shown` false). Response rate = answered ÷ (requests − skipped). BR-HIR-066.",
@@ -29188,6 +29712,260 @@
         },
         "required": [
           "received"
+        ]
+      },
+      "InboundJobRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10"
+          },
+          "code": {
+            "type": "string",
+            "example": "JOB-0012"
+          },
+          "title": {
+            "type": "string",
+            "example": "Network Engineer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title"
+        ]
+      },
+      "InboundCv": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "example": "Priya-CV.pdf"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "application/pdf"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 182044
+          },
+          "scan": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CLEAN",
+              "INFECTED"
+            ],
+            "description": "The malware scan: PENDING = being checked (no download yet); INFECTED = deleted, discard it"
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "scan"
+        ]
+      },
+      "InboundMatch": {
+        "type": "object",
+        "properties": {
+          "candidateId": {
+            "type": "object",
+            "nullable": true,
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a22",
+            "description": "Null when the candidate on file is not one you may see (ask HR to add them to your job)"
+          },
+          "name": {
+            "type": "object",
+            "nullable": true,
+            "example": "Priya Nair"
+          },
+          "alreadyOnJob": {
+            "type": "boolean",
+            "example": false,
+            "description": "Already applied to this job — accepting is refused"
+          }
+        },
+        "required": [
+          "candidateId",
+          "name",
+          "alreadyOnJob"
+        ]
+      },
+      "PersonRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a04"
+          },
+          "name": {
+            "type": "string",
+            "example": "Aisha Rahman"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "InboundApplicationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a30"
+          },
+          "job": {
+            "$ref": "#/components/schemas/InboundJobRef"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "LINKEDIN",
+              "NAUKRI",
+              "BAYT",
+              "INDEED",
+              "EMPLOYEE_REFERRAL",
+              "AGENCY",
+              "CAREERS_PAGE",
+              "DIRECT"
+            ],
+            "example": "NAUKRI"
+          },
+          "name": {
+            "type": "string",
+            "example": "Priya Nair"
+          },
+          "email": {
+            "type": "string",
+            "example": "priya.nair@example.com"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+971 50 123 4567"
+          },
+          "currentCity": {
+            "type": "string",
+            "example": "Dubai"
+          },
+          "experienceYears": {
+            "type": "number",
+            "example": 4.5
+          },
+          "noticeDays": {
+            "type": "number",
+            "example": 30
+          },
+          "message": {
+            "type": "string",
+            "example": "Five years of SD-WAN work.",
+            "description": "Plain text, line breaks kept"
+          },
+          "consentAt": {
+            "type": "string",
+            "example": "2026-12-14T09:30:00.000Z"
+          },
+          "cv": {
+            "$ref": "#/components/schemas/InboundCv"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "ACCEPTED",
+              "DISCARDED"
+            ]
+          },
+          "match": {
+            "nullable": true,
+            "description": "NEW only: a candidate on file with the same email or phone (D5) — accepting adds them to the job",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InboundMatch"
+              }
+            ]
+          },
+          "candidateId": {
+            "type": "object",
+            "nullable": true,
+            "description": "Accepted: the candidate"
+          },
+          "applicationId": {
+            "type": "object",
+            "nullable": true,
+            "description": "Accepted: the application on the job"
+          },
+          "decidedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "decidedAt": {
+            "type": "object",
+            "nullable": true,
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-14T09:30:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "job",
+          "source",
+          "name",
+          "email",
+          "phone",
+          "currentCity",
+          "experienceYears",
+          "noticeDays",
+          "message",
+          "consentAt",
+          "cv",
+          "status",
+          "match",
+          "decidedBy",
+          "decidedAt",
+          "createdAt"
+        ]
+      },
+      "InboundApplicationListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboundApplicationResponse"
+            }
+          },
+          "total": {
+            "type": "number",
+            "example": 12
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 50
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "FeedbackResultFormResponse": {
