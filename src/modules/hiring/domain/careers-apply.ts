@@ -6,8 +6,9 @@ import type { CandidateSource } from './candidate.rules.js';
    (B2b). Pure: no Nest, no Prisma. */
 
 /** The privacy notice and consent text the form shows. The form sends the version it showed; a different one is
-    refused, so nobody consents to a text that has changed. Change it together with the frontend's text. */
-export const CAREERS_CONSENT_VERSION = '2026-12-14';
+    refused, so nobody consents to a text that has changed. Change it together with the frontend's text
+    (gs-hrms lib/careersPrivacy.ts). 2026-12-15: interim text with the recommended answers, until Legal approves. */
+export const CAREERS_CONSENT_VERSION = '2026-12-15';
 
 /** CVs: PDF or DOCX (no .doc — macros), at most 5 MB (D6). */
 export const CAREERS_CV_TYPES = ['.pdf', '.docx'] as const;
