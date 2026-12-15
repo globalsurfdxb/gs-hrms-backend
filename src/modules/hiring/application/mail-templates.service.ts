@@ -266,10 +266,12 @@ export class MailTemplatesService {
   }
 }
 
-/** Optimistic concurrency on what the client read (null = never changed). */
-function guard(current: Date | null, read: string | undefined) {
+/** Optimistic concurrency on what the client read: undefined = not checked; null = read as never changed, so any change
+    since is a conflict (`new Date(null)` would be 1970 and refuse every first save). */
+export function guard(current: Date | null, read: string | null | undefined) {
   if (read === undefined) return;
-  if ((current?.getTime() ?? null) !== new Date(read).getTime()) {
+  const readTime = read === null ? null : new Date(read).getTime();
+  if ((current?.getTime() ?? null) !== readTime) {
     throw conflict('mail.stale', 'Someone else changed this just now. Reload it and try again.');
   }
 }

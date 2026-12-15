@@ -27462,7 +27462,8 @@
           },
           "updatedAt": {
             "type": "string",
-            "description": "On a change: the template’s updatedAt as read — a concurrent change is a 409"
+            "nullable": true,
+            "description": "On a change: the template’s updatedAt as read (null if never changed) — a concurrent change is a 409"
           }
         },
         "required": [
@@ -27624,7 +27625,8 @@
           },
           "updatedAt": {
             "type": "string",
-            "description": "The rule’s updatedAt as read (null if never changed)"
+            "nullable": true,
+            "description": "The rule’s updatedAt as read (null if never changed) — a concurrent change is a 409"
           }
         },
         "required": [

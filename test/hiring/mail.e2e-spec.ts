@@ -54,7 +54,7 @@ describe('Candidate email API', () => {
 
   async function setRule(key: string, templateId: string | null, mode: string, status = 200) {
     const r = (await get('hr', '/mail/rules').expect(200)).body.find((x: { key: string }) => x.key === key);
-    return put('hr', `/mail/rules/${key}`, { templateId, mode, updatedAt: r.updatedAt ?? undefined }).expect(status);
+    return put('hr', `/mail/rules/${key}`, { templateId, mode, updatedAt: r.updatedAt }).expect(status);
   }
 
   beforeAll(async () => {
@@ -138,7 +138,7 @@ describe('Candidate email API', () => {
           category: now.category,
           subject: now.subject,
           body: `${now.body}\n\nP.S. Two days is fine too.`,
-          updatedAt: now.updatedAt ?? undefined,
+          updatedAt: now.updatedAt, // null while never edited, as the page sends it
         }).expect(200)
       ).body;
       expect(edited).toMatchObject({ builtIn: true, edited: true });
@@ -174,6 +174,10 @@ describe('Candidate email API', () => {
       const warned = (await setRule('REJECTED', 'tpl-offer', 'ASK', 200)).body;
       expect(warned.warnings).toHaveLength(1);
       await setRule('REJECTED', 'tpl-reject', 'ASK', 200);
+      // Read as never changed (null) while it has changed since: someone else's save.
+      const stale = await put('hr', '/mail/rules/REJECTED', { templateId: 'tpl-reject', mode: 'ASK', updatedAt: null });
+      expect(stale.status).toBe(409);
+      expect(stale.body.code).toBe('mail.stale');
       await put('hr', '/mail/rules/NOPE', { templateId: null, mode: 'OFF' }).expect(400);
       await put('recruiter', '/mail/rules/REJECTED', { templateId: null, mode: 'OFF' }).expect(403);
       await put('taManager', '/mail/rules/REJECTED', { templateId: null, mode: 'OFF' }).expect(403);
