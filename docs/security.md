@@ -82,6 +82,15 @@ helmet headers (CSP, HSTS, frame-ancestors), CORS limited to `APP_ORIGIN`, CSRF 
 non-GET request, global rate limit (stricter on auth), Swagger disabled in production, `x-powered-by` off,
 `trust proxy` set to the exact number of proxies.
 
+**The visitor's IP** (`req.ip`: audit rows, rate limits, the Turnstile check). Behind the hosted frontend (browser →
+Vercel → Cloudflare → Render → app) counting proxies is not enough: Vercel passes on an `X-Forwarded-For` the browser
+sends, so with `TRUST_PROXY_HOPS=4` a made-up address was recorded as the visitor's (checked 2026-12-15). The frontend's
+Vercel route adds `X-HRMS-Proxy-Secret` (set by Vercel, so a visitor cannot send it); only a request carrying
+`FRONTEND_PROXY_SECRET` has its `X-Real-IP` (Vercel's record of the visitor) believed — `core/http/client-ip.ts`, first
+in the chain, which also removes the header so it is never logged. Any other request (the backend's own URL called
+directly) falls back to `TRUST_PROXY_HOPS`, which must stay at a count no visitor can add to (3 on Render: Vercel's
+address). Never raise it to reach the visitor through Vercel.
+
 ## 7. Audit and monitoring
 
 - `audit_logs` is **append-only at the database level** (trigger rejects UPDATE/DELETE).

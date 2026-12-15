@@ -40,6 +40,9 @@ npm run dev                      # same as start:dev
 - **Render deploys** come from `.github/workflows/deploy.yml`: once CI passes on `main` it calls the service's Deploy
   Hook (repository secret `RENDER_DEPLOY_HOOK_URL`) for that commit. Keep Render's own Auto-Deploy Off, or each merge
   deploys twice. A deploy never migrates Neon: run `npm run db:deploy` by hand, as above.
+- **Visitor IPs on Render**: `TRUST_PROXY_HOPS=3` and `FRONTEND_PROXY_SECRET` (the same value as on Vercel) — see
+  [docs/security.md](docs/security.md) §6. Check: a sign-in's audit row shows your own IP, and a request with a
+  made-up `X-Forwarded-For` or `X-Real-IP` still shows yours.
 
 - API: http://localhost:3001/api
 - Swagger UI: http://localhost:3001/api/docs (not available in production)

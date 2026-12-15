@@ -42,6 +42,7 @@ import { OrgModule } from './modules/org/org.public.js';
             'req.headers["x-offer-token"]',
             'req.headers["x-docs-token"]',
             'req.headers["x-feedback-token"]',
+            'req.headers["x-hrms-proxy-secret"]',
             'req.headers.referer',
             'res.headers["set-cookie"]',
           ],
