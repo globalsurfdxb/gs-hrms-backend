@@ -92,7 +92,8 @@ export class RequisitionsController {
       'is approved automatically when you are the hiring manager). The hiring manager must hold Requisition ' +
       'approvals → Edit. Currency follows the location. Rules BR-HIR-003. Without full hiring access (Team Lead) ' +
       'only for your own department or one you head, in a location it works in, with you as the hiring manager ' +
-      '(BR-HIR-019; see GET /hiring/requisitions/scope): another department or hiring manager is 403.',
+      '(BR-HIR-019; see GET /hiring/requisitions/scope): another department or hiring manager is 403. A company ' +
+      'set up for one location hires only there (BR-HIR-072, 400 requisition.company_location).',
   })
   @ApiCreatedResponse({ type: RequisitionResponse })
   @ApiErrors(400, 401, 403)
@@ -108,7 +109,9 @@ export class RequisitionsController {
       'Needs Requisitions → Edit, and you raised it, manage it, or are HR / Super Admin. Only while DRAFT or ' +
       'REJECTED (409 otherwise). Send only the fields that change; a rejected requisition stays REJECTED until ' +
       'resubmitted. Without full hiring access the department can only move to one in your scope, the location ' +
-      'must be one the department works in, and the hiring manager cannot change (BR-HIR-019).',
+      'must be one the department works in, and the hiring manager cannot change (BR-HIR-019). A change of company ' +
+      'or location must keep a company set up for one location in that location (BR-HIR-072, 400 ' +
+      'requisition.company_location); one saved before the rule stays editable while both stay as they are.',
   })
   @ApiOkResponse({ type: RequisitionResponse })
   @ApiErrors(400, 401, 403, 404, 409)

@@ -16,6 +16,7 @@ import type { UpdateRequisitionDto } from '../api/dto/update-requisition.dto.js'
 import {
   assertEditable,
   assertTransition,
+  checkCompanyLocation,
   checkDesignationChoice,
   checkRequisitionInput,
   cleanDesignationTitle,
@@ -299,6 +300,10 @@ export class RequisitionsService {
     }
     if (!department || department.companyId !== d.companyId) {
       throw new AppError('requisition.department_mismatch', 'The department does not belong to that company');
+    }
+    // BR-HIR-072: only when raised or when the company or location changes, so an older requisition stays editable.
+    if (!before || before.companyId !== d.companyId || before.locationId !== d.locationId) {
+      checkCompanyLocation(company.locationId, d.locationId);
     }
     if (!seesAll(user)) {
       const deptLocations = department.locations.map((l) => l.locationId);
