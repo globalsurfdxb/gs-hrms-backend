@@ -15461,7 +15461,7 @@
     },
     "/api/public/careers/{code}/apply": {
       "post": {
-        "description": "Public — no sign-in. Only when the job page says applyOpen (else 503 careers.apply_closed) and the job is shown (else 404 careers.job_not_found). The Turnstile token in X-Turnstile-Token is checked first (400 careers.bot_check_failed; 503 bot_check.unavailable). Multipart form: the fields below and `file`, the CV — PDF or DOCX up to 5 MB, checked by content (400 file.type_not_allowed, 413 file.too_large). Consent to the current privacy notice (consentVersion 2026-12-14; 400 careers.consent_required / careers.consent_outdated). ?src= records the job board. Always 202 { received: true } once the form is valid — also when a limit drops it (3 a day per email, 30 an hour per IP) — so the answer never says whether someone applied before. The CV is malware-scanned before HR can open it; the application waits in HR’s inbox. 5 requests a minute per IP.",
+        "description": "Public — no sign-in. Only when the job page says applyOpen (else 503 careers.apply_closed) and the job is shown (else 404 careers.job_not_found). The Turnstile token in X-Turnstile-Token is checked first (400 careers.bot_check_failed; 503 bot_check.unavailable). Multipart form: the fields below and `file`, the CV — PDF or DOCX up to 5 MB, checked by content (400 file.type_not_allowed, 413 file.too_large). Consent to the current privacy notice (consentVersion 2026-12-15; 400 careers.consent_required / careers.consent_outdated). ?src= records the job board. Always 202 { received: true } once the form is valid — also when a limit drops it (3 a day per email, 30 an hour per IP) — so the answer never says whether someone applied before. The CV is malware-scanned before HR can open it; the application waits in HR’s inbox. 5 requests a minute per IP.",
         "operationId": "CareersApplyController_submit",
         "parameters": [
           {
@@ -15546,7 +15546,7 @@
                   },
                   "consentVersion": {
                     "type": "string",
-                    "example": "2026-12-14"
+                    "example": "2026-12-15"
                   },
                   "file": {
                     "type": "string",
