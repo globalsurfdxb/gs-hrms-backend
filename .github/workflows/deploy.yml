@@ -1,0 +1,37 @@
+name: Deploy to Render
+
+# Redeploys the Render service when CI passes on main (a merged pull request). Render's own Auto-Deploy stays Off,
+# so a merge deploys once, and only after its checks pass. The service's Deploy Hook URL is the repository secret
+# RENDER_DEPLOY_HOOK_URL: it starts a deploy by itself, so it is never printed, logged or committed.
+# Migrations are not part of this: Neon still gets `npm run db:deploy` by hand, after `prisma migrate status`.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: render-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the Render deploy hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::RENDER_DEPLOY_HOOK_URL is not set: nothing was deployed."
+            exit 0
+          fi
+          # ref = the commit CI checked, not whatever reached main since. -o keeps Render's answer out of the log.
+          curl -fsS -X POST --retry 3 --retry-all-errors -o /dev/null "${HOOK}&ref=${SHA}"
+          echo "Render deploy requested for ${SHA:0:7}."
