@@ -61,6 +61,10 @@ export const envSchema = z
       .string()
       .regex(/^(tcp:\/\/[^\s/]+:\d+)?$/, 'must look like tcp://host:3310')
       .optional(),
+    /** Temporary accepted risk (decided 2026-12-15, until the move to Azure): without CLAMAV_URL, `true` opens the
+        careers apply form anyway and stores CVs unscanned (NOT_SCANNED, shown as such to HR). With a scanner it changes
+        nothing — CVs are always scanned when they can be. Remove it once a scanner runs. */
+    CAREERS_ALLOW_UNSCANNED_CVS: bool,
     /** Cloudflare Turnstile (core/turnstile), the bot check on the careers apply form. Not set = the form stays closed. */
     TURNSTILE_SECRET_KEY: z.string().optional(),
     /** Cloudflare's siteverify unless set (a stand-in in the e2e tests). */

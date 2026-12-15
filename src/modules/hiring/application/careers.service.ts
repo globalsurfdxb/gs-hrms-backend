@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../../config/env.js';
 import { ModuleFilesService } from '../../../core/files/application/module-files.service.js';
 import { TurnstileService } from '../../../core/turnstile/turnstile.service.js';
 import { AppError } from '../../../shared/errors/app-error.js';
@@ -28,16 +30,28 @@ const shownToday = (j: Shown, now: Date) =>
 
 @Injectable()
 export class CareersService {
+  private readonly log = new Logger(CareersService.name);
+
   constructor(
     private readonly careers: CareersRepository,
     private readonly files: ModuleFilesService,
     private readonly turnstile: TurnstileService,
-  ) {}
+    private readonly config: ConfigService<Env, true>,
+  ) {
+    if (this.config.get('CAREERS_ALLOW_UNSCANNED_CVS', { infer: true }) && !this.files.scanAvailable)
+      this.log.warn('CAREERS_ALLOW_UNSCANNED_CVS: careers CVs are stored without a malware scan (accepted risk)');
+  }
 
-  /** BR-HIR-068: the apply form is open only with a malware scanner and the bot check configured — a CV taken from
-      anyone is never stored without a scan to come. */
+  /** BR-HIR-068: the apply form is open only with the bot check and a malware scanner configured — or, until the move
+      to Azure, without a scanner when CAREERS_ALLOW_UNSCANNED_CVS accepts unscanned CVs (decided 2026-12-15). */
   get applyOpen(): boolean {
-    return this.files.scanAvailable && this.turnstile.available;
+    if (!this.turnstile.available) return false;
+    return this.scansCvs || this.config.get('CAREERS_ALLOW_UNSCANNED_CVS', { infer: true });
+  }
+
+  /** CVs are malware-scanned whenever a scanner is configured; otherwise stored NOT_SCANNED (only while allowed). */
+  get scansCvs(): boolean {
+    return this.files.scanAvailable;
   }
 
   /** The id of a job shown on the careers page today, for applying; the same 404 as the page otherwise. */

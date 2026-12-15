@@ -82,7 +82,8 @@ export class CareersApplyController {
       `privacy notice (consentVersion ${CAREERS_CONSENT_VERSION}; 400 careers.consent_required / ` +
       'careers.consent_outdated). ?src= records the job board. Always 202 { received: true } once the form is valid — ' +
       'also when a limit drops it (3 a day per email, 30 an hour per IP) — so the answer never says whether someone ' +
-      'applied before. The CV is malware-scanned before HR can open it; the application waits in HR’s inbox. 5 ' +
+      'applied before. The CV is malware-scanned before HR can open it — or, while no scanner runs and ' +
+      'CAREERS_ALLOW_UNSCANNED_CVS allows it (until the move to Azure (decided 2026-12-15)), stored NOT_SCANNED; the application waits in HR’s inbox. 5 ' +
       'requests a minute per IP.',
   })
   @ApiConsumes('multipart/form-data')
