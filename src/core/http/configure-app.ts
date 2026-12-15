@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import type { Env } from '../../config/env.js';
 import { AllExceptionsFilter } from '../../shared/errors/all-exceptions.filter.js';
+import { trustedClientIp } from './client-ip.js';
 
 export const API_PREFIX = 'api';
 
@@ -14,6 +15,8 @@ export function configureApp(app: INestApplication) {
   const express = app as NestExpressApplication;
 
   express.set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
+  // First: the visitor's IP from the frontend's proxy (client-ip.ts), before logging, rate limits and audit read it.
+  app.use(trustedClientIp(config.get('FRONTEND_PROXY_SECRET', { infer: true })));
   express.disable('x-powered-by');
   express.useBodyParser('json', { limit: '1mb' });
 

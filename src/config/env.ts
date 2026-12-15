@@ -21,8 +21,13 @@ export const envSchema = z
     PORT: z.coerce.number().int().positive().default(3001),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     APP_ORIGIN: z.url(),
-    /** Reverse proxies in front of the app (Front Door → App Service = 2). 0 locally. Controls req.ip. */
+    /** Reverse proxies in front of the app (Front Door → App Service = 2). 0 locally. Controls req.ip, unless the
+        frontend's proxy vouches for the visitor's IP (FRONTEND_PROXY_SECRET). */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    /** Shared with the frontend's Vercel route, which sends it in X-HRMS-Proxy-Secret on every /api request it
+        forwards: only then is the visitor's address taken from X-Real-IP (core/http/client-ip.ts). At least 32
+        characters. Not set = req.ip from TRUST_PROXY_HOPS alone. */
+    FRONTEND_PROXY_SECRET: z.union([z.literal(''), z.string().min(32)]).optional(),
 
     /** The app's connection (Prisma, pg-boss). Hosted (Neon): the pooled URL. */
     DATABASE_URL: z.string().min(1),
@@ -83,6 +88,7 @@ export const envSchema = z
     ENTRA_CLIENT_ID: e.ENTRA_CLIENT_ID || undefined,
     ENTRA_CLIENT_SECRET: e.ENTRA_CLIENT_SECRET || undefined,
     CLAMAV_URL: e.CLAMAV_URL || undefined,
+    FRONTEND_PROXY_SECRET: e.FRONTEND_PROXY_SECRET || undefined,
     TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY || undefined,
   }))
   .superRefine((e, ctx) => {
