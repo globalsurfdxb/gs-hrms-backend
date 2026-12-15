@@ -37,6 +37,9 @@ npm run dev                      # same as start:dev
 - SSL: node-postgres treats `sslmode=require` as `verify-full` (it checks Neon's certificate) and warns about it;
   `sslmode=verify-full` in `DATABASE_URL` says the same without the warning. `channel_binding=require` is accepted
   and ignored by node-postgres.
+- **Render deploys** come from `.github/workflows/deploy.yml`: once CI passes on `main` it calls the service's Deploy
+  Hook (repository secret `RENDER_DEPLOY_HOOK_URL`) for that commit. Keep Render's own Auto-Deploy Off, or each merge
+  deploys twice. A deploy never migrates Neon: run `npm run db:deploy` by hand, as above.
 
 - API: http://localhost:3001/api
 - Swagger UI: http://localhost:3001/api/docs (not available in production)
