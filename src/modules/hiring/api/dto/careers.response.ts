@@ -58,7 +58,8 @@ export class CareersJobResponse extends CareersJobSummaryResponse {
   @ApiProperty({
     example: true,
     description:
-      'True when the apply form takes applications (BR-HIR-068: the malware scanner and the bot check are set up). ' +
+      'True when the apply form takes applications (BR-HIR-068: the bot check and the malware scanner are set up, or ' +
+      'unscanned CVs are accepted until the move to Azure (decided 2026-12-15)). ' +
       'False: show another way to apply instead of the form.',
   })
   applyOpen: boolean;

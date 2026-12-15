@@ -18,7 +18,7 @@ export function assertUndecided(a: Pick<InboundState, 'status'>): void {
 }
 
 /** BR-HIR-069: accepting needs a CV the malware scan passed — while it is checked, wait; an infected one can only be
-    discarded. */
+    discarded. A CV taken without a scan (NOT_SCANNED, BR-HIR-068 accepted risk until the move to Azure (decided 2026-12-15)) may be accepted. */
 export function assertCanAccept(a: InboundState): void {
   assertUndecided(a);
   if (a.scanStatus === 'PENDING')

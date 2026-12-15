@@ -53,7 +53,10 @@ accepted risk, as above. Each file has a `scan_status`:
 - Only the bytes go to ClamAV; logs and job data carry file ids only. A database check keeps `scanned_at` set exactly
   when the answer is `CLEAN` or `INFECTED`.
 
-**ClamAV hosting** (not set up yet): run the `clamav/clamav:stable` image as a private service next to the backend
+**ClamAV hosting** (parked until the move to Azure, decided 2026-12-15 — a Render private service is paid, and a
+scanner on Azure cannot be reached privately from Render). Meanwhile `CAREERS_ALLOW_UNSCANNED_CVS=true` on the hosted
+backend opens the careers apply form without a scanner and stores those CVs `NOT_SCANNED` (temporary accepted risk,
+hiring BR-HIR-068); remove it once a scanner runs — CVs taken meanwhile stay `NOT_SCANNED`. When it is set up: run the `clamav/clamav:stable` image as a private service next to the backend
 (Render private service, about 1–2 GB of memory for the signatures, which it updates itself with freshclam) and set
 `CLAMAV_URL=tcp://<host>:3310` on the backend. Port 3310 must never be reachable from the internet. On Azure, Defender
 for Storage can replace it (below).

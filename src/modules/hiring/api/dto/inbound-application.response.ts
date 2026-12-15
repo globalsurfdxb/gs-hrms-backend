@@ -14,10 +14,12 @@ class InboundCv {
   @ApiProperty({ example: 'application/pdf' }) contentType: string;
   @ApiProperty({ example: 182044 }) sizeBytes: number;
   @ApiProperty({
-    enum: ['PENDING', 'CLEAN', 'INFECTED'],
-    description: 'The malware scan: PENDING = being checked (no download yet); INFECTED = deleted, discard it',
+    enum: ['PENDING', 'CLEAN', 'INFECTED', 'NOT_SCANNED'],
+    description:
+      'The malware scan: PENDING = being checked (no download yet); INFECTED = deleted, discard it; NOT_SCANNED = ' +
+      'taken without a scan while no scanner runs (CAREERS_ALLOW_UNSCANNED_CVS) — downloadable, open with care',
   })
-  scan: 'PENDING' | 'CLEAN' | 'INFECTED';
+  scan: 'PENDING' | 'CLEAN' | 'INFECTED' | 'NOT_SCANNED';
 }
 
 class InboundMatch {
@@ -83,7 +85,7 @@ export class InboundApplicationResponse {
         fileName: r.cvFile.originalName,
         contentType: r.cvFile.contentType,
         sizeBytes: r.cvFile.sizeBytes,
-        scan: r.cvFile.scanStatus === 'NOT_SCANNED' ? 'PENDING' : r.cvFile.scanStatus,
+        scan: r.cvFile.scanStatus,
       },
       status: r.status,
       match,

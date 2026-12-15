@@ -15461,7 +15461,7 @@
     },
     "/api/public/careers/{code}/apply": {
       "post": {
-        "description": "Public — no sign-in. Only when the job page says applyOpen (else 503 careers.apply_closed) and the job is shown (else 404 careers.job_not_found). The Turnstile token in X-Turnstile-Token is checked first (400 careers.bot_check_failed; 503 bot_check.unavailable). Multipart form: the fields below and `file`, the CV — PDF or DOCX up to 5 MB, checked by content (400 file.type_not_allowed, 413 file.too_large). Consent to the current privacy notice (consentVersion 2026-12-15; 400 careers.consent_required / careers.consent_outdated). ?src= records the job board. Always 202 { received: true } once the form is valid — also when a limit drops it (3 a day per email, 30 an hour per IP) — so the answer never says whether someone applied before. The CV is malware-scanned before HR can open it; the application waits in HR’s inbox. 5 requests a minute per IP.",
+        "description": "Public — no sign-in. Only when the job page says applyOpen (else 503 careers.apply_closed) and the job is shown (else 404 careers.job_not_found). The Turnstile token in X-Turnstile-Token is checked first (400 careers.bot_check_failed; 503 bot_check.unavailable). Multipart form: the fields below and `file`, the CV — PDF or DOCX up to 5 MB, checked by content (400 file.type_not_allowed, 413 file.too_large). Consent to the current privacy notice (consentVersion 2026-12-15; 400 careers.consent_required / careers.consent_outdated). ?src= records the job board. Always 202 { received: true } once the form is valid — also when a limit drops it (3 a day per email, 30 an hour per IP) — so the answer never says whether someone applied before. The CV is malware-scanned before HR can open it — or, while no scanner runs and CAREERS_ALLOW_UNSCANNED_CVS allows it (until the move to Azure (decided 2026-12-15)), stored NOT_SCANNED; the application waits in HR’s inbox. 5 requests a minute per IP.",
         "operationId": "CareersApplyController_submit",
         "parameters": [
           {
@@ -30106,7 +30106,7 @@
           "applyOpen": {
             "type": "boolean",
             "example": true,
-            "description": "True when the apply form takes applications (BR-HIR-068: the malware scanner and the bot check are set up). False: show another way to apply instead of the form."
+            "description": "True when the apply form takes applications (BR-HIR-068: the bot check and the malware scanner are set up, or unscanned CVs are accepted until the move to Azure (decided 2026-12-15)). False: show another way to apply instead of the form."
           }
         },
         "required": [
@@ -30180,9 +30180,10 @@
             "enum": [
               "PENDING",
               "CLEAN",
-              "INFECTED"
+              "INFECTED",
+              "NOT_SCANNED"
             ],
-            "description": "The malware scan: PENDING = being checked (no download yet); INFECTED = deleted, discard it"
+            "description": "The malware scan: PENDING = being checked (no download yet); INFECTED = deleted, discard it; NOT_SCANNED = taken without a scan while no scanner runs (CAREERS_ALLOW_UNSCANNED_CVS) — downloadable, open with care"
           }
         },
         "required": [

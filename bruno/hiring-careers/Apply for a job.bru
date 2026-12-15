@@ -31,7 +31,8 @@ body:multipart-form {
 docs {
   Public — run "Hiring · Jobs → Create job from requisition" first (with publish: true): it saves `jobCode`.
   BR-HIR-068: needs a malware scanner (CLAMAV_URL, `npm run services:up`) and the bot check (TURNSTILE_SECRET_KEY);
-  without them 503 careers.apply_closed. Locally use Cloudflare's test secret 1x0000000000000000000000000000000AA,
+  without them 503 careers.apply_closed — or, until the move to Azure, CAREERS_ALLOW_UNSCANNED_CVS=true instead of
+  a scanner (CVs stored NOT_SCANNED). Locally use Cloudflare's test secret 1x0000000000000000000000000000000AA,
   which accepts any token, e.g. the dummy one in the header. Always 202 { received: true } once the form is valid —
   also when a limit drops it (3 a day per email): change the email to send more. The CV is scanned before HR can open
   it; the application waits in HR's inbox. 5 requests a minute per IP.

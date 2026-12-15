@@ -24,7 +24,7 @@ import { CareersService } from './careers.service.js';
 /* Applying on the public careers page (job distribution B2a, BR-HIR-068; JOB_DISTRIBUTION_PLAN.md D5–D7, D14).
    `assertCanApply` runs in the guard, before the multipart body is read: the form is open, the job is shown, the
    Turnstile token is valid. `apply` checks the form and the CV, stores the application with its CV held PENDING and
-   queues the malware scan. Every request that gets that far has the same answer — stored, or dropped by a limit — so
+   queues the malware scan — or, without a scanner while CAREERS_ALLOW_UNSCANNED_CVS allows it, NOT_SCANNED. Every request that gets that far has the same answer — stored, or dropped by a limit — so
    the answer never tells whether someone applied before. Audited as "Candidate (careers page)" with the IP; never the
    name, email, phone or message, in the audit or the logs. */
 
@@ -83,6 +83,7 @@ export class CareersApplyService {
       return RECEIVED;
     }
 
+    const scan = this.careers.scansCvs;
     const pending = await this.files.put(cv);
     let stored: { id: string; cvFileId: string };
     try {
@@ -98,7 +99,7 @@ export class CareersApplyService {
           this.files.record(
             tx,
             pending,
-            { purpose: 'CAREERS_CV', ownerEmployeeId: null, uploadedById: null, scan: true },
+            { purpose: 'CAREERS_CV', ownerEmployeeId: null, uploadedById: null, scan },
             { actor: CANDIDATE, ip },
           ),
         CANDIDATE,
@@ -109,11 +110,12 @@ export class CareersApplyService {
       throw err;
     }
     // A failed queueing is picked up by the scan sweep (every 10 minutes); the application is stored either way.
-    await this.files
-      .requestScan(stored.cvFileId)
-      .catch((err: unknown) =>
-        this.log.warn({ error: (err as Error)?.name ?? 'Error', fileId: stored.cvFileId }, 'CV scan not queued'),
-      );
+    if (scan)
+      await this.files
+        .requestScan(stored.cvFileId)
+        .catch((err: unknown) =>
+          this.log.warn({ error: (err as Error)?.name ?? 'Error', fileId: stored.cvFileId }, 'CV scan not queued'),
+        );
     // B2c (D8): the confirmation email, when HR turned it on. Never fails or changes the answer.
     await this.receipts.request(stored.id);
     return RECEIVED;
