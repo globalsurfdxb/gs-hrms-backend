@@ -136,7 +136,7 @@ export class RequisitionsRepository {
   }
 
   company(id: string) {
-    return this.prisma.company.findUnique({ where: { id }, select: { id: true, status: true } });
+    return this.prisma.company.findUnique({ where: { id }, select: { id: true, status: true, locationId: true } });
   }
 
   department(id: string) {

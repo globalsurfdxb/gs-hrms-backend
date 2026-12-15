@@ -24,6 +24,8 @@ Before each step, check the frontend for changes since the commit noted in the s
   (`employees.department_id`) or one they head (`departments.head_employee_id`), in a location the department works
   in, with themselves as hiring manager. On an edit only a change of department, location or hiring manager is
   checked, so one HR raised for them elsewhere stays editable. `GET /hiring/requisitions/scope` feeds the form.
+- Company and location (BR-HIR-072, `checkCompanyLocation`): a company with a `location_id` is chosen only for a
+  requisition in that location; checked on create and when an edit changes company or location, never on other edits.
 - Designation (BR-HIR-003/020, `checkDesignationChoice`): required when the department has any, or a new title is
   proposed instead. On the last approval the title joins the department through org's public
   `DesignationsService.ensureForApprovedRequisition`, **inside the approval transaction** — the one direct

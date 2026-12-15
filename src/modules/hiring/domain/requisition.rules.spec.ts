@@ -2,6 +2,7 @@ import { AppError } from '../../../shared/errors/app-error.js';
 import {
   assertEditable,
   canDecideStep,
+  checkCompanyLocation,
   checkDesignationChoice,
   checkRequisitionInput,
   cleanDesignationTitle,
@@ -193,6 +194,20 @@ describe('BR-HIR-004 hold, resume, close', () => {
     ['close', 'CLOSED'],
   ] as const)('refuses %s from %s', (action, from) => {
     expect(code(() => statusAfter(action, from))).toBe('requisition.invalid_transition');
+  });
+});
+
+describe('BR-HIR-072 company and location', () => {
+  it('lets a company with no location hire anywhere', () => {
+    expect(code(() => checkCompanyLocation(null, 'Kochi'))).toBe('no error');
+  });
+
+  it('lets a company hire in its own location', () => {
+    expect(code(() => checkCompanyLocation('Dubai', 'Dubai'))).toBe('no error');
+  });
+
+  it('refuses a company set up for another location', () => {
+    expect(code(() => checkCompanyLocation('Dubai', 'Kochi'))).toBe('requisition.company_location');
   });
 });
 

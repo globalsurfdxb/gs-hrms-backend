@@ -88,6 +88,14 @@ export function checkRequisitionInput(i: RequisitionInputCheck): void {
   }
 }
 
+/** BR-HIR-072: a company set up for one location (`companies.location_id`) hires only there; a company with no location
+    works in every location. Checked when a requisition is raised and when an edit changes its company or location. */
+export function checkCompanyLocation(companyLocationId: string | null, locationId: string): void {
+  if (companyLocationId !== null && companyLocationId !== locationId) {
+    throw new AppError('requisition.company_location', 'That company does not work in this location');
+  }
+}
+
 /* ---------------------------------------------------------------------- designation (BR-HIR-003 / BR-HIR-020) */
 
 export const PROPOSED_DESIGNATION_MIN = 2;

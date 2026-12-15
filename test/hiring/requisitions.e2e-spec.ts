@@ -13,7 +13,13 @@ describe('Requisitions API', () => {
   let prisma: PrismaService;
   const as: Record<keyof typeof PERSONA, Agent> = {} as never;
   const id: Record<keyof typeof PERSONA, string> = {} as never;
-  let ref: { companyId: string; departmentId: string; designationId: string; otherDepartmentId: string };
+  let ref: {
+    companyId: string;
+    departmentId: string;
+    designationId: string;
+    otherDepartmentId: string;
+    dubaiCompanyId: string;
+  };
 
   // Far enough ahead to never be "in the past", whatever the timezone.
   const future = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
@@ -57,6 +63,7 @@ describe('Requisitions API', () => {
       departmentId: dept.id,
       designationId: dept.designations[0].id,
       otherDepartmentId: sales.id,
+      dubaiCompanyId: gsd.id,
     };
   });
   afterAll(() => app.close());
@@ -152,10 +159,33 @@ describe('Requisitions API', () => {
     expect(await code({ targetStart: '2027-02-30' })).toBe('request.invalid');
     expect(await code({ budgetMax: '100' })).toBe('requisition.invalid_budget');
     expect(await code({ departmentId: ref.otherDepartmentId })).toBe('requisition.department_mismatch');
+    // BR-HIR-072: GS Digital works in Dubai only.
+    const dubaiOnly = { companyId: ref.dubaiCompanyId, departmentId: ref.otherDepartmentId, designationId: undefined };
+    expect(await code({ ...dubaiOnly, locationId: 'Kochi' })).toBe('requisition.company_location');
     expect(await code({ reason: 'REPLACEMENT' })).toBe('request.invalid');
     expect(await code({ locationId: 'Mars' })).toBe('requisition.unknown_location');
     expect(await code({ hiringManagerId: id.employee })).toBe('requisition.hiring_manager_no_access');
     expect(await code({ status: 'APPROVED' })).toBe('request.invalid');
+  });
+
+  it('keeps a company set up for one location to that location on edits (BR-HIR-072)', async () => {
+    const patch = (rid: string, send: object) =>
+      as.hr.patch(`/api/hiring/requisitions/${rid}`).set('Origin', ORIGIN).send(send);
+    const dubaiOnly = {
+      companyId: ref.dubaiCompanyId,
+      departmentId: ref.otherDepartmentId,
+      designationId: undefined,
+      proposedDesignation: 'Sales Executive',
+      hiringManagerId: id.superAdmin,
+    };
+    const r = (await post('hr', '', body(dubaiOnly)).expect(201)).body;
+    const moved = await patch(r.id, { locationId: 'Kochi' }).expect(400);
+    expect(moved.body.code).toBe('requisition.company_location');
+
+    // One saved before the rule keeps working: an edit that leaves company and location alone is not checked.
+    await prisma.requisition.update({ where: { id: r.id }, data: { locationId: 'Kochi' } });
+    await patch(r.id, { positions: 3 }).expect(200);
+    await patch(r.id, { locationId: 'Dubai' }).expect(200);
   });
 
   it('lets only HR / Super Admin hold, resume and close, along the state diagram', async () => {
