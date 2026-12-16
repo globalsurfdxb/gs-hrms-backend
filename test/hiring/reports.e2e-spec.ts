@@ -26,7 +26,7 @@ describe('Hiring dashboard and reports API', () => {
     await post('hr', `/applications/${appId}/documents/waive`, { reason: 'Internal move' }).expect(200);
     const offer = (
       await post('hr', `/applications/${appId}/offer`, {
-        lines: [{ label: 'Basic', amount: '9000' }],
+        lines: [{ label: 'Basic', amount: '9137.45' }],
         joiningDate: future(40),
         probationMonths: 6,
         expiryDate: future(days),
@@ -129,8 +129,9 @@ describe('Hiring dashboard and reports API', () => {
       expect(after.offers.pending - before.offers.pending).toBe(1);
       expect(after.offers.acceptanceRate).toEqual(expect.any(Number));
       expect(after.offers.averageDaysToHire).toEqual(expect.any(Number));
-      // Never an amount on the dashboard.
-      expect(JSON.stringify(after.offers)).not.toContain('9000');
+      // Never an amount on the dashboard (a dotted amount cannot appear inside an id or a count).
+      expect(JSON.stringify(after.offers)).not.toContain('9137.45');
+      expect(JSON.stringify(after.offers)).not.toMatch(/"(amount|lines|salary|total)"/i);
     });
   });
 
