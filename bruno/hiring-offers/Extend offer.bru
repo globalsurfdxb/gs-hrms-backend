@@ -33,7 +33,7 @@ docs {
   offer.expiry_in_past / offer.expiry_not_later / offer.expiry_after_joining) — and is re-issued: the letter is
   prepared again from the template with the new date, the offer is SENT with a new link (the earlier one stops
   working; the candidate downloads the new letter before answering) and the Offer sent email is made again.
-  409 offer.letter_edited when HR edited the letter by hand (withdraw the link and prepare it again);
+  409 offer.letter_edited when HR edited the letter by hand, unless replaceEditedLetter: true is sent (replaces the edits);
   409 offer.not_sent for an offer that is not out. Returns `linkUrl` once, saved as `offerToken`.
 }
 

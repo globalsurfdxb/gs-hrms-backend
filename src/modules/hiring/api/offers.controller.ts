@@ -168,8 +168,8 @@ export class OffersController {
       'offer.expiry_not_later / offer.expiry_after_joining; offer.invalid_date for an impossible day) — and is re-issued: the letter is prepared again from the ' +
       'template with the new date, the offer is SENT with a new link (the earlier link stops working; the candidate ' +
       'downloads the new letter before answering) and the Offer sent email is made again. The candidate must still be ' +
-      'at Offer on an open job (409). A letter edited by hand is not overwritten (409 offer.letter_edited — withdraw the ' +
-      'link and prepare it again). Returns `linkUrl` once, as send does.',
+      'at Offer on an open job (409). A letter edited by hand is replaced only with `replaceEditedLetter: true` (else 409 ' +
+      'offer.letter_edited), so the screen asks first. Returns `linkUrl` once, as send does.',
   })
   @ApiOkResponse({ type: OfferSentResponse })
   @ApiErrors(400, 401, 403, 404, 409)

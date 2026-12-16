@@ -169,8 +169,8 @@ export function actionsOf(o: {
   letterEdited: boolean;
   employeeId: string | null;
 }): OfferAction[] {
-  // BR-HIR-052: extend prepares the letter again, so not over a letter HR edited by hand.
-  const extend: OfferAction[] = o.letterEdited ? [] : ['EXTEND'];
+  // BR-HIR-052: extend is offered on an edited letter too; the screen asks before replacing the edits.
+  const extend: OfferAction[] = ['EXTEND'];
   switch (o.status) {
     case 'DRAFT':
       return o.letterAt ? ['PREPARE_LETTER', 'SEND'] : ['PREPARE_LETTER'];

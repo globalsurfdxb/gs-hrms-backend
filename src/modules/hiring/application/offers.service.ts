@@ -295,6 +295,7 @@ export class OffersService {
       { status: o.status, expiryDay: before, joiningDay: dayOf(o.joiningDate), letterEdited: o.letterEdited },
       dto.expiryDate,
       todayIn(o.location.timezone),
+      dto.replaceEditedLetter === true,
     );
     const letter = await this.renderLetterFor(o, o.company, dto.expiryDate, user);
     assertCanSend('SENT', letter.data.letterHtml);
@@ -314,7 +315,10 @@ export class OffersService {
           viewedAt: null,
           downloadedAt: null,
         },
-        event: `Extended to ${dto.expiryDate} by ${user.fullName}: letter prepared again and sent with a new link (the earlier link no longer works)`,
+        event:
+          `Extended to ${dto.expiryDate} by ${user.fullName}: letter prepared again` +
+          (o.letterEdited ? ' from the template (the hand edits were replaced)' : '') +
+          ' and sent with a new link (the earlier link no longer works)',
         audit: {
           action: 'offer.extended',
           after: {
@@ -323,6 +327,7 @@ export class OffersService {
             from: o.status,
             template: letter.template.key,
             newLink: true,
+            editsReplaced: o.letterEdited,
           },
         },
       },

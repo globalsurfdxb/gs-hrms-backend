@@ -185,12 +185,13 @@ describe('BR-HIR-052 extending an offer', () => {
     expect(code(() => assertCanExtend(out, '2027-01-04', today))).toBe('no error');
   });
 
-  it('refuses an offer that is not out, or whose letter HR edited', () => {
+  it('refuses an offer that is not out, or whose letter HR edited unless HR agreed to replace it', () => {
     for (const status of ['DRAFT', 'ACCEPTED', 'DECLINED'] as const)
-      expect(code(() => assertCanExtend({ ...out, status }, '2026-12-20', today))).toBe('offer.not_sent');
+      expect(code(() => assertCanExtend({ ...out, status }, '2026-12-20', today, true))).toBe('offer.not_sent');
     expect(code(() => assertCanExtend({ ...out, letterEdited: true }, '2026-12-20', today))).toBe(
       'offer.letter_edited',
     );
+    expect(code(() => assertCanExtend({ ...out, letterEdited: true }, '2026-12-20', today, true))).toBe('no error');
   });
 
   it('refuses a past day, a day not after the current expiry, or after joining', () => {

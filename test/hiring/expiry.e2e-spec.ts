@@ -70,7 +70,7 @@ describe('Hiring expiry run', () => {
       expect((await expiry.run()).offersExpired).toBeGreaterThanOrEqual(1);
       const detail = (await get('hr', `/offers/${o.offerId}`).expect(200)).body;
       expect(detail).toMatchObject({ status: 'EXPIRED', expired: true });
-      expect(detail.viewer.actions).toEqual(['WITHDRAW_LINK', 'RECORD_RESPONSE']);
+      expect(detail.viewer.actions).toEqual(['EXTEND', 'WITHDRAW_LINK', 'RECORD_RESPONSE']);
       expect(detail.events.at(-1)).toMatchObject({ by: 'system', text: `Expired: no answer by ${expiryDay}` });
       const [row] = await audit('offer.expired', o.offerId);
       expect(row).toMatchObject({
@@ -283,13 +283,29 @@ describe('Hiring expiry run', () => {
       expect((await ext(day(9)).expect(200)).body).toMatchObject({ status: 'SENT', expiryDate: day(9) });
     });
 
-    it('does not overwrite a letter HR edited by hand, and only extends an offer that is out', async () => {
+    it('replaces a letter HR edited by hand only when asked to, and only extends an offer that is out', async () => {
       const edited = await sentOffer();
       const detail = (await get('hr', `/offers/${edited.offerId}`).expect(200)).body;
-      expect(detail.viewer.actions).not.toContain('EXTEND');
+      expect(detail.viewer.actions).toContain('EXTEND');
       expect(
         (await post('hr', `/offers/${edited.offerId}/extend`, { expiryDate: day(10) }).expect(409)).body.code,
       ).toBe('offer.letter_edited');
+      expect(
+        (
+          await post('hr', `/offers/${edited.offerId}/extend`, {
+            expiryDate: day(10),
+            replaceEditedLetter: 'yes',
+          }).expect(400)
+        ).body.code,
+      ).toBe('request.invalid');
+      const replaced = (
+        await post('hr', `/offers/${edited.offerId}/extend`, { expiryDate: day(10), replaceEditedLetter: true }).expect(
+          200,
+        )
+      ).body;
+      expect(replaced).toMatchObject({ status: 'SENT', expiryDate: day(10), letterEdited: false });
+      const [row] = await audit('offer.extended', edited.offerId);
+      expect(row.after).toMatchObject({ editsReplaced: true, expiryAfter: day(10) });
 
       const o = await sentOffer({ edited: false });
       await post('hr', `/offers/${o.offerId}/withdraw-link`).expect(200);
