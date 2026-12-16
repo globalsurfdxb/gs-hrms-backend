@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -131,6 +132,16 @@ export class ExtendOfferDto {
   })
   @Matches(DAY, { message: 'expiryDate must be YYYY-MM-DD' })
   expiryDate: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Needed when the letter was edited by hand (`letterEdited`): true = prepare it again from the template, ' +
+      'replacing those edits. Left out or false on an edited letter = 409 offer.letter_edited.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  replaceEditedLetter?: boolean;
 }
 
 export class WithdrawAcceptanceDto {

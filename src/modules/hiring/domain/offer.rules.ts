@@ -159,15 +159,16 @@ export interface ExtensionState {
 /** BR-HIR-052 (Q2 extension, decided 2026-12-07: re-issue): only an offer out with the candidate (SENT or EXPIRED)
     is extended, to a day that is today or later in the location, after the current expiry date and on or before the
     joining date. The letter is prepared again from the template (it prints the expiry date), so a letter HR edited by
-    hand is not overwritten: withdraw the link and prepare it again first. */
-export function assertCanExtend(o: ExtensionState, newDay: string, today: string): void {
+    hand is overwritten only when HR said so (`replaceEditedLetter`, decided 2026-12-16): otherwise there would be no
+    way to give the candidate more time, since nothing else changes the date. */
+export function assertCanExtend(o: ExtensionState, newDay: string, today: string, replaceEditedLetter = false): void {
   if (!isOut(o.status)) {
     throw conflict('offer.not_sent', 'Only an offer that is out with the candidate can be extended');
   }
-  if (o.letterEdited) {
+  if (o.letterEdited && !replaceEditedLetter) {
     throw conflict(
       'offer.letter_edited',
-      'The letter was edited by hand. Withdraw the link, prepare the letter again and send it with the new date.',
+      'The letter was edited by hand. Extending prepares it again from the template and replaces those edits: confirm to go on.',
     );
   }
   if (!isCalendarDay(newDay)) throw new AppError('offer.invalid_date', 'The new expiry date is not a real date');

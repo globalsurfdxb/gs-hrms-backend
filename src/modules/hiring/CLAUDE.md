@@ -195,7 +195,8 @@ Before each step, check the frontend for changes since the commit noted in the s
   (BR-HIR-051), each in its location's calendar, actor `SYSTEM_ACTOR`, one guarded transaction per record. A job with
   a SENT offer is left open (D7) — `NO_OFFER_OUT` is checked in the read and again in the close's write. EXPIRED behaves like SENT for HR (record the answer, withdraw the link, blocks exits —
   `isOut`). EXPIRED → SENT only through the extension (BR-HIR-052, `OffersService.extend`): a new date, the letter
-  prepared again (it prints the date; a hand-edited letter is refused, 409 `offer.letter_edited`), a new link and the
+  prepared again (it prints the date; a hand-edited letter only with `replaceEditedLetter: true`, else 409
+  `offer.letter_edited` — the screen asks first), a new link and the
   Offer sent email again. Send refuses an EXPIRED offer or a passed expiry date (409 `offer.expiry_passed`); create
   refuses a past expiry date — never let an offer go out with a passed date. Open / resume / reopen need a closing date of today or
   later; reopen may carry a new one. Never let a client set EXPIRED or an auto-close.
