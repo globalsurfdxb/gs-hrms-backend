@@ -85,9 +85,11 @@ non-GET request, global rate limit (stricter on auth), Swagger disabled in produ
 **The visitor's IP** (`req.ip`: audit rows, rate limits, the Turnstile check). Behind the hosted frontend (browser →
 Vercel → Cloudflare → Render → app) counting proxies is not enough: Vercel passes on an `X-Forwarded-For` the browser
 sends, so with `TRUST_PROXY_HOPS=4` a made-up address was recorded as the visitor's (checked 2026-12-15). The frontend's
-Vercel route adds `X-HRMS-Proxy-Secret` (set by Vercel, so a visitor cannot send it); only a request carrying
-`FRONTEND_PROXY_SECRET` has its `X-Real-IP` (Vercel's record of the visitor) believed — `core/http/client-ip.ts`, first
-in the chain, which also removes the header so it is never logged. Any other request (the backend's own URL called
+Vercel route (`proxy.ts`) reads the visitor's address where Vercel records it and sends it in `X-HRMS-Client-IP`, with
+`X-HRMS-Proxy-Secret`; it replaces both on every request, so a visitor cannot send them. `X-Real-IP` is not used: on
+the forwarded request it holds Vercel's own address (checked 2026-12-16). Only a request carrying
+`FRONTEND_PROXY_SECRET` has its `X-HRMS-Client-IP` believed — `core/http/client-ip.ts`, first in the chain, which also
+removes both headers so the secret is never logged. Any other request (the backend's own URL called
 directly) falls back to `TRUST_PROXY_HOPS`, which must stay at a count no visitor can add to (3 on Render: Vercel's
 address). Never raise it to reach the visitor through Vercel.
 

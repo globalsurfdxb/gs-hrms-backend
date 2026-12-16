@@ -25,7 +25,7 @@ export const envSchema = z
         frontend's proxy vouches for the visitor's IP (FRONTEND_PROXY_SECRET). */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     /** Shared with the frontend's Vercel route, which sends it in X-HRMS-Proxy-Secret on every /api request it
-        forwards: only then is the visitor's address taken from X-Real-IP (core/http/client-ip.ts). At least 32
+        forwards: only then is the visitor's address taken from X-HRMS-Client-IP (core/http/client-ip.ts). At least 32
         characters. Not set = req.ip from TRUST_PROXY_HOPS alone. */
     FRONTEND_PROXY_SECRET: z.union([z.literal(''), z.string().min(32)]).optional(),
 
