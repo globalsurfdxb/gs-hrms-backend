@@ -147,3 +147,13 @@ export class StageMailResponse {
 export class MailMessagesResponse {
   @ApiProperty({ type: [MailMessageResponse] }) items: MailMessageResponse[];
 }
+
+export class MailOutboxResponse {
+  @ApiProperty({ type: [MailMessageResponse], description: 'The oldest waiting emails, at most 200' })
+  items: MailMessageResponse[];
+  @ApiProperty({
+    example: 3,
+    description: 'All emails waiting in the caller’s scope; more than items.length = not all shown',
+  })
+  total: number;
+}

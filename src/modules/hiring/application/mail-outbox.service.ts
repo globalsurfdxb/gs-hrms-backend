@@ -123,9 +123,10 @@ export class MailOutboxService implements OnModuleInit {
     return (await this.mail.forCandidate(candidateId, scope)).map(messageResponse);
   }
 
-  /** M1: drafts waiting for a decision, and emails that failed, oldest first. */
-  async outbox(user: AuthUser): Promise<MailMessageResponse[]> {
-    return (await this.mail.outbox(hiringScopeOf(user))).map(messageResponse);
+  /** M1: drafts waiting for a decision, and emails that failed, oldest first; total says when not all are shown. */
+  async outbox(user: AuthUser): Promise<{ items: MailMessageResponse[]; total: number }> {
+    const { items, total } = await this.mail.outbox(hiringScopeOf(user));
+    return { items: items.map(messageResponse), total };
   }
 
   /* ---------------------------------------------------------------- compose (manual) */
@@ -453,7 +454,7 @@ function errorInfo(err: unknown) {
 function missingError(code: string, fields: string[]) {
   return new AppError(
     code,
-    `The system cannot fill ${fields.map((f) => `{{${f}}}`).join(', ')}. Replace them with text before sending.`,
+    `The system cannot fill ${fields.map((f) => `{{${f}}}`).join(', ')}. Replace ${fields.length === 1 ? 'it' : 'them'} with text before sending.`,
     400,
     { fields },
   );

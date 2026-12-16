@@ -454,13 +454,18 @@ export class MailRepository {
   }
 
   /** Drafts waiting for a decision and messages that failed, oldest first (M1 "waiting to send"). */
-  outbox(scope: HiringScope, take = 200) {
-    return this.prisma.mailMessage.findMany({
-      where: { status: { in: ['DRAFT', 'FAILED'] }, ...messageInScope(scope) },
-      select: MESSAGE,
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take,
-    });
+  async outbox(scope: HiringScope, take = 200) {
+    const where: Prisma.MailMessageWhereInput = { status: { in: ['DRAFT', 'FAILED'] }, ...messageInScope(scope) };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.mailMessage.findMany({
+        where,
+        select: MESSAGE,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take,
+      }),
+      this.prisma.mailMessage.count({ where }),
+    ]);
+    return { items, total };
   }
 
   createMessage(m: NewMessage, actor: AuditActor) {

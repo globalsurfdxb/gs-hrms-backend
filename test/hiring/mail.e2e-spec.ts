@@ -264,6 +264,7 @@ describe('Candidate email API', () => {
 
     it('a stage email in ASK mode waits as a draft; private links are masked and sent only in the email', async () => {
       const { appId, candidateId } = await candidateOn();
+      const waitingBefore: number = (await get('recruiter', '/mail/outbox').expect(200)).body.total;
       const offerUrl = `https://hrms.example.com/offer/respond/${tag()}${tag()}`;
       const draft = await outbox.fromRule({
         key: 'OFFER_SENT',
@@ -277,9 +278,12 @@ describe('Candidate email API', () => {
       expect(d.body).toContain('[offer link]');
       expect(d.body).not.toContain(offerUrl);
       expect(d.missing).toEqual(['offer.joiningDate', 'offer.expiryDate']); // no offer on this application
-      expect(
-        (await get('recruiter', '/mail/outbox').expect(200)).body.items.map((x: { id: string }) => x.id),
-      ).toContain(d.id);
+      // Oldest first, at most 200; total counts every waiting email, so the new draft is counted even when the shared
+      // e2e database holds more than 200 older ones.
+      const waiting = (await get('recruiter', '/mail/outbox').expect(200)).body;
+      expect(waiting.total).toBeGreaterThanOrEqual(waitingBefore + 1);
+      expect(waiting.items.length).toBe(Math.min(waiting.total, 200));
+      if (waiting.total <= 200) expect(waiting.items.map((x: { id: string }) => x.id)).toContain(d.id);
 
       // Others: the TA Manager has full access; another recruiter's job is a 404; no Candidates permission is a 403.
       const notMine = await candidateOn('taManager');
