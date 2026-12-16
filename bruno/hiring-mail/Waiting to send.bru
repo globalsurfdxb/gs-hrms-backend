@@ -12,11 +12,13 @@ get {
 
 docs {
   Needs Candidates → View (scoped as above). Drafts from stage emails in ASK mode — or AUTO with a missing field — and
-  emails that failed, oldest first (M1). Stage moves make drafts from step 8c on.
+  emails that failed, oldest first (M1), at most 200; `total` counts all of them. Stage moves make drafts from
+  step 8c on.
 }
 
 tests {
   test("outbox (200)", function () {
     expect([200, 403]).to.include(res.status);
+    if (res.status === 200) expect(res.body.total).to.be.at.least(res.body.items.length);
   });
 }

@@ -79,10 +79,14 @@ export class SaveMailTemplateDto {
   @IsIn(ATTACHMENT_OPTIONS, { each: true })
   attachments?: string[];
 
-  @ApiPropertyOptional({ description: 'On a change: the template’s updatedAt as read — a concurrent change is a 409' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'On a change: the template’s updatedAt as read (null if never changed) — a concurrent change is a 409',
+  })
   @IsOptional()
   @IsISO8601()
-  updatedAt?: string;
+  updatedAt?: string | null;
 }
 
 export class PreviewMailTemplateDto {
@@ -116,10 +120,14 @@ export class SetMailRuleDto {
   @IsIn(RULE_MODES)
   mode: (typeof RULE_MODES)[number];
 
-  @ApiPropertyOptional({ description: 'The rule’s updatedAt as read (null if never changed)' })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'The rule’s updatedAt as read (null if never changed) — a concurrent change is a 409',
+  })
   @IsOptional()
   @IsISO8601()
-  updatedAt?: string;
+  updatedAt?: string | null;
 }
 
 export class SaveMailSettingsDto {

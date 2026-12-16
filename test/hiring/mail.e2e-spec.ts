@@ -54,7 +54,7 @@ describe('Candidate email API', () => {
 
   async function setRule(key: string, templateId: string | null, mode: string, status = 200) {
     const r = (await get('hr', '/mail/rules').expect(200)).body.find((x: { key: string }) => x.key === key);
-    return put('hr', `/mail/rules/${key}`, { templateId, mode, updatedAt: r.updatedAt ?? undefined }).expect(status);
+    return put('hr', `/mail/rules/${key}`, { templateId, mode, updatedAt: r.updatedAt }).expect(status);
   }
 
   beforeAll(async () => {
@@ -138,7 +138,7 @@ describe('Candidate email API', () => {
           category: now.category,
           subject: now.subject,
           body: `${now.body}\n\nP.S. Two days is fine too.`,
-          updatedAt: now.updatedAt ?? undefined,
+          updatedAt: now.updatedAt, // null while never edited, as the page sends it
         }).expect(200)
       ).body;
       expect(edited).toMatchObject({ builtIn: true, edited: true });
@@ -174,6 +174,10 @@ describe('Candidate email API', () => {
       const warned = (await setRule('REJECTED', 'tpl-offer', 'ASK', 200)).body;
       expect(warned.warnings).toHaveLength(1);
       await setRule('REJECTED', 'tpl-reject', 'ASK', 200);
+      // Read as never changed (null) while it has changed since: someone else's save.
+      const stale = await put('hr', '/mail/rules/REJECTED', { templateId: 'tpl-reject', mode: 'ASK', updatedAt: null });
+      expect(stale.status).toBe(409);
+      expect(stale.body.code).toBe('mail.stale');
       await put('hr', '/mail/rules/NOPE', { templateId: null, mode: 'OFF' }).expect(400);
       await put('recruiter', '/mail/rules/REJECTED', { templateId: null, mode: 'OFF' }).expect(403);
       await put('taManager', '/mail/rules/REJECTED', { templateId: null, mode: 'OFF' }).expect(403);
@@ -260,6 +264,7 @@ describe('Candidate email API', () => {
 
     it('a stage email in ASK mode waits as a draft; private links are masked and sent only in the email', async () => {
       const { appId, candidateId } = await candidateOn();
+      const waitingBefore: number = (await get('recruiter', '/mail/outbox').expect(200)).body.total;
       const offerUrl = `https://hrms.example.com/offer/respond/${tag()}${tag()}`;
       const draft = await outbox.fromRule({
         key: 'OFFER_SENT',
@@ -273,9 +278,12 @@ describe('Candidate email API', () => {
       expect(d.body).toContain('[offer link]');
       expect(d.body).not.toContain(offerUrl);
       expect(d.missing).toEqual(['offer.joiningDate', 'offer.expiryDate']); // no offer on this application
-      expect(
-        (await get('recruiter', '/mail/outbox').expect(200)).body.items.map((x: { id: string }) => x.id),
-      ).toContain(d.id);
+      // Oldest first, at most 200; total counts every waiting email, so the new draft is counted even when the shared
+      // e2e database holds more than 200 older ones.
+      const waiting = (await get('recruiter', '/mail/outbox').expect(200)).body;
+      expect(waiting.total).toBeGreaterThanOrEqual(waitingBefore + 1);
+      expect(waiting.items.length).toBe(Math.min(waiting.total, 200));
+      if (waiting.total <= 200) expect(waiting.items.map((x: { id: string }) => x.id)).toContain(d.id);
 
       // Others: the TA Manager has full access; another recruiter's job is a 404; no Candidates permission is a 403.
       const notMine = await candidateOn('taManager');

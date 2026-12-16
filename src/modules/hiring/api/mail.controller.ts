@@ -8,7 +8,12 @@ import { RequirePermission } from '../../../core/iam/access.decorators.js';
 import { PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { MailOutboxService } from '../application/mail-outbox.service.js';
 import { ComposeMailDto, ListMailQuery, SendDraftDto, SkipDraftDto } from './dto/mail.dto.js';
-import { MailMessageListResponse, MailMessageResponse, MailMessagesResponse } from './dto/mail.response.js';
+import {
+  MailMessageListResponse,
+  MailMessageResponse,
+  MailMessagesResponse,
+  MailOutboxResponse,
+} from './dto/mail.response.js';
 
 const FEATURE = PERMISSIONS.hiring.candidates;
 /** Emails leave the building: a person sends at most 30 a minute (the app-wide limit is 300 requests). */
@@ -46,12 +51,13 @@ export class MailController {
     summary: 'Emails waiting to send',
     description:
       `Needs Candidates → View. ${SCOPED} Drafts made by stage emails in ASK mode (or AUTO with a field missing) and ` +
-      'emails that failed, oldest first (M1): send, edit and send, or skip each.',
+      'emails that failed, oldest first (M1): send, edit and send, or skip each. At most 200; `total` counts all of ' +
+      'them, so the page can say when some are not shown.',
   })
-  @ApiOkResponse({ type: MailMessagesResponse })
+  @ApiOkResponse({ type: MailOutboxResponse })
   @ApiErrors(401, 403)
-  async waiting(@CurrentUser() user: AuthUser): Promise<MailMessagesResponse> {
-    return { items: await this.outbox.outbox(user) };
+  async waiting(@CurrentUser() user: AuthUser): Promise<MailOutboxResponse> {
+    return this.outbox.outbox(user);
   }
 
   @RequirePermission(FEATURE)

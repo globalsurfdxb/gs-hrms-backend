@@ -13344,7 +13344,7 @@
     },
     "/api/hiring/mail/outbox": {
       "get": {
-        "description": "Needs Candidates → View. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. Drafts made by stage emails in ASK mode (or AUTO with a field missing) and emails that failed, oldest first (M1): send, edit and send, or skip each.",
+        "description": "Needs Candidates → View. Full hiring access sees every email; a recruiter or hiring manager only those of their own jobs’ applications (BR-HIR-022) — another is a 404. Interviewers do not see candidate emails. Drafts made by stage emails in ASK mode (or AUTO with a field missing) and emails that failed, oldest first (M1): send, edit and send, or skip each. At most 200; `total` counts all of them, so the page can say when some are not shown.",
         "operationId": "MailController_waiting",
         "parameters": [],
         "responses": {
@@ -13353,7 +13353,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MailMessagesResponse"
+                  "$ref": "#/components/schemas/MailOutboxResponse"
                 }
               }
             }
@@ -27462,7 +27462,8 @@
           },
           "updatedAt": {
             "type": "string",
-            "description": "On a change: the template’s updatedAt as read — a concurrent change is a 409"
+            "nullable": true,
+            "description": "On a change: the template’s updatedAt as read (null if never changed) — a concurrent change is a 409"
           }
         },
         "required": [
@@ -27624,7 +27625,8 @@
           },
           "updatedAt": {
             "type": "string",
-            "description": "The rule’s updatedAt as read (null if never changed)"
+            "nullable": true,
+            "description": "The rule’s updatedAt as read (null if never changed) — a concurrent change is a 409"
           }
         },
         "required": [
@@ -27965,18 +27967,25 @@
           "pageSize"
         ]
       },
-      "MailMessagesResponse": {
+      "MailOutboxResponse": {
         "type": "object",
         "properties": {
           "items": {
+            "description": "The oldest waiting emails, at most 200",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MailMessageResponse"
             }
+          },
+          "total": {
+            "type": "number",
+            "example": 3,
+            "description": "All emails waiting in the caller’s scope; more than items.length = not all shown"
           }
         },
         "required": [
-          "items"
+          "items",
+          "total"
         ]
       },
       "SendDraftDto": {
@@ -28030,6 +28039,20 @@
         },
         "required": [
           "updatedAt"
+        ]
+      },
+      "MailMessagesResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailMessageResponse"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "ComposeMailDto": {
