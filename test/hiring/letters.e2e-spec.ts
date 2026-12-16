@@ -46,7 +46,7 @@ describe('Offer-letter templates and PDF API', () => {
         expiryDate: future(7),
       }).expect(201)
     ).body;
-    return offer as { id: string; code: string };
+    return offer as { id: string; code: string; company: { id: string } };
   }
 
   beforeAll(async () => {
@@ -278,6 +278,11 @@ describe('Offer-letter templates and PDF API', () => {
 
     it('uses the built-in letter for a company without its own template', async () => {
       const offer = await draftOffer();
+      // e2e runs share one database and template versions are never deleted: put the offer's company slot and the
+      // Dubai slot back to the built-in letter first (409 letter_template.not_custom = already there).
+      for (const q of [`locationId=Dubai&companyId=${offer.company.id}`, 'locationId=Dubai']) {
+        expect([200, 409]).toContain((await del('hr', `/letter-templates?${q}`)).status);
+      }
       const prepared = (await post('hr', `/offers/${offer.id}/letter`).expect(200)).body;
       expect(prepared).toMatchObject({ letterTemplate: 'BUILT_IN:UAE', letterSignatory: { name: 'Muneer' } });
     });

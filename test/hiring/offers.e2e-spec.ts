@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
-import { createTestApp } from '../app.js';
+import { createTestApp, ORIGIN } from '../app.js';
 import { hiringWorld, type Who } from './hiring-fixtures.js';
 
 /* Pre-offer documents (step 5a-i, BR-HIR-023…025) and offers (step 5, BR-HIR-011…013, 016, 027, 028). Jobs come from
@@ -153,6 +153,12 @@ describe('Pre-offer documents and offers API', () => {
       );
       expect((await post('hr', `/offers/${created.id}/send`).expect(400)).body.code).toBe('offer.letter_required');
 
+      // e2e runs share one database and template versions are never deleted: put GS IT's Dubai slot and the Dubai slot
+      // back to the built-in letter first (409 letter_template.not_custom = already there).
+      for (const q of [`locationId=Dubai&companyId=${created.company.id}`, 'locationId=Dubai']) {
+        const res = await w.as.hr.delete(`/api/hiring/letter-templates?${q}`).set('Origin', ORIGIN);
+        expect([200, 409]).toContain(res.status);
+      }
       const letter = (await post('hr', `/offers/${created.id}/letter`).expect(200)).body;
       expect(letter).toMatchObject({ letterPrepared: true, letterTemplate: 'BUILT_IN:UAE' });
       expect(letter.letterHtml).toContain('Dear Priya,');

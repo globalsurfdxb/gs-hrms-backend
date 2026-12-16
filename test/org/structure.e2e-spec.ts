@@ -145,13 +145,16 @@ describe('Departments and designations API', () => {
   it('refuses to delete a department or designation in use (BR-ORG-016)', async () => {
     const cloud = await seeded('GSIT', 'Cloud & Infra');
     const dept = await as.superAdmin.delete(`/api/org/departments/${cloud.id}`).set('Origin', ORIGIN).expect(409);
-    expect(dept.body).toMatchObject({ code: 'department.in_use', details: { usage: { employees: 1 } } });
+    // e2e runs share one database: other specs add employees to Cloud & Infra, so the count is at least the seeded one.
+    expect(dept.body.code).toBe('department.in_use');
+    expect(dept.body.details.usage.employees).toBeGreaterThanOrEqual(1);
 
     const des = await as.superAdmin
       .delete(`/api/org/designations/${cloud.designations[0].id}`)
       .set('Origin', ORIGIN)
       .expect(409);
-    expect(des.body).toMatchObject({ code: 'designation.in_use', details: { usage: { employees: 1 } } });
+    expect(des.body.code).toBe('designation.in_use');
+    expect(des.body.details.usage.employees).toBeGreaterThanOrEqual(1);
   });
 
   it('refuses to remove a location where employees of the department work (BR-ORG-017)', async () => {
