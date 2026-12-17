@@ -70,8 +70,14 @@ export class LettersService {
     private readonly pdf: PdfService,
   ) {}
 
+  /** Wake the PDF converter ahead of a letter PDF (PdfService.warmUp). */
+  warmUpPdf(): void {
+    this.pdf.warmUp();
+  }
+
   /** Every location: its settings and template slots (the location, then each company working there). */
   async overview(): Promise<LetterTemplatesOverviewResponse> {
+    this.pdf.warmUp(); // previews are PDFs
     const locations = await this.letters.locations();
     const companies = await Promise.all(locations.map((l) => this.letters.companiesAt(l.id)));
     const slots = locations.flatMap((l, i) => [
