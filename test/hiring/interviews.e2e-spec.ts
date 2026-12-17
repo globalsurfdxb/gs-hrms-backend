@@ -141,7 +141,8 @@ describe('Interviews API', () => {
     await w.prisma.interview.update({
       where: { id: i.id },
       // It was moved to 45 minutes above.
-      data: { startsAt: new Date(Date.now() - 7_200_000), endsAt: new Date(Date.now() - 7_200_000 + 45 * 60_000) },
+      // One clock read: the database requires ends_at = starts_at + duration exactly.
+      data: ((at) => ({ startsAt: new Date(at), endsAt: new Date(at + 45 * 60_000) }))(Date.now() - 7_200_000),
     });
     const done = await w.send('hr', 'post', `/interviews/${i.id}/complete`).expect(200);
     expect(done.body).toMatchObject({ status: 'COMPLETED', viewer: { canEdit: false } });
@@ -192,7 +193,8 @@ describe('Interviews API', () => {
     // D10: completed only once started — moved into the past first.
     await w.prisma.interview.update({
       where: { id: far.id },
-      data: { startsAt: new Date(Date.now() - 7_200_000), endsAt: new Date(Date.now() - 3_600_000) },
+      // One clock read: the database requires ends_at = starts_at + duration exactly (60 minutes here).
+      data: ((at) => ({ startsAt: new Date(at), endsAt: new Date(at + 60 * 60_000) }))(Date.now() - 7_200_000),
     });
     await w.send('hr', 'post', `/interviews/${far.id}/complete`).expect(200);
     // Cancelled: no longer counted, and nothing left that ends during a later run.
