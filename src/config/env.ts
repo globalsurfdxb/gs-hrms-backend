@@ -78,7 +78,12 @@ export const envSchema = z
     SMTP_URL: z.string().optional(),
     /** Background jobs: pg-boss (default) or inline — run at once inside the request; e2e tests only. */
     JOBS_MODE: z.enum(['pgboss', 'inline']).default('pgboss'),
+    /** PDF converter (core/pdf). Locally http://localhost:3002. Not set = PDFs are off (pdf.unavailable). */
     GOTENBERG_URL: z.string().optional(),
+    /** Gotenberg's basic authentication (its --api-enable-basic-auth), sent with every request. Needed when the converter
+        has a public address (a hosted web service); a private, internal-only converter needs none. Both or neither. */
+    GOTENBERG_USERNAME: z.string().optional(),
+    GOTENBERG_PASSWORD: z.string().optional(),
   })
   .transform((e) => ({
     ...e,
@@ -90,6 +95,9 @@ export const envSchema = z
     CLAMAV_URL: e.CLAMAV_URL || undefined,
     FRONTEND_PROXY_SECRET: e.FRONTEND_PROXY_SECRET || undefined,
     TURNSTILE_SECRET_KEY: e.TURNSTILE_SECRET_KEY || undefined,
+    GOTENBERG_URL: e.GOTENBERG_URL || undefined,
+    GOTENBERG_USERNAME: e.GOTENBERG_USERNAME || undefined,
+    GOTENBERG_PASSWORD: e.GOTENBERG_PASSWORD || undefined,
   }))
   .superRefine((e, ctx) => {
     if (e.FILE_STORAGE_PROVIDER === 'dropbox') {
@@ -98,7 +106,18 @@ export const envSchema = z
           ctx.addIssue({ code: 'custom', path: [key], message: 'is required when Dropbox storage is enabled' });
       }
     }
+    if (!e.GOTENBERG_USERNAME !== !e.GOTENBERG_PASSWORD) {
+      const missing = e.GOTENBERG_USERNAME ? 'GOTENBERG_PASSWORD' : 'GOTENBERG_USERNAME';
+      ctx.addIssue({ code: 'custom', path: [missing], message: 'Gotenberg username and password are set together' });
+    }
     if (e.NODE_ENV !== 'production') return;
+    // A converter on a public (https) address without a password is open to anyone: refuse it.
+    if (e.GOTENBERG_URL?.startsWith('https://') && !e.GOTENBERG_PASSWORD)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOTENBERG_PASSWORD'],
+        message: 'is required for a converter on a public https address',
+      });
     if (e.AUTH_DEV_LOGIN)
       ctx.addIssue({ code: 'custom', path: ['AUTH_DEV_LOGIN'], message: 'dev login must be off in production' });
     if (e.FILE_STORAGE_PROVIDER === 'local')
