@@ -56,4 +56,58 @@ describe('PdfService (Gotenberg)', () => {
     await expect(pdf.fromHtml({ html: '<p>x</p>' })).rejects.toMatchObject({ code: 'pdf.unavailable' });
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  describe('warmUp (wakes a sleeping converter)', () => {
+    const secured = {
+      GOTENBERG_URL: 'https://pdf.example.com/',
+      GOTENBERG_USERNAME: 'hrms',
+      GOTENBERG_PASSWORD: 's3cret',
+    };
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+
+    it('sends one background health request with the password, at most once every 5 minutes', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        const pdf = new PdfService(config(secured));
+        expect(pdf.warmUp()).toBeUndefined();
+        pdf.warmUp();
+        await flush();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(sent().url).toBe('https://pdf.example.com/health');
+        expect(sent().headers).toEqual({ Authorization: `Basic ${Buffer.from('hrms:s3cret').toString('base64')}` });
+        vi.setSystemTime(Date.now() + 5 * 60_000);
+        pdf.warmUp();
+        expect(fetch).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('never throws when the converter cannot be reached, and tries again next time', async () => {
+      vi.mocked(fetch).mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'TypeError' }));
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const pdf = new PdfService(config(secured));
+      pdf.warmUp();
+      await flush();
+      expect(warn.mock.calls.flat().join(' ')).not.toMatch(/s3cret|hrms|aHJtczpzM2NyZXQ/);
+      pdf.warmUp();
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does nothing without a converter address', () => {
+      new PdfService(config({})).warmUp();
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('a conversion that times out says the service is starting up, and wakes it', async () => {
+      vi.mocked(fetch).mockRejectedValueOnce(Object.assign(new Error('t'), { name: 'TimeoutError' }));
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const pdf = new PdfService(config(secured));
+      await expect(pdf.fromHtml({ html: '<p>x</p>' })).rejects.toMatchObject({
+        code: 'pdf.unavailable',
+        message: expect.stringContaining('starting up'),
+      });
+      expect(vi.mocked(fetch).mock.calls[1]?.[0]).toBe('https://pdf.example.com/health');
+    });
+  });
 });

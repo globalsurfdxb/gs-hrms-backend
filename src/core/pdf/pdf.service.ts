@@ -8,7 +8,8 @@ import { AppError } from '../../shared/errors/app-error.js';
    network — images are inline `data:` URIs and the container runs Chromium with JavaScript off and an allow-list
    that only reaches the files Gotenberg writes itself (docker-compose.yml). Requests time out. A converter with a public
    address (a hosted web service) runs with basic authentication: GOTENBERG_USERNAME / GOTENBERG_PASSWORD are sent on
-   every request and never logged. */
+   every request and never logged. A converter that sleeps when idle (a free hosted service) is woken ahead of need:
+   warmUp() sends a background health request when a screen that leads to a PDF opens. */
 
 export interface PdfRequest {
   /** The full HTML document (body pages). */
@@ -23,16 +24,41 @@ export interface PdfRequest {
 
 const A4 = { width: '8.27', height: '11.69' };
 const TIMEOUT_MS = 30_000;
+/** A sleeping converter may take a minute to start; the wake-up waits that long, in the background. */
+const WARM_TIMEOUT_MS = 90_000;
+/** At most one wake-up per this interval (free hosted services sleep after about 15 minutes idle). */
+const WARM_EVERY_MS = 5 * 60_000;
 
 @Injectable()
 export class PdfService {
   private readonly log = new Logger(PdfService.name);
+  private lastWarm = 0;
 
   constructor(private readonly config: ConfigService<Env, true>) {}
 
   /** True when a PDF converter is configured (GOTENBERG_URL). */
   get available(): boolean {
     return !!this.config.get('GOTENBERG_URL', { infer: true });
+  }
+
+  /** Wake the converter in the background, so a PDF asked for a moment later does not wait for it to start. Never
+      throws and never delays the caller; at most once every 5 minutes. Does nothing without a converter. */
+  warmUp(): void {
+    const base = this.config.get('GOTENBERG_URL', { infer: true });
+    const now = Date.now();
+    if (!base || now - this.lastWarm < WARM_EVERY_MS) return;
+    this.lastWarm = now;
+    fetch(`${base.replace(/\/$/, '')}/health`, {
+      headers: this.authHeaders(),
+      signal: AbortSignal.timeout(WARM_TIMEOUT_MS),
+    })
+      .then((res) => {
+        if (!res.ok) this.log.warn(`PDF converter wake-up answered ${res.status}`);
+      })
+      .catch((e: unknown) => {
+        this.lastWarm = 0; // try again on the next screen that leads to a PDF
+        this.log.warn(`PDF converter wake-up failed: ${(e as Error).name}`);
+      });
   }
 
   async fromHtml(req: PdfRequest): Promise<Buffer> {
@@ -63,7 +89,9 @@ export class PdfService {
     } catch (e) {
       // No document content in the log — only that the converter could not be reached.
       this.log.warn(`PDF converter unreachable: ${(e as Error).name}`);
-      throw unavailable();
+      this.lastWarm = 0;
+      this.warmUp(); // a sleeping converter: wake it so the next try works
+      throw (e as Error).name === 'TimeoutError' ? startingUp() : unavailable();
     }
     if (!res.ok) {
       // 401: the converter wants a password (GOTENBERG_USERNAME / GOTENBERG_PASSWORD missing or wrong).
@@ -82,4 +110,5 @@ export class PdfService {
   }
 }
 
+const startingUp = () => new AppError('pdf.unavailable', 'The PDF service is starting up. Try again in a minute.', 503);
 const unavailable = () => new AppError('pdf.unavailable', 'The PDF service is not available right now', 503);

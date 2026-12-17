@@ -47,6 +47,7 @@ export class OfferLinkService {
   async open(token: unknown, ip?: string): Promise<OfferLinkResponse> {
     const { o, state, today } = await this.byToken(token);
     if (state === 'OPEN') await this.offers.recordLinkActivity(o, 'viewed', CANDIDATE, ip);
+    this.offerUseCases.warmUpPdf(); // only for a valid link: the candidate's download is next
     return OfferLinkResponse.from(o, state, today);
   }
 

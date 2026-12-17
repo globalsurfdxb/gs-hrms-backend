@@ -101,11 +101,17 @@ export class OffersService {
     return this.offers.summary(hiringScopeOf(user), query.locationId);
   }
 
+  /** Wake the PDF converter ahead of a letter download (PdfService.warmUp). */
+  warmUpPdf(): void {
+    this.letters.warmUpPdf();
+  }
+
   async get(id: string, user: AuthUser): Promise<OfferDetailResponse> {
     const scope = hiringScopeOf(user);
     const o = await this.found(id, scope);
     const view = viewOf(o, scope, user);
     if (view.canSeeSalary) await this.offers.recordSalaryView(o.id, actorOf(user));
+    this.letters.warmUpPdf(); // the letter PDF is likely next
     return OfferDetailResponse.fromDetail(o, view);
   }
 
