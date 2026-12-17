@@ -66,7 +66,7 @@ export interface InterviewData {
 }
 
 export interface InterviewFilter {
-  when: 'upcoming' | 'past' | 'all';
+  when: 'upcoming' | 'awaiting' | 'past' | 'all';
   locationId?: string;
   jobId?: string;
   applicationId?: string;
@@ -76,6 +76,8 @@ const AUDIT = { module: 'Hiring', entityType: 'interview' } as const;
 
 /** Scheduled and not yet over: the "upcoming" list. */
 const upcomingAt = (now: Date): Prisma.InterviewWhereInput => ({ status: 'SCHEDULED', endsAt: { gte: now } });
+/** Still scheduled but already over: nobody marked it done or cancelled it (the "awaiting" list). */
+const awaitingAt = (now: Date): Prisma.InterviewWhereInput => ({ status: 'SCHEDULED', endsAt: { lt: now } });
 const inLocation = (locationId: string): Prisma.InterviewWhereInput => ({
   application: { job: { requisition: { locationId } } },
 });
@@ -112,7 +114,13 @@ export class InterviewsRepository {
     const where: Prisma.InterviewWhereInput = {
       AND: [
         { application: applicationInScope(scope) },
-        f.when === 'upcoming' ? upcoming : f.when === 'past' ? { NOT: upcoming } : {},
+        f.when === 'upcoming'
+          ? upcoming
+          : f.when === 'awaiting'
+            ? awaitingAt(now)
+            : f.when === 'past'
+              ? { NOT: upcoming }
+              : {},
         f.applicationId ? { applicationId: f.applicationId } : {},
         f.jobId ? { application: { jobId: f.jobId } } : {},
         f.locationId ? inLocation(f.locationId) : {},
@@ -122,7 +130,7 @@ export class InterviewsRepository {
       this.prisma.interview.findMany({
         where,
         select: INTERVIEW,
-        orderBy: [{ startsAt: f.when === 'past' ? 'desc' : 'asc' }, { id: 'asc' }],
+        orderBy: [{ startsAt: f.when === 'past' || f.when === 'awaiting' ? 'desc' : 'asc' }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
@@ -148,13 +156,14 @@ export class InterviewsRepository {
     const startsBefore = (end: 'dayEnd' | 'weekEnd'): Prisma.InterviewWhereInput => ({
       AND: [upcoming, { OR: zones.map(({ timezone }) => ({ timezone, startsAt: { lt: windows(timezone)[end] } })) }],
     });
-    const [today, thisWeek, upcomingCount, completed] = await this.prisma.$transaction([
+    const [today, thisWeek, upcomingCount, awaitingOutcome, completed] = await this.prisma.$transaction([
       this.prisma.interview.count({ where: startsBefore('dayEnd') }),
       this.prisma.interview.count({ where: startsBefore('weekEnd') }),
       this.prisma.interview.count({ where: upcoming }),
+      this.prisma.interview.count({ where: { AND: [visible, awaitingAt(now)] } }),
       this.prisma.interview.count({ where: { AND: [visible, { status: 'COMPLETED' }] } }),
     ]);
-    return { today, thisWeek, upcoming: upcomingCount, completed };
+    return { today, thisWeek, upcoming: upcomingCount, awaitingOutcome, completed };
   }
 
   findVisible(id: string, scope: HiringScope) {

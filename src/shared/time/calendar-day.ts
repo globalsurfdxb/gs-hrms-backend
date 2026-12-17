@@ -18,6 +18,11 @@ export const dayOf = (d: Date): string => d.toISOString().slice(0, 10);
 /** "YYYY-MM-DD" to the Date Prisma writes to a DATE column. */
 export const dateOfDay = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
 
+/** "YYYY-MM-DD" as people read it in text such as timeline entries, e.g. "2026-12-26" → "26 Dec 2026" (the same form
+    as the screens' dates). */
+export const displayDay = (day: string): string =>
+  dateOfDay(day).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 /** A real calendar day as "YYYY-MM-DD": the pattern alone lets "2026-02-31" through (stored as 3 March) and
     "2026-13-01" (an invalid Date). */
 export const isCalendarDay = (day: string): boolean => {

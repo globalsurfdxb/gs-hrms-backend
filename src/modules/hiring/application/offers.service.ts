@@ -5,7 +5,7 @@ import { actorOf, type AuditActor } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
-import { dateOfDay, dayOf, todayIn } from '../../../shared/time/calendar-day.js';
+import { dateOfDay, dayOf, displayDay, todayIn } from '../../../shared/time/calendar-day.js';
 import { wallClockIn } from '../../../shared/time/wall-clock.js';
 import type {
   CreateOfferDto,
@@ -316,7 +316,7 @@ export class OffersService {
           downloadedAt: null,
         },
         event:
-          `Extended to ${dto.expiryDate} by ${user.fullName}: letter prepared again` +
+          `Extended to ${displayDay(dto.expiryDate)} by ${user.fullName}: letter prepared again` +
           (o.letterEdited ? ' from the template (the hand edits were replaced)' : '') +
           ' and sent with a new link (the earlier link no longer works)',
         audit: {

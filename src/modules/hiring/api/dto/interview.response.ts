@@ -108,6 +108,11 @@ export class InterviewSummaryResponse {
   @ApiProperty({ example: 5, description: 'Scheduled, not yet over, starting today or in the next six days' })
   thisWeek: number;
   @ApiProperty({ example: 9, description: 'Scheduled and not yet over (the "upcoming" list)' }) upcoming: number;
+  @ApiProperty({
+    example: 1,
+    description: 'Still scheduled but already over: waiting for Mark done or Cancel (the "awaiting" list)',
+  })
+  awaitingOutcome: number;
   @ApiProperty({ example: 14, description: 'Marked completed' }) completed: number;
 }
 

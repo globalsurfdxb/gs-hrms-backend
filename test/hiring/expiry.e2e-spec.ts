@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { displayDay } from '../../src/shared/time/calendar-day.js';
 import { HiringExpiryService } from '../../src/modules/hiring/application/hiring-expiry.service.js';
 import { JobsRepository, NO_OFFER_OUT } from '../../src/modules/hiring/infrastructure/jobs.repository.js';
 import { createTestApp } from '../app.js';
@@ -259,7 +260,7 @@ describe('Hiring expiry run', () => {
       if (res.letterTemplate.startsWith('BUILT_IN')) expect(res.letterHtml).toContain(longDate(newDay));
       expect(res.linkUrl).toContain('/offer/respond/');
       expect(res.viewer.actions).toEqual(['SEND', 'WITHDRAW_LINK', 'RECORD_RESPONSE', 'EXTEND']);
-      expect(res.events.at(-1).text).toMatch(new RegExp(`^Extended to ${newDay} by .+ new link`));
+      expect(res.events.at(-1).text).toMatch(new RegExp(`^Extended to ${displayDay(newDay)} by .+ new link`));
 
       // BR-HIR-034: the earlier link stops working; the new one is open and the letter must be downloaded again.
       const server = request(app.getHttpServer());
