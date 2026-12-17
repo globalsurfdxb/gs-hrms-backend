@@ -7741,12 +7741,13 @@
             "name": "when",
             "required": false,
             "in": "query",
-            "description": "upcoming = scheduled and not yet over (soonest first); past = the rest (latest first)",
+            "description": "upcoming = scheduled and not yet over (soonest first); awaiting = still scheduled but already over, waiting for Mark done or Cancel (latest first); past = everything not upcoming, awaiting included (latest first)",
             "schema": {
               "default": "upcoming",
               "type": "string",
               "enum": [
                 "upcoming",
+                "awaiting",
                 "past",
                 "all"
               ]
@@ -24060,6 +24061,11 @@
             "example": 9,
             "description": "Scheduled and not yet over (the \"upcoming\" list)"
           },
+          "awaitingOutcome": {
+            "type": "number",
+            "example": 1,
+            "description": "Still scheduled but already over: waiting for Mark done or Cancel (the \"awaiting\" list)"
+          },
           "completed": {
             "type": "number",
             "example": 14,
@@ -24070,6 +24076,7 @@
           "today",
           "thisWeek",
           "upcoming",
+          "awaitingOutcome",
           "completed"
         ]
       },

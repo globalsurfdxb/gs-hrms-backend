@@ -112,13 +112,15 @@ export class RescheduleInterviewDto {
   link?: string;
 }
 
-export const INTERVIEW_WHEN = ['upcoming', 'past', 'all'] as const;
+export const INTERVIEW_WHEN = ['upcoming', 'awaiting', 'past', 'all'] as const;
 
 export class ListInterviewsQuery {
   @ApiPropertyOptional({
     enum: INTERVIEW_WHEN,
     default: 'upcoming',
-    description: 'upcoming = scheduled and not yet over (soonest first); past = the rest (latest first)',
+    description:
+      'upcoming = scheduled and not yet over (soonest first); awaiting = still scheduled but already over, waiting for ' +
+      'Mark done or Cancel (latest first); past = everything not upcoming, awaiting included (latest first)',
   })
   @IsOptional()
   @IsIn(INTERVIEW_WHEN)

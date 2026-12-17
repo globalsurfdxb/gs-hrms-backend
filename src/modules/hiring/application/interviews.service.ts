@@ -90,7 +90,13 @@ export class InterviewsService {
   /** The Interviews page counts, over the same interviews as the list. */
   async summary(query: InterviewSummaryQuery, user: AuthUser, now = new Date()): Promise<InterviewSummaryResponse> {
     const s = await this.interviews.summary(hiringScopeOf(user), query.locationId, now, (tz) => countWindows(tz, now));
-    return { today: s.today, thisWeek: s.thisWeek, upcoming: s.upcoming, completed: s.completed };
+    return {
+      today: s.today,
+      thisWeek: s.thisWeek,
+      upcoming: s.upcoming,
+      awaitingOutcome: s.awaitingOutcome,
+      completed: s.completed,
+    };
   }
 
   async get(id: string, user: AuthUser): Promise<InterviewResponse> {

@@ -177,6 +177,7 @@ describe('Interviews API', () => {
       today: before.today,
       thisWeek: before.thisWeek + 1,
       upcoming: before.upcoming + 2,
+      awaitingOutcome: before.awaitingOutcome,
       completed: before.completed,
     });
 
@@ -194,7 +195,17 @@ describe('Interviews API', () => {
       where: { id: far.id },
       data: { startsAt: new Date(Date.now() - 7_200_000), endsAt: new Date(Date.now() - 3_600_000) },
     });
+    // Over but still scheduled: waiting for an outcome, no longer upcoming, and listed under "awaiting" and "past".
+    const waiting = await counts();
+    expect(waiting).toMatchObject({ upcoming: before.upcoming + 1, awaitingOutcome: before.awaitingOutcome + 1 });
+    const ids = async (when: string) =>
+      (await get('hr', `/interviews?when=${when}&applicationId=${appId}`).expect(200)).body.items.map(
+        (x: { id: string }) => x.id,
+      );
+    expect(await ids('awaiting')).toEqual([far.id]);
+    expect(await ids('past')).toEqual([far.id]);
     await w.send('hr', 'post', `/interviews/${far.id}/complete`).expect(200);
+    expect(await ids('awaiting')).toEqual([]);
     // Cancelled: no longer counted, and nothing left that ends during a later run.
     await w.send('hr', 'post', `/interviews/${soon.id}/cancel`).expect(200);
     expect(await counts()).toEqual({ ...before, completed: before.completed + 1 });

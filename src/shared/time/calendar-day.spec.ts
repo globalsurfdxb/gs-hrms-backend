@@ -1,4 +1,4 @@
-import { dateOfDay, dayOf, isCalendarDay, nextUtcDay, todayIn } from './calendar-day.js';
+import { dateOfDay, dayOf, displayDay, isCalendarDay, nextUtcDay, todayIn } from './calendar-day.js';
 
 describe('isCalendarDay', () => {
   it('accepts only real days', () => {
@@ -32,5 +32,12 @@ describe('nextUtcDay', () => {
   it('is midnight UTC at the start of tomorrow, whatever the time today', () => {
     expect(nextUtcDay(new Date('2026-12-07T00:00:00Z')).toISOString()).toBe('2026-12-08T00:00:00.000Z');
     expect(nextUtcDay(new Date('2026-12-31T23:59:59Z')).toISOString()).toBe('2027-01-01T00:00:00.000Z');
+  });
+});
+
+describe('displayDay', () => {
+  it('writes a day as people read it, whatever the machine timezone', () => {
+    expect(displayDay('2026-12-26')).toBe('26 Dec 2026');
+    expect(displayDay('2027-01-05')).toBe('05 Jan 2027');
   });
 });
