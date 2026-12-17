@@ -54,7 +54,7 @@ flowchart TD
   AP -. "a requested new designation<br/>is added to the department now" .-> ND["Designation added"]:::sys
   AP --> J["HR creates the job<br/>(Draft or Open)"]:::hr
   J --> TA{"Talent Acquisition<br/>Manager exists?"}:::sys
-  TA -- "yes: job handed over,<br/>recruiter 'not chosen yet'" --> RC["TA Manager chooses the recruiter<br/>from the TA team"]:::hr
+  TA -- "yes: job handed over,<br/>TA Manager is the recruiter for now" --> RC["TA Manager keeps it or chooses<br/>a recruiter from the TA team"]:::hr
   TA -- "no" --> RC2["Creator picks the recruiter"]:::hr
   AP -. "HR can" .-> OH["On hold ⇄ Approved · Closed"]:::hr
     </pre>

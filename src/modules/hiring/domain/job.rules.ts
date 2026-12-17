@@ -111,7 +111,9 @@ export const jobHistory = {
     `Status changed from ${JOB_STATUS_LABEL[from]} to ${JOB_STATUS_LABEL[to]}`,
   recruiter: (from: string | null, to: string) =>
     from ? `Recruiter changed from ${from} to ${to}` : `${to} chosen as the recruiter`,
-  handedOver: (taManager: string) => `Handed to ${taManager} (Talent Acquisition Manager) to choose the recruiter`,
+  /** BR-HIR-073: the TA Manager is the recruiter until they choose another. */
+  handedOver: (taManager: string) =>
+    `Handed to ${taManager} (Talent Acquisition Manager), the recruiter until they choose another`,
   autoClosed: (from: JobStatus, closingDay: string) =>
     `Closed automatically from ${JOB_STATUS_LABEL[from]}: the closing date ${closingDay} has passed`,
   reopenedUntil: (closingDay: string) => `Status changed from Closed to Open, closing date moved to ${closingDay}`,

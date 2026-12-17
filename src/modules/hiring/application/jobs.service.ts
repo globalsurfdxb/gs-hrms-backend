@@ -144,7 +144,8 @@ export class JobsService {
         // D3: a new job is on the careers page unless HR turns it off; it shows only while OPEN.
         listed: dto.listed ?? true,
         closingDate: dateOfDay(dto.closingDate),
-        recruiterId: handOver ? null : dto.recruiterId!,
+        // BR-HIR-073: a job handed over has its TA Manager as the recruiter until they choose another.
+        recruiterId: handOver ? taManager!.id : dto.recruiterId!,
         taManagerId: taManager?.id ?? null,
         status,
         candidateFeedbackFormId: feedback.formId,
@@ -153,6 +154,7 @@ export class JobsService {
       input.panelIds,
       [jobHistory.created(req.code, status), ...(handOver ? [jobHistory.handedOver(taManager!.fullName)] : [])],
       actorOf(user),
+      handOver,
     );
     // The TA Manager is told once core/notifications exists (frontend: "JOB-x needs a recruiter").
     return JobDetailResponse.fromDetail(job, await this.viewerOf(user));
