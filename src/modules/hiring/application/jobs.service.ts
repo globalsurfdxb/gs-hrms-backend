@@ -265,15 +265,12 @@ export class JobsService {
     if (before.recruiter?.id === dto.recruiterId) return JobDetailResponse.fromDetail(before, viewer);
     const next = await this.recruiter(dto.recruiterId, !!(await this.jobs.talentManager()));
     // The new recruiter is told once core/notifications exists (frontend: "You are now the recruiter for JOB-x").
-    const job = await this.jobs.change(
+    // BR-HIR-074: emails waiting for HR about the job's candidates follow the change in the same transaction.
+    const job = await this.jobs.changeRecruiter(
       before,
-      { recruiterId: next.id },
+      next,
       jobHistory.recruiter(before.recruiter?.fullName ?? null, next.fullName),
-      {
-        action: before.recruiter ? 'job.recruiter_changed' : 'job.recruiter_chosen',
-        before: { recruiterId: before.recruiter?.id ?? null },
-        after: { recruiterId: next.id },
-      },
+      before.recruiter ? 'job.recruiter_changed' : 'job.recruiter_chosen',
       actorOf(user),
     );
     return JobDetailResponse.fromDetail(job, viewer);
