@@ -54,3 +54,23 @@ describe('file storage', () => {
     expect(() => validateEnv({ ...production, FILE_STORAGE_PROVIDER: 'dropbox' })).toThrow(/DROPBOX_REFRESH_TOKEN/);
   });
 });
+
+describe('PDF converter (Gotenberg)', () => {
+  it('takes a username and password only together', () => {
+    expect(validateEnv({ ...production, GOTENBERG_USERNAME: 'hrms', GOTENBERG_PASSWORD: 'p' }).GOTENBERG_PASSWORD).toBe(
+      'p',
+    );
+    expect(() => validateEnv({ ...production, GOTENBERG_USERNAME: 'hrms' })).toThrow(/GOTENBERG_PASSWORD/);
+    expect(() => validateEnv({ ...production, GOTENBERG_PASSWORD: 'p' })).toThrow(/GOTENBERG_USERNAME/);
+  });
+
+  it('refuses a public https converter without a password in production, and never echoes the value', () => {
+    const open = () => validateEnv({ ...production, GOTENBERG_URL: 'https://pdf.example.com' });
+    expect(open).toThrow(/GOTENBERG_PASSWORD/);
+    expect(open).not.toThrow('pdf.example.com');
+    expect(validateEnv({ ...production, GOTENBERG_URL: 'http://gotenberg:3000' }).GOTENBERG_URL).toBe(
+      'http://gotenberg:3000',
+    );
+    expect(validateEnv({ ...production, GOTENBERG_URL: '' }).GOTENBERG_URL).toBeUndefined();
+  });
+});

@@ -63,6 +63,9 @@ Target: **OWASP ASVS Level 2**. The system stores identity documents, bank and s
 - **CSV/formula injection**: all exports through `shared/security/csv.ts`.
 - **Stored HTML** (offer-letter and email templates): sanitise on save; Gotenberg renders with JavaScript disabled
   and no network access (prevents SSRF from templates).
+- **PDF converter address**: Gotenberg must never be open to the internet. Run it internal-only (private network),
+  or, on a public address, with basic authentication (`--api-enable-basic-auth`, backend `GOTENBERG_USERNAME` /
+  `GOTENBERG_PASSWORD`); production refuses an https converter without a password.
 - Error responses never include stack traces or internal messages.
 
 ## 5. Public surfaces

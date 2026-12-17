@@ -6,7 +6,9 @@ import { AppError } from '../../shared/errors/app-error.js';
 /* HTML → PDF through Gotenberg (Chromium), docs/architecture.md "core/pdf". Used for offer letters (hiring step 6a).
    Security (docs/security.md): the caller sends a complete, already sanitised document; nothing is fetched from the
    network — images are inline `data:` URIs and the container runs Chromium with JavaScript off and an allow-list
-   that only reaches the files Gotenberg writes itself (docker-compose.yml). Requests time out. */
+   that only reaches the files Gotenberg writes itself (docker-compose.yml). Requests time out. A converter with a public
+   address (a hosted web service) runs with basic authentication: GOTENBERG_USERNAME / GOTENBERG_PASSWORD are sent on
+   every request and never logged. */
 
 export interface PdfRequest {
   /** The full HTML document (body pages). */
@@ -54,6 +56,7 @@ export class PdfService {
     try {
       res = await fetch(`${base.replace(/\/$/, '')}/forms/chromium/convert/html`, {
         method: 'POST',
+        headers: this.authHeaders(),
         body: form,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -63,10 +66,19 @@ export class PdfService {
       throw unavailable();
     }
     if (!res.ok) {
+      // 401: the converter wants a password (GOTENBERG_USERNAME / GOTENBERG_PASSWORD missing or wrong).
       this.log.warn(`PDF converter answered ${res.status}`);
       throw new AppError('pdf.failed', 'The PDF could not be made. Try again in a moment.', 502);
     }
     return Buffer.from(await res.arrayBuffer());
+  }
+
+  /** Basic authentication for Gotenberg, when configured (both are set together — config/env.ts). */
+  private authHeaders(): Record<string, string> {
+    const user = this.config.get('GOTENBERG_USERNAME', { infer: true });
+    const password = this.config.get('GOTENBERG_PASSWORD', { infer: true });
+    if (!user || !password) return {};
+    return { Authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}` };
   }
 }
 
