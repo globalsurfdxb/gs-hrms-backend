@@ -67,7 +67,7 @@ describe('PDF converter (Gotenberg)', () => {
   it('refuses a public https converter without a password in production, and never echoes the value', () => {
     const open = () => validateEnv({ ...production, GOTENBERG_URL: 'https://pdf.example.com' });
     expect(open).toThrow(/GOTENBERG_PASSWORD/);
-    expect(open).not.toThrow(/pdf.example.com/);
+    expect(open).not.toThrow('pdf.example.com');
     expect(validateEnv({ ...production, GOTENBERG_URL: 'http://gotenberg:3000' }).GOTENBERG_URL).toBe(
       'http://gotenberg:3000',
     );
