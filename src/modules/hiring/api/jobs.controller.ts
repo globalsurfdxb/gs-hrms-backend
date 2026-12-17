@@ -40,7 +40,7 @@ export class JobsController {
     summary: 'List jobs',
     description:
       `Needs Jobs → View. ${SCOPE} Newest first. Filters: status, location, recruiter, and awaitingRecruiter=true ` +
-      'for jobs the Talent Acquisition Manager has yet to give a recruiter (BR-HIR-021).',
+      'for jobs with no recruiter (none since BR-HIR-073: the Talent Acquisition Manager is the default).',
   })
   @ApiOkResponse({ type: JobListResponse })
   @ApiErrors(400, 401, 403)
@@ -102,7 +102,8 @@ export class JobsController {
       'otherwise). Title, company, department, location, positions, budget and hiring manager come from the ' +
       'requisition. Interviewers must be active employees. publish=true opens it now; otherwise DRAFT (BR-HIR-005). ' +
       'Recruiter (BR-HIR-021): with a Talent Acquisition Manager in place, a job created by anyone but them or a ' +
-      'Super Admin is handed to them with no recruiter — sending recruiterId then is 400 job.recruiter_chosen_by_ta; ' +
+      'Super Admin is handed to them, and they are its recruiter until they choose another (BR-HIR-073) — sending ' +
+      'recruiterId then is 400 job.recruiter_chosen_by_ta; ' +
       'otherwise recruiterId is required (400 job.recruiter_required), from the Talent Acquisition team once there ' +
       'is one. See GET /hiring/recruiters.',
   })

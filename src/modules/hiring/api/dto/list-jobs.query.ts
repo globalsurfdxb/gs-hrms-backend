@@ -23,7 +23,9 @@ export class ListJobsQuery {
 
   @ApiPropertyOptional({
     example: true,
-    description: 'Only jobs waiting for the Talent Acquisition Manager to choose a recruiter (BR-HIR-021)',
+    description:
+      'Only jobs with no recruiter. None since BR-HIR-073: a job handed over starts with the Talent Acquisition ' +
+      'Manager as its recruiter (BR-HIR-021)',
   })
   @IsOptional()
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))

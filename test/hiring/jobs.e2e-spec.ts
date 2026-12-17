@@ -100,7 +100,7 @@ describe('Jobs API', () => {
       skills: ['Cisco', 'SD-WAN'],
       requisition: { id: req.id, code: req.code },
       hiringManager: { id: id.teamLead },
-      recruiter: null,
+      recruiter: { id: id.taManager }, // the TA Manager until they choose another (BR-HIR-073)
       taManager: { id: id.taManager },
       budgetMax: { amount: '12000.00', currency: 'AED' },
       designation: { id: ref.designationId },
@@ -108,7 +108,7 @@ describe('Jobs API', () => {
     });
     expect(job.history.map((h: { text: string }) => h.text)).toEqual([
       `Job created from ${req.code} as Draft`,
-      'Handed to Dev TA Manager (Talent Acquisition Manager) to choose the recruiter',
+      'Handed to Dev TA Manager (Talent Acquisition Manager), the recruiter until they choose another',
     ]);
 
     const after = await as.hr.get(`/api/hiring/requisitions/${req.id}`).expect(200);
@@ -168,7 +168,7 @@ describe('Jobs API', () => {
     const reopened = await send('hr', 'post', `/jobs/${job.id}/reopen`).expect(200);
     expect(reopened.body.history.map((h: { text: string }) => h.text)).toEqual([
       `Job created from ${req.code} as Open`,
-      'Handed to Dev TA Manager (Talent Acquisition Manager) to choose the recruiter',
+      'Handed to Dev TA Manager (Talent Acquisition Manager), the recruiter until they choose another',
       'Status changed from Open to On Hold',
       'Status changed from On Hold to Open',
       'Status changed from Open to Closed',
@@ -192,13 +192,14 @@ describe('Jobs API', () => {
     expect(await prisma.jobEvent.count({ where })).toBe(2);
   });
 
-  it('hands a job made by HR to the TA Manager, who chooses the recruiter from the team (BR-HIR-021)', async () => {
+  it('hands a job made by HR to the TA Manager, who recruits it until they choose another from the team (BR-HIR-021/073)', async () => {
     const req = await approvedRequisition();
     const job = (await send('hr', 'post', `/requisitions/${req.id}/job`, jobBody()).expect(201)).body;
-    expect(job).toMatchObject({ recruiter: null, taManager: { id: id.taManager } });
+    expect(job).toMatchObject({ recruiter: { id: id.taManager }, taManager: { id: id.taManager } });
 
+    // Never without a recruiter, so it is not among the jobs with none.
     const waiting = await as.taManager.get('/api/hiring/jobs?awaitingRecruiter=true&pageSize=100').expect(200);
-    expect(waiting.body.items.map((j: { id: string }) => j.id)).toContain(job.id);
+    expect(waiting.body.items.map((j: { id: string }) => j.id)).not.toContain(job.id);
     expect(waiting.body.items.every((j: { recruiter: unknown }) => j.recruiter === null)).toBe(true);
 
     const hr = await send('hr', 'put', `/jobs/${job.id}/recruiter`, { recruiterId: id.recruiter }).expect(403);
@@ -210,7 +211,7 @@ describe('Jobs API', () => {
     const chosen = await send('taManager', 'put', `/jobs/${job.id}/recruiter`, { recruiterId: id.recruiter });
     expect(chosen.status).toBe(200);
     expect(chosen.body).toMatchObject({ recruiter: { id: id.recruiter }, viewer: { canChangeRecruiter: true } });
-    expect(chosen.body.history.at(-1).text).toBe('Dev Recruiter chosen as the recruiter');
+    expect(chosen.body.history.at(-1).text).toBe('Recruiter changed from Dev TA Manager to Dev Recruiter');
 
     const same = await send('taManager', 'put', `/jobs/${job.id}/recruiter`, { recruiterId: id.recruiter });
     expect(same.body.history).toHaveLength(3);
@@ -223,8 +224,10 @@ describe('Jobs API', () => {
       'job.created',
       'job.handed_over',
       'job.recruiter_changed',
-      'job.recruiter_chosen',
+      'job.recruiter_changed',
     ]);
+    const handed = await prisma.auditLog.findFirstOrThrow({ where: { entityId: job.id, action: 'job.handed_over' } });
+    expect(handed.after).toEqual({ taManagerId: id.taManager, recruiterId: id.taManager });
 
     const byRecruiter = await as.hr.get(`/api/hiring/jobs?recruiterId=${id.taManager}&pageSize=100`).expect(200);
     expect(byRecruiter.body.items.map((j: { id: string }) => j.id)).toContain(job.id);
@@ -260,7 +263,8 @@ describe('Jobs API', () => {
   it('keeps a job without a recruiter tied to a TA Manager in the database', async () => {
     const req = await approvedRequisition();
     const job = (await send('hr', 'post', `/requisitions/${req.id}/job`, jobBody()).expect(201)).body;
-    await expect(prisma.job.update({ where: { id: job.id }, data: { taManagerId: null } })).rejects.toThrow(
+    const neither = { recruiterId: null, taManagerId: null };
+    await expect(prisma.job.update({ where: { id: job.id }, data: neither })).rejects.toThrow(
       /jobs_recruiter_or_ta_manager_chk/,
     );
   });

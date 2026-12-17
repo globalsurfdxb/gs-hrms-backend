@@ -44,8 +44,8 @@ docs {
   Panel members must be active employees (this uses `reqHiringManagerId`).
   `publish: true` opens the job now. Saves the new id in `jobId`.
 
-  Recruiter (BR-HIR-021): signed in as HR the job is handed to the Talent Acquisition Manager (GS-155) with no
-  recruiter, so leave `recruiterId` out (sending one is 400 job.recruiter_chosen_by_ta). Signed in as GS-155 or
+  Recruiter (BR-HIR-021/073): signed in as HR the job is handed to the Talent Acquisition Manager (GS-155), who is
+  its recruiter until they choose another, so leave `recruiterId` out (sending one is 400 job.recruiter_chosen_by_ta). Signed in as GS-155 or
   Super Admin, add `"recruiterId": "{{recruiterId}}"` (run "Recruiter pool" first) — it is then required.
 
   Candidate feedback (BR-HIR-059): `candidateFeedbackFormId` left out = the default form (none without a default),

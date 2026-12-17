@@ -21,7 +21,7 @@ export interface JobData {
   referralEligible: boolean;
   listed: boolean;
   closingDate: Date;
-  /** Null while the job waits for its TA Manager to choose (BR-HIR-021). */
+  /** A handed-over job starts with its TA Manager (BR-HIR-073); null only on jobs saved before that rule. */
   recruiterId: string | null;
   taManagerId: string | null;
   status: JobStatus;
@@ -34,7 +34,7 @@ export interface JobFilter {
   status?: JobStatus;
   locationId?: string;
   recruiterId?: string;
-  /** Jobs still waiting for the TA Manager to choose a recruiter. */
+  /** Jobs with no recruiter: none since BR-HIR-073 (the TA Manager is the default); kept for the API. */
   awaitingRecruiter?: boolean;
 }
 
@@ -213,8 +213,9 @@ export class JobsRepository {
     return new Map(rows.map((r) => [r.id, r.fullName]));
   }
 
-  /** Creates the job with its History lines (oldest first) and audit rows; a hand-over (BR-HIR-021) is audited too. */
-  create(data: JobData, panelIds: string[], history: string[], actor: AuditActor) {
+  /** Creates the job with its History lines (oldest first) and audit rows. `handedOver`: the job went to the TA Manager,
+      who recruits it until they choose another — audited too (BR-HIR-021/073). */
+  create(data: JobData, panelIds: string[], history: string[], actor: AuditActor, handedOver = false) {
     return this.prisma.$transaction(async (tx) => {
       const { id, code } = await tx.job.create({
         data: { ...data, createdById: actor.id!, panel: { create: panelIds.map((employeeId) => ({ employeeId })) } },
@@ -241,9 +242,15 @@ export class JobsRepository {
         },
         tx,
       );
-      if (!data.recruiterId && data.taManagerId) {
+      if (handedOver) {
         await this.audit.record(
-          { ...AUDIT, actor, action: 'job.handed_over', entityId: id, after: { taManagerId: data.taManagerId } },
+          {
+            ...AUDIT,
+            actor,
+            action: 'job.handed_over',
+            entityId: id,
+            after: { taManagerId: data.taManagerId, recruiterId: data.recruiterId },
+          },
           tx,
         );
       }
