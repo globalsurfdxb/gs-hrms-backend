@@ -278,15 +278,26 @@ export function modeAllowed(key: RuleKey, mode: RuleMode): boolean {
   return !(key === 'APPLICATION_RECEIVED' && mode === 'ASK');
 }
 
-/** Label and when it fires (frontend RULE_KEYS and help text). */
+/** Label and when it fires (frontend RULE_KEYS and help text). Applied and Hired stay in the list, as the frontend's,
+    but nothing sends them (BR-HIR-043): their text says so, so nobody sets them up expecting an email. */
 export const RULE_INFO: Readonly<Record<RuleKey, { label: string; when: string }>> = {
-  APPLIED: { label: 'Applied', when: 'When a candidate applies or is added to a job' },
+  APPLIED: {
+    label: 'Applied',
+    when:
+      'Not sent at present, so this setting has no effect: adding a candidate to a job sends no email. People who apply ' +
+      'on the careers page get “Careers page application received” instead',
+  },
   SCREENING: { label: 'Screening', when: 'When a candidate is moved to Screening' },
   TECHNICAL_INTERVIEW: { label: 'Technical Interview', when: 'When a candidate is moved to Technical Interview' },
   HR_INTERVIEW: { label: 'HR Interview', when: 'When a candidate is moved to HR Interview' },
   OFFER: { label: 'Offer', when: 'When a candidate is moved to Offer' },
   OFFER_SENT: { label: 'Offer sent', when: 'When an offer is marked as sent' },
-  HIRED: { label: 'Hired', when: 'When onboarding is started from an accepted offer' },
+  HIRED: {
+    label: 'Hired',
+    when:
+      'Not sent at present, so this setting has no effect: the welcome email waits for onboarding, which does not ' +
+      'send emails yet',
+  },
   REJECTED: { label: 'Rejected', when: 'When a candidate is rejected' },
   INTERVIEW_SCHEDULED: { label: 'Interview scheduled', when: 'When an interview is scheduled' },
   INTERVIEW_RESCHEDULED: { label: 'Interview rescheduled', when: 'When an interview is moved to another time' },
