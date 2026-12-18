@@ -18,7 +18,7 @@
       <b>recruiter</b> who runs it. HR posts the job on the website and job boards by hand.</li>
     <li>Candidates move through <b>Applied → Screening → Technical → HR interview → Offer</b>. Interviews are scheduled with a panel.</li>
     <li>Before the offer, HR collects and verifies the candidate's <b>documents</b> and a background-verification referral (or skips this with a reason).</li>
-    <li>HR sends an <b>offer letter</b> as a private link. The candidate accepts by signing and typing their name, or declines with a reason.</li>
+    <li>HR sends an <b>offer letter</b> as a private link. The candidate accepts by signing (drawn, their name in a script style, or an uploaded picture of their signature) and typing their name, or declines with a reason.</li>
     <li>An accepted offer becomes a <b>Hired</b> candidate, and HR starts <b>onboarding</b> with the form already filled.</li>
     <li>After an interview the candidate can get a short <b>feedback form</b> about their interview experience, with
       questions HR set up in Operations; each job picks its form (the default one unless changed, or none) and which
@@ -179,7 +179,7 @@ flowchart TD
   L --> SND["Send — HR gets the candidate's private link once<br/>and emails it (send again = new link, old one stops)"]:::hr
   SND --> V["Candidate opens the link,<br/>reads and downloads the PDF<br/>(answer unlocks after the download)"]:::cand
   V --> D{"Candidate decides<br/>(before expiry)"}:::cand
-  D -- "Accept (draws signature +<br/>types full name)" --> ACC["ACCEPTED → candidate HIRED<br/>job filled +1; job FILLED when full"]:::good
+  D -- "Accept (signs: draws, types or<br/>uploads it + types full name)" --> ACC["ACCEPTED → candidate HIRED<br/>job filled +1; job FILLED when full"]:::good
   D -- "Decline (reason)" --> DEC["DECLINED<br/>application → Withdrawn"]:::bad
   SND -. "candidate answered by phone/email:<br/>HR records accepted or declined" .-> D
   SND -. "HR can withdraw the link" .-> L

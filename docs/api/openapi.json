@@ -11516,7 +11516,7 @@
     },
     "/api/public/offer/accept": {
       "post": {
-        "description": "Public — no sign-in. The candidate’s link token (from /offer/respond/<token>) goes in the X-Offer-Token header. An unknown, mistyped or withdrawn link is 404 offer_link.invalid. BR-HIR-014: only while OPEN (409 offer_link.expired / offer_link.answered) and after downloading the letter (409 offer_link.download_first). The typed name must be the name on the offer — letters only, first and last name, case and accents aside (400 offer_link.name_mismatch, with the reason in words); a drawn signature (PNG, checked by content, 400 offer_link.signature_invalid, 413 when too large); `agree` ticked. Accepting hires the candidate and fills a position (BR-HIR-013; 409 offer.job_closed when the job is closed or filled). Audited with the IP address as evidence.",
+        "description": "Public — no sign-in. The candidate’s link token (from /offer/respond/<token>) goes in the X-Offer-Token header. An unknown, mistyped or withdrawn link is 404 offer_link.invalid. BR-HIR-014: only while OPEN (409 offer_link.expired / offer_link.answered) and after downloading the letter (409 offer_link.download_first). The typed name must be the name on the offer — letters only, first and last name, case and accents aside (400 offer_link.name_mismatch, with the reason in words); a signature (PNG — drawn, typed or uploaded, said in `signatureMethod` — checked by content, 400 offer_link.signature_invalid, 413 when too large); `agree` ticked. Accepting hires the candidate and fills a position (BR-HIR-013; 409 offer.job_closed when the job is closed or filled). Audited with the IP address as evidence.",
         "operationId": "OfferLinkController_accept",
         "parameters": [
           {
@@ -26790,7 +26790,18 @@
             "type": "string",
             "example": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA…",
             "maxLength": 200030,
-            "description": "The drawn signature as a PNG data URL (signature pad), at most 150 kB and 2000 × 2000 px"
+            "description": "The signature as a PNG data URL, at most 150 kB and 2000 × 2000 px: drawn on the pad, the typed name in a script style, or an uploaded picture of the signature — the page turns each into a PNG"
+          },
+          "signatureMethod": {
+            "type": "string",
+            "enum": [
+              "DRAWN",
+              "TYPED",
+              "UPLOADED"
+            ],
+            "example": "TYPED",
+            "default": "DRAWN",
+            "description": "How the signature was made; recorded in the offer history and the audit. Left out = DRAWN"
           },
           "agree": {
             "type": "boolean",

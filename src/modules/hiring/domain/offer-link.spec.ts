@@ -3,7 +3,9 @@ import {
   linkState,
   MAX_SIGNATURE_BYTES,
   nameProblem,
+  SIGNATURE_METHODS,
   signaturePng,
+  signedEvent,
   signedCopyOpen,
   withSignature,
 } from './offer-link.js';
@@ -72,7 +74,7 @@ describe('BR-HIR-014 the typed name', () => {
   });
 });
 
-describe('BR-HIR-014 the drawn signature', () => {
+describe('BR-HIR-014 the signature image', () => {
   it('takes a real PNG data URL and returns its bytes', () => {
     const png = signaturePng(dataUrl(PNG_1X1));
     expect(png.subarray(1, 4).toString('latin1')).toBe('PNG');
@@ -91,6 +93,19 @@ describe('BR-HIR-014 the drawn signature', () => {
   it('refuses one that is too large (413)', () => {
     expect(() => signaturePng(dataUrl(pngOf(100, 100, MAX_SIGNATURE_BYTES)))).toThrow(
       expect.objectContaining({ code: 'offer_link.signature_too_large', status: 413 }),
+    );
+  });
+
+  it('says in the history how the candidate signed: drawn, typed or uploaded', () => {
+    expect(SIGNATURE_METHODS).toEqual(['DRAWN', 'TYPED', 'UPLOADED']);
+    expect(signedEvent('Priya Nair', 'DRAWN')).toBe(
+      'Accepted and e-signed by the candidate (Priya Nair, drawn signature)',
+    );
+    expect(signedEvent('Priya Nair', 'TYPED')).toBe(
+      'Accepted and e-signed by the candidate (Priya Nair, typed signature)',
+    );
+    expect(signedEvent('Priya Nair', 'UPLOADED')).toBe(
+      'Accepted and e-signed by the candidate (Priya Nair, uploaded signature image)',
     );
   });
 });

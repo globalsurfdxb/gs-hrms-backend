@@ -1,7 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { Equals, IsBoolean, IsString, MaxLength, MinLength } from 'class-validator';
-import { MAX_SIGNATURE_BYTES } from '../../domain/offer-link.js';
+import { Equals, IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { MAX_SIGNATURE_BYTES, SIGNATURE_METHODS, type SignatureMethod } from '../../domain/offer-link.js';
 import { REASON_MAX } from '../../domain/offer.rules.js';
 
 /* What the candidate sends from the offer link (step 6b, BR-HIR-014). The token travels in the X-Offer-Token header,
@@ -26,11 +26,23 @@ export class AcceptOfferByLinkDto {
   @ApiProperty({
     example: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA…',
     maxLength: SIGNATURE_MAX,
-    description: 'The drawn signature as a PNG data URL (signature pad), at most 150 kB and 2000 × 2000 px',
+    description:
+      'The signature as a PNG data URL, at most 150 kB and 2000 × 2000 px: drawn on the pad, the typed name in a ' +
+      'script style, or an uploaded picture of the signature — the page turns each into a PNG',
   })
   @IsString()
   @MaxLength(SIGNATURE_MAX)
   signature: string;
+
+  @ApiPropertyOptional({
+    enum: SIGNATURE_METHODS,
+    example: 'TYPED',
+    default: 'DRAWN',
+    description: 'How the signature was made; recorded in the offer history and the audit. Left out = DRAWN',
+  })
+  @IsOptional()
+  @IsIn(SIGNATURE_METHODS)
+  signatureMethod?: SignatureMethod;
 
   @ApiProperty({
     example: true,
