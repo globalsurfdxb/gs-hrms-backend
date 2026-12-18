@@ -59,7 +59,24 @@ export function nameProblem(entered: string, expected: string): string {
   return '';
 }
 
-/* ------------------------------------------------------------------ the drawn signature */
+/* ------------------------------------------------------------------ the signature image */
+
+/** How the candidate made the signature (BR-HIR-014, 2026-12-18): drawn on the pad, their typed name in a script
+    style, or an uploaded picture of their signature. The page turns each into a PNG in the browser — the uploaded
+    file itself never reaches the server — and the PNG is checked the same way whichever it was. Kept as evidence in
+    the offer history and the audit. */
+export const SIGNATURE_METHODS = ['DRAWN', 'TYPED', 'UPLOADED'] as const;
+export type SignatureMethod = (typeof SIGNATURE_METHODS)[number];
+
+const METHOD_WORDS: Record<SignatureMethod, string> = {
+  DRAWN: 'drawn signature',
+  TYPED: 'typed signature',
+  UPLOADED: 'uploaded signature image',
+};
+
+/** The offer history line for an acceptance on the link. */
+export const signedEvent = (name: string, method: SignatureMethod): string =>
+  `Accepted and e-signed by the candidate (${name}, ${METHOD_WORDS[method]})`;
 
 /** Largest signature image kept (the database allows 200 kB). A pad drawing is typically 5–40 kB. */
 export const MAX_SIGNATURE_BYTES = 150_000;
@@ -67,10 +84,10 @@ const MAX_SIDE = 2000;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const DATA_URL = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/;
 
-/** BR-HIR-014: the signature pad's `data:image/png;base64,…` → the PNG bytes, checked by content (PNG signature and
-    header, size, dimensions). Anything else is refused — nothing but a real PNG goes into the letter. */
+/** BR-HIR-014: the page's `data:image/png;base64,…` → the PNG bytes, checked by content (PNG signature and header,
+    size, dimensions). Anything else is refused — nothing but a real PNG goes into the letter. */
 export function signaturePng(dataUrl: string): Buffer {
-  const bad = () => new AppError('offer_link.signature_invalid', 'Draw your signature again and resubmit');
+  const bad = () => new AppError('offer_link.signature_invalid', 'Add your signature again and resubmit');
   const m = DATA_URL.exec(dataUrl);
   if (!m) throw bad();
   const png = Buffer.from(m[1] as string, 'base64');

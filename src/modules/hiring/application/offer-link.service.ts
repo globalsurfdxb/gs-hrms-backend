@@ -9,6 +9,7 @@ import {
   linkState,
   nameProblem,
   signaturePng,
+  signedEvent,
   signedCopyOpen,
   type LinkState,
 } from '../domain/offer-link.js';
@@ -67,8 +68,9 @@ export class OfferLinkService {
     return out;
   }
 
-  /** BR-HIR-014: accept with the typed name and a drawn signature — only an open offer whose letter was downloaded,
-      on a job that is still open (D7). The signed name is the candidate's name as on file. */
+  /** BR-HIR-014: accept with the typed name and a signature (drawn, typed or uploaded — a PNG either way) — only an
+      open offer whose letter was downloaded, on a job that is still open (D7). The signed name is the candidate's name
+      as on file; how they signed goes into the history and the audit (left out by an older page = drawn). */
   async accept(token: unknown, dto: AcceptOfferByLinkDto, ip?: string): Promise<OfferLinkResponse> {
     const { o, state, today } = await this.byToken(token);
     assertCanAnswerByLink(state, o.downloadedAt !== null);
@@ -76,6 +78,7 @@ export class OfferLinkService {
     const problem = nameProblem(dto.name, onFile);
     if (problem) throw new AppError('offer_link.name_mismatch', problem);
     const png = signaturePng(dto.signature);
+    const method = dto.signatureMethod ?? 'DRAWN';
     const now = new Date();
     const saved = await this.offerUseCases.answer(
       o,
@@ -83,8 +86,8 @@ export class OfferLinkService {
       {
         data: { respondedVia: 'LINK', signedName: onFile, signature: new Uint8Array(png), signedAt: now },
         reason: null,
-        event: `Accepted and e-signed by the candidate (${onFile})`,
-        audit: { via: 'LINK', signed: true, signatureBytes: png.length },
+        event: signedEvent(onFile, method),
+        audit: { via: 'LINK', signed: true, signatureMethod: method, signatureBytes: png.length },
         ip,
       },
       CANDIDATE,

@@ -629,7 +629,8 @@ model Offer {
   /// First time the candidate opened / downloaded the letter from the link (cleared when the link is withdrawn).
   viewedAt             DateTime?         @map("viewed_at") @db.Timestamptz(3)
   downloadedAt         DateTime?         @map("downloaded_at") @db.Timestamptz(3)
-  /// E-signature on the link (BR-HIR-014): the candidate's name as on file, the drawn signature (PNG) and when.
+  /// E-signature on the link (BR-HIR-014): the candidate's name as on file, the signature (PNG: drawn, typed or
+  /// uploaded) and when.
   signedName           String?           @map("signed_name") @db.VarChar(200)
   signature            Bytes?
   signedAt             DateTime?         @map("signed_at") @db.Timestamptz(3)

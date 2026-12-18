@@ -73,8 +73,9 @@ export class OfferLinkController {
     description:
       `${WHO} BR-HIR-014: only while OPEN (409 offer_link.expired / offer_link.answered) and after downloading the ` +
       'letter (409 offer_link.download_first). The typed name must be the name on the offer — letters only, first and ' +
-      'last name, case and accents aside (400 offer_link.name_mismatch, with the reason in words); a drawn signature ' +
-      '(PNG, checked by content, 400 offer_link.signature_invalid, 413 when too large); `agree` ticked. Accepting ' +
+      'last name, case and accents aside (400 offer_link.name_mismatch, with the reason in words); a signature ' +
+      '(PNG — drawn, typed or uploaded, said in `signatureMethod` — checked by content, 400 ' +
+      'offer_link.signature_invalid, 413 when too large); `agree` ticked. Accepting ' +
       'hires the candidate and fills a position (BR-HIR-013; 409 offer.job_closed when the job is closed or filled). ' +
       'Audited with the IP address as evidence.',
   })

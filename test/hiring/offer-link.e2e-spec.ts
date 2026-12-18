@@ -127,6 +127,13 @@ describe('Offer link (candidate, public) API', () => {
     }).expect(400);
     expect(badSignature.body.code).toBe('offer_link.signature_invalid');
     await answer(o.token, 'accept', { name: 'Priya Nair', signature: PNG, agree: false }).expect(400);
+    // How they signed is one of drawn / typed / uploaded.
+    await answer(o.token, 'accept', {
+      name: 'Priya Nair',
+      signature: PNG,
+      signatureMethod: 'STAMP',
+      agree: true,
+    }).expect(400);
     // Writes need the HRMS origin even without a session (CSRF).
     await pub()
       .post('/api/public/offer/accept')
@@ -134,8 +141,14 @@ describe('Offer link (candidate, public) API', () => {
       .send({ name: 'Priya Nair', signature: PNG, agree: true })
       .expect(403);
 
-    const accepted = (await answer(o.token, 'accept', { name: 'priya  NAIR', signature: PNG, agree: true }).expect(200))
-      .body;
+    const accepted = (
+      await answer(o.token, 'accept', {
+        name: 'priya  NAIR',
+        signature: PNG,
+        signatureMethod: 'TYPED',
+        agree: true,
+      }).expect(200)
+    ).body;
     const joining = future(40);
     expect(accepted).toMatchObject({
       state: 'ACCEPTED',
@@ -150,9 +163,15 @@ describe('Offer link (candidate, public) API', () => {
       signed: { name: 'Priya Nair' },
       application: { stage: 'HIRED' },
     });
-    expect(hr.events.at(-1).by).toBe('Candidate (offer link)');
+    expect(hr.events.at(-1)).toMatchObject({
+      by: 'Candidate (offer link)',
+      text: 'Accepted and e-signed by the candidate (Priya Nair, typed signature)',
+    });
     const [acceptRow] = await audit('offer.accepted', o.id);
-    expect(acceptRow).toMatchObject({ actor: { id: null, label: 'Candidate (offer link)' } });
+    expect(acceptRow).toMatchObject({
+      actor: { id: null, label: 'Candidate (offer link)' },
+      after: { via: 'LINK', signed: true, signatureMethod: 'TYPED' },
+    });
 
     const twice = await answer(o.token, 'accept', { name: 'Priya Nair', signature: PNG, agree: true }).expect(409);
     expect(twice.body.code).toBe('offer_link.answered');
@@ -191,6 +210,15 @@ describe('Offer link (candidate, public) API', () => {
       application: { exit: 'WITHDRAWN' },
     });
     expect((await pdf(o.token).expect(409)).body.code).toBe('offer_link.no_copy');
+  });
+
+  it('BR-HIR-014: a page that does not say how the signature was made is recorded as drawn', async () => {
+    const o = await sentOffer();
+    await pdf(o.token).expect(200);
+    await answer(o.token, 'accept', { name: 'Priya Nair', signature: PNG, agree: true }).expect(200);
+    const hr = (await get('hr', `/offers/${o.id}`).expect(200)).body;
+    expect(hr.events.at(-1).text).toBe('Accepted and e-signed by the candidate (Priya Nair, drawn signature)');
+    expect((await audit('offer.accepted', o.id))[0].after).toMatchObject({ signatureMethod: 'DRAWN' });
   });
 
   it('BR-HIR-034: send again issues a new link (the old one dies); withdrawing kills the link', async () => {

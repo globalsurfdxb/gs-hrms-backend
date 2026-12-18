@@ -245,7 +245,7 @@ export class OffersRepository {
     return this.prisma.offer.findUnique({ where: { linkTokenHash }, select: OFFER_DETAIL });
   }
 
-  /** The drawn signature, only for building the signed letter (never in a response). */
+  /** The signature image (drawn, typed or uploaded), only for building the signed letter (never in a response). */
   async signature(offerId: string): Promise<Buffer | null> {
     const row = await this.prisma.offer.findUnique({ where: { id: offerId }, select: { signature: true } });
     return row?.signature ? Buffer.from(row.signature) : null;
