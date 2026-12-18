@@ -6,6 +6,7 @@ import {
   modeAllowed,
   renderMail,
   retentionCutoff,
+  RULE_INFO,
   ruleWarnings,
   sampleValues,
   stageMailKey,
@@ -153,6 +154,17 @@ describe('BR-HIR-043 which stage email a pipeline change sends', () => {
     expect(stageMailKey(at('SCREENING'), at('SCREENING', 'WITHDRAWN'))).toBeNull();
     expect(stageMailKey(at('SCREENING', 'ON_HOLD'), at('SCREENING'))).toBeNull();
     expect(stageMailKey(at('SCREENING', 'ON_HOLD'), at('HR_INTERVIEW'))).toBe('HR_INTERVIEW');
+  });
+
+  it('no pipeline change sends Applied or Hired, and their Settings text says they are not sent', () => {
+    const stages = ['APPLIED', 'SCREENING', 'TECHNICAL_INTERVIEW', 'HR_INTERVIEW', 'OFFER', 'HIRED'];
+    const exits = [null, 'REJECTED', 'WITHDRAWN', 'ON_HOLD'];
+    for (const s1 of stages)
+      for (const e1 of exits)
+        for (const s2 of stages)
+          for (const e2 of exits) expect(['APPLIED', 'HIRED']).not.toContain(stageMailKey(at(s1, e1), at(s2, e2)));
+    expect(RULE_INFO.APPLIED.when).toMatch(/^Not sent at present/);
+    expect(RULE_INFO.HIRED.when).toMatch(/^Not sent at present/);
   });
 });
 
