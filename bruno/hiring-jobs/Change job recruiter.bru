@@ -25,7 +25,8 @@ docs {
   job.recruiter_not_allowed on a job handed to the TA Manager. Run "Recruiter pool" first: it saves a Recruiter
   from the Talent Acquisition team in `recruiterId` (anyone else is 400 job.invalid_recruiter).
   Adds "… chosen as the recruiter" or "Recruiter changed from … to …" to the History tab (no change when it is
-  already the recruiter).
+  already the recruiter). BR-HIR-074: drafts and failed emails about the job's candidates now sign with the new
+  recruiter (queued ones are left); the audit row counts them.
 }
 
 tests {

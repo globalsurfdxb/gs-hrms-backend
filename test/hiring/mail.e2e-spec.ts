@@ -357,6 +357,59 @@ describe('Candidate email API', () => {
       expect(await outbox.purge()).toBeGreaterThanOrEqual(1);
       expect(await w.prisma.mailMessage.findUnique({ where: { id: old.id } })).toBeNull();
     });
+
+    it('waiting emails follow a recruiter change; queued, sent and other jobs’ emails do not (BR-HIR-074)', async () => {
+      const onJob = async (jobId: string) =>
+        (await post('hr', '/candidates', w.candidate({ jobId })).expect(201)).body.applications[0].id as string;
+      const job = await w.job(true, 'taManager');
+      const appId = await onJob(job.id);
+      // One email per rule (a rule's waiting email may replace an earlier one), then the status under test.
+      const make = async (
+        key: 'SCREENING' | 'REJECTED' | 'TECHNICAL_INTERVIEW' | 'HR_INTERVIEW' | 'OFFER',
+        on = appId,
+      ) => {
+        const m = (await outbox.fromRule({ key, applicationId: on, actor: SYSTEM_ACTOR }))!;
+        const row = await w.prisma.mailMessage.findUniqueOrThrow({ where: { id: m.id } });
+        expect(row.body).toContain('Dev TA Manager');
+        return row;
+      };
+      const set = (id: string, data: object) => w.prisma.mailMessage.update({ where: { id }, data });
+      const draft = await set((await make('SCREENING')).id, { status: 'DRAFT' });
+      const failed = await set((await make('REJECTED')).id, { status: 'FAILED', errorCode: 'mail.error' });
+      const queued = await set((await make('TECHNICAL_INTERVIEW')).id, { status: 'QUEUED' });
+      const sent = await set((await make('HR_INTERVIEW')).id, { status: 'SENT', sentAt: new Date() });
+      const unfilled = (await make('OFFER')).id;
+      const empty = await set(unfilled, {
+        status: 'DRAFT',
+        body: (await w.prisma.mailMessage.findUniqueOrThrow({ where: { id: unfilled } })).body.replace(
+          'Dev TA Manager',
+          '{{recruiter.name}}',
+        ),
+        missing: ['recruiter.name'],
+      });
+      const other = await set((await make('SCREENING', await onJob((await w.job(true, 'taManager')).id))).id, {
+        status: 'DRAFT',
+      });
+
+      await put('taManager', `/jobs/${job.id}/recruiter`, { recruiterId: w.id.recruiter }).expect(200);
+
+      const now = async (id: string) => w.prisma.mailMessage.findUniqueOrThrow({ where: { id } });
+      for (const m of [draft, failed]) {
+        const after = await now(m.id);
+        expect(after.body).toBe(m.body.replace('Dev TA Manager', 'Dev Recruiter'));
+        expect(after.status).toBe(m.status);
+      }
+      const filled = await now(empty.id);
+      expect(filled.body).toBe(empty.body.replace('{{recruiter.name}}', 'Dev Recruiter'));
+      expect(filled.missing).toEqual([]);
+      for (const m of [queued, sent, other]) expect((await now(m.id)).body).toBe(m.body);
+
+      const [row] = await audit('job.recruiter_changed', job.id);
+      expect(row.after).toEqual({ recruiterId: w.id.recruiter, waitingEmailsUpdated: 3 });
+      // A new email uses the new recruiter, as before.
+      const fresh = (await outbox.fromRule({ key: 'REJECTED', applicationId: appId, actor: SYSTEM_ACTOR }))!;
+      expect((await now(fresh.id)).body).toContain('Dev Recruiter');
+    });
   });
 
   describe('hiring actions make their emails (step 8c, BR-HIR-043)', () => {

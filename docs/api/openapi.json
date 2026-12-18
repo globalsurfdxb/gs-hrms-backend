@@ -5759,7 +5759,7 @@
     },
     "/api/hiring/jobs/{id}/recruiter": {
       "put": {
-        "description": "Needs Jobs → Edit, and (BR-HIR-021) the caller must be a Super Admin, a Talent Acquisition Manager (by role or designation) or the TA Manager the job was handed to; on a job with no TA Manager, full hiring access also may (403 job.recruiter_not_allowed otherwise). With a TA Manager in place the recruiter must be on the Talent Acquisition team, otherwise any active employee (400 job.invalid_recruiter). Added to the job history. Another person’s job is 404 for own-jobs users.",
+        "description": "Needs Jobs → Edit, and (BR-HIR-021) the caller must be a Super Admin, a Talent Acquisition Manager (by role or designation) or the TA Manager the job was handed to; on a job with no TA Manager, full hiring access also may (403 job.recruiter_not_allowed otherwise). With a TA Manager in place the recruiter must be on the Talent Acquisition team, otherwise any active employee (400 job.invalid_recruiter). Added to the job history. Emails waiting for HR about the job’s candidates (drafts and failed ones; not queued) follow the change: the old recruiter’s name, or an unfilled {{recruiter.name}}, becomes the new one (BR-HIR-074); the audit counts them. Another person’s job is 404 for own-jobs users.",
         "operationId": "JobsController_changeRecruiter",
         "parameters": [
           {

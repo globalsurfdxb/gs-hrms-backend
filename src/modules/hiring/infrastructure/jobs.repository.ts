@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { FeedbackRound } from '../domain/candidate-feedback-form.js';
 import { AuditService, type AuditActor } from '../../../core/audit/audit.service.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
-import type { JobStatus, Prisma } from '../../../generated/prisma/client.js';
+import type { JobStatus, MailStatus, Prisma } from '../../../generated/prisma/client.js';
 import { conflict } from '../../../shared/errors/app-error.js';
 import { nextUtcDay } from '../../../shared/time/calendar-day.js';
 import type { HiringScope } from '../domain/job-scope.js';
+import { followRecruiter } from '../domain/mail-values.js';
 import { RECRUITER_TITLE, TA_MANAGER_TITLE } from '../domain/recruiter.rules.js';
 import { jobInScope } from './job-scope.where.js';
 import { PERSON } from './requisitions.repository.js';
@@ -299,6 +300,56 @@ export class JobsRepository {
         data: { jobId: before.id, actorId: actor.id, actorLabel: actor.label, text: history },
       });
       await this.audit.record({ ...AUDIT, actor, entityId: before.id, ...audit }, tx);
+      return tx.job.findUniqueOrThrow({ where: { id: before.id }, select: JOB_DETAIL });
+    });
+  }
+
+  /** BR-HIR-021 / BR-HIR-074: a new recruiter, in one transaction with the waiting emails about the job's applications.
+      Drafts and failed emails (waiting for HR) follow the change (`followRecruiter`); a queued email is with the send
+      job and is left as it is. Each email is guarded by its own updatedAt, so an edit HR saves meanwhile wins. The
+      audit row counts the emails changed, never their text. */
+  changeRecruiter(
+    before: JobDetailRecord,
+    next: { id: string; fullName: string },
+    history: string,
+    action: string,
+    actor: AuditActor,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.job.updateMany({
+        where: { id: before.id, updatedAt: before.updatedAt },
+        data: { recruiterId: next.id },
+      });
+      if (count === 0) throw conflict('job.changed', 'This job was changed by someone else. Reload it and try again.');
+      const waiting = { in: ['DRAFT', 'FAILED'] as MailStatus[] };
+      const emails = await tx.mailMessage.findMany({
+        where: { application: { jobId: before.id }, status: waiting },
+        select: { id: true, subject: true, body: true, missing: true, updatedAt: true },
+      });
+      let waitingEmailsUpdated = 0;
+      for (const m of emails) {
+        const text = followRecruiter(m, before.recruiter?.fullName ?? null, next.fullName);
+        if (!text) continue;
+        const done = await tx.mailMessage.updateMany({
+          where: { id: m.id, status: waiting, updatedAt: m.updatedAt },
+          data: text,
+        });
+        waitingEmailsUpdated += done.count;
+      }
+      await tx.jobEvent.create({
+        data: { jobId: before.id, actorId: actor.id, actorLabel: actor.label, text: history },
+      });
+      await this.audit.record(
+        {
+          ...AUDIT,
+          actor,
+          entityId: before.id,
+          action,
+          before: { recruiterId: before.recruiter?.id ?? null },
+          after: { recruiterId: next.id, waitingEmailsUpdated },
+        },
+        tx,
+      );
       return tx.job.findUniqueOrThrow({ where: { id: before.id }, select: JOB_DETAIL });
     });
   }

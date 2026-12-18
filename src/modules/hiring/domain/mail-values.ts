@@ -115,3 +115,31 @@ export function mailValues(c: MailContextData): MailValues {
   if (c.links?.onboarding) v['onboarding.link'] = c.links.onboarding;
   return v;
 }
+
+/* ------------------------------------------------------------------------------------- recruiter change (BR-HIR-074) */
+
+/** The email text a recruiter change touches. */
+export interface WaitingMailText {
+  subject: string;
+  body: string;
+  missing: string[];
+}
+
+const SUBJECT_MAX = 300;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** BR-HIR-074: an email still waiting for HR (a draft, or one that failed) after the job's recruiter changed. The old
+    recruiter's full name, as whole words, and any `{{recruiter.name}}` left unfilled become the new name — in one
+    pass, so a new name that contains the old one is not replaced twice. Null when nothing changes. Plain text: the
+    HTML is made, escaped, when the email is sent. */
+export function followRecruiter(m: WaitingMailText, from: string | null, to: string): WaitingMailText | null {
+  const field = String.raw`\{\{\s*recruiter\.name\s*\}\}`;
+  const name =
+    from?.trim() && from.trim() !== to ? String.raw`(?<![\p{L}\p{N}])${escapeRe(from.trim())}(?![\p{L}\p{N}])` : null;
+  const pattern = new RegExp(name ? `${field}|${name}` : field, 'gu');
+  const swap = (text: string) => text.replace(pattern, () => to);
+  const subject = swap(m.subject).slice(0, SUBJECT_MAX);
+  const body = swap(m.body);
+  if (subject === m.subject && body === m.body) return null;
+  return { subject, body, missing: m.missing.filter((k) => k !== 'recruiter.name') };
+}

@@ -1,4 +1,4 @@
-import { mailDate, mailValues, type MailContextData } from './mail-values.js';
+import { followRecruiter, mailDate, mailValues, type MailContextData } from './mail-values.js';
 
 const base: MailContextData = {
   candidate: { name: '  Priya   Nair ' },
@@ -129,5 +129,53 @@ describe('BR-HIR-064 candidate feedback values', () => {
     expect(v['feedback.notice']).toBeUndefined();
     expect(v['feedback.linkLastDay']).toBeUndefined();
     expect(v['feedback.link']).toBeUndefined();
+  });
+});
+
+describe('BR-HIR-074 a waiting email follows a recruiter change', () => {
+  const mail = (body: string, subject = 'You are shortlisted', missing: string[] = []) => ({ subject, body, missing });
+  const signed = (name: string) =>
+    `Hi Priya,\n\nThanks for applying.\n\nKind regards,\n${name}\nGS IT · Talent Acquisition`;
+
+  it('puts the new recruiter in place of the old one', () => {
+    expect(followRecruiter(mail(signed('Dev TA Manager')), 'Dev TA Manager', 'Dev Recruiter')).toEqual(
+      mail(signed('Dev Recruiter')),
+    );
+  });
+
+  it('fills a {{recruiter.name}} left empty, with or without spaces, and drops it from the missing fields', () => {
+    const before = mail(signed('{{recruiter.name}}'), 'From {{ recruiter.name }}', [
+      'recruiter.name',
+      'offer.expiryDate',
+    ]);
+    expect(followRecruiter(before, null, 'Dev Recruiter')).toEqual(
+      mail(signed('Dev Recruiter'), 'From Dev Recruiter', ['offer.expiryDate']),
+    );
+  });
+
+  it('matches whole names only, every time they appear, in the subject too', () => {
+    const before = mail('Asha Nairobi met Asha Nair.\nAsha Nair', 'Asha Nair will call');
+    expect(followRecruiter(before, 'Asha Nair', 'Ravi Kumar')).toEqual(
+      mail('Asha Nairobi met Ravi Kumar.\nRavi Kumar', 'Ravi Kumar will call'),
+    );
+  });
+
+  it('replaces once when the new name contains the old one', () => {
+    expect(followRecruiter(mail(signed('Asha')), 'Asha', 'Asha Nair')?.body).toBe(signed('Asha Nair'));
+  });
+
+  it('treats the old name as plain text, and a $ in the new name as plain text', () => {
+    expect(followRecruiter(mail('Signed: A.B (TA)'), 'A.B (TA)', 'C $& D')?.body).toBe('Signed: C $& D');
+    expect(followRecruiter(mail('Signed: AxB (TA)'), 'A.B (TA)', 'C D')).toBeNull();
+  });
+
+  it('changes nothing when neither name nor field is there, or the name is the same', () => {
+    expect(followRecruiter(mail(signed('Someone Else')), 'Dev TA Manager', 'Dev Recruiter')).toBeNull();
+    expect(followRecruiter(mail(signed('Dev Recruiter')), 'Dev Recruiter', 'Dev Recruiter')).toBeNull();
+  });
+
+  it('keeps the subject within its 300 characters', () => {
+    const long = `${'x'.repeat(290)} Dev`;
+    expect(followRecruiter(mail('', long), 'Dev', 'A much longer name')?.subject).toHaveLength(300);
   });
 });

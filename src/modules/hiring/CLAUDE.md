@@ -179,7 +179,9 @@ Before each step, check the frontend for changes since the commit noted in the s
 - Candidate email (step 8b, BR-HIR-035…042, `domain/mail-templates.ts`, `application/mail-*.service.ts`): bodies are
   **plain text**; the server fills the fields (`renderMail`, one pass) and makes the HTML with everything escaped
   (`mailHtml`) — never accept HTML or browser-filled text for an email. Built-ins (`tpl-*`, frontend ids) keep their
-  text in code until edited. `{{recruiter.name}}` is the job's recruiter. Private links are masked (`[offer link]`) in
+  text in code until edited. `{{recruiter.name}}` is the job's recruiter; a recruiter change
+  re-fills the job's DRAFT / FAILED emails (BR-HIR-074, `followRecruiter`, in `JobsRepository.changeRecruiter`) —
+  never QUEUED ones, which are with the send job. Private links are masked (`[offer link]`) in
   stored bodies and kept encrypted in `linksCipher` until sent. An action asks for its email with
   `MailOutboxService.forEvent` **after** its transaction commits (ASK → DRAFT in the outbox, AUTO → queued, a missing
   field → DRAFT) and returns it as `mail`; it never fails the action. Which actions email: `stageMailKey`, interview
