@@ -168,7 +168,12 @@ registers a handler per queue (`<module>.<what>`) in `onModuleInit`; workers sta
 shutdown (`enableShutdownHooks`). Defaults: 5 retries with exponential backoff from 30 s, 5-minute expiry, finished
 jobs kept 14 days. `send(queue, data, { key })` keeps one queued / active job per key. Job data holds ids only — no
 personal data or secrets. `scheduleDaily(queue, cron, tz)` for nightly work. `JOBS_MODE=inline` (e2e only) runs the
-handler inside `send`.
+handler inside `send`. Workers ask the database for new jobs every `JOBS_POLL_SECONDS` (default 30 s); a queue with a
+schedule (housekeeping) every 5 minutes; pg-boss's own upkeep (flows, supervise, stats, heartbeat) every 5 minutes and
+its schedule check every 45 s (`PG_BOSS_UPKEEP`). Every ask is a query out to the database, i.e. outgoing traffic all
+day on a hosted service: measured idle on the local stack (2026-12-21), pg-boss's defaults ran about 450 transactions a
+minute (roughly 0.6–0.8 GB a day), the new settings about 30. The defaults were the likely reason the free Render
+workspace ran out of bandwidth and was suspended in December 2026.
 
 **Mail — done (8a).** `core/mail/MailService.send()` over SMTP: Mailpit locally (`SMTP_URL=smtp://localhost:1025`,
 inbox at http://localhost:8025), Microsoft Graph in Azure as a second transport once the app registration exists —

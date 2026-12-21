@@ -53,7 +53,8 @@ describe.skipIf(!process.env['SMTP_URL'])('core/mail (SMTP → Mailpit)', () => 
 
 describe('core/jobs (pg-boss)', () => {
   it('runs a registered job once per key, and starts again on an existing queue', async () => {
-    const env = { DATABASE_URL: process.env['DATABASE_URL'], JOBS_MODE: 'pgboss' as const };
+    // Workers ask every second here (the app's default is 30 s), so the test does not wait.
+    const env = { DATABASE_URL: process.env['DATABASE_URL'], JOBS_MODE: 'pgboss' as const, JOBS_POLL_SECONDS: 1 };
     const queue = `test.e2e-${randomUUID().slice(0, 8)}`;
     const seen: string[] = [];
     const jobs = new JobsService(config(env));

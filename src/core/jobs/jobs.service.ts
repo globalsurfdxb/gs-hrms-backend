@@ -10,7 +10,14 @@ import type { Env } from '../../config/env.js';
    secrets — it sits in the database as plain JSON.
 
    JOBS_MODE=inline (e2e tests) runs the handler at once inside `send`, so tests are deterministic; errors are logged
-   and swallowed there, as a failed job would be retried rather than fail the request that queued it. */
+   and swallowed there, as a failed job would be retried rather than fail the request that queued it.
+
+   Workers find new jobs by asking the database at an interval (LISTEN/NOTIFY is not switched on: it needs a
+   session-pinned connection, which a pooled database URL does not give). Each ask is a query out to the database, so
+   the interval is outgoing traffic and database wake time around the clock: pg-boss's 2 s default on 13 queues comes
+   to roughly 0.6 GB a day, more than a free hosting plan allows. Queues ask every JOBS_POLL_SECONDS (default 30);
+   housekeeping queues — any queue with a schedule — every 5 minutes, as their work can wait (see `pollSeconds`).
+   pg-boss's own upkeep timers are slowed the same way (`PG_BOSS_UPKEEP`). */
 
 export type JobHandler<T extends object> = (data: T) => Promise<void>;
 
@@ -37,16 +44,41 @@ interface Registered {
 
 const DAY = 86_400;
 
+/** How often a housekeeping queue (one with a schedule) asks for work: nightly clean-ups, the hourly expiry, the
+    10-minute scan sweep and the purge after an onboarding discard can all start a few minutes late. */
+export const HOUSEKEEPING_POLL_SECONDS = 300;
+
+/** The interval a queue's worker asks for new jobs at: `base` (JOBS_POLL_SECONDS), or the housekeeping interval for
+    a queue with a schedule — never faster than `base`. */
+export const pollSeconds = (scheduled: boolean, base: number): number =>
+  scheduled ? Math.max(HOUSEKEEPING_POLL_SECONDS, base) : base;
+
+/** pg-boss's own upkeep timers, slowed from its defaults (every 5 s to 60 s) for the same reason as the polling.
+    Flows (jobs that wait for other jobs) are not used here, so their pass can be rare; a stuck job is now failed and
+    retried up to 5 minutes after it expires; the schedule check runs at pg-boss's slowest, so a nightly job starts
+    within 45 s of its time. */
+export const PG_BOSS_UPKEEP = {
+  flowIntervalSeconds: HOUSEKEEPING_POLL_SECONDS,
+  superviseIntervalSeconds: HOUSEKEEPING_POLL_SECONDS,
+  monitorIntervalSeconds: HOUSEKEEPING_POLL_SECONDS,
+  queueCacheIntervalSeconds: HOUSEKEEPING_POLL_SECONDS,
+  bamIntervalSeconds: HOUSEKEEPING_POLL_SECONDS,
+  instanceHeartbeatSeconds: HOUSEKEEPING_POLL_SECONDS,
+  cronMonitorIntervalSeconds: 45,
+} as const;
+
 @Injectable()
 export class JobsService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly log = new Logger(JobsService.name);
   private readonly queues = new Map<string, Registered>();
   private readonly schedules: { queue: string; cron: string; tz: string }[] = [];
   private readonly inline: boolean;
+  private readonly pollBase: number;
   private boss: PgBoss | null = null;
 
   constructor(private readonly config: ConfigService<Env, true>) {
     this.inline = config.get('JOBS_MODE', { infer: true }) === 'inline';
+    this.pollBase = config.get('JOBS_POLL_SECONDS', { infer: true });
   }
 
   /** The queue's handler. Call from a module's `onModuleInit` (before the app bootstraps). Queue names are
@@ -76,17 +108,24 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
     });
   }
 
-  async onApplicationBootstrap(): Promise<void> {
-    if (this.inline) return;
-    const boss = new PgBoss({
+  /** The pg-boss instance (a unit test replaces it with a stand-in). */
+  protected createBoss(): PgBoss {
+    return new PgBoss({
       connectionString: this.config.get('DATABASE_URL', { infer: true }),
       schema: 'pgboss',
       application_name: 'hrms-jobs',
       max: 4,
+      ...PG_BOSS_UPKEEP,
     });
+  }
+
+  async onApplicationBootstrap(): Promise<void> {
+    if (this.inline) return;
+    const boss = this.createBoss();
     // pg-boss reports connection and maintenance problems as events; never let them crash the API.
     boss.on('error', (err) => this.log.error({ err }, 'Job queue error'));
     await boss.start();
+    const scheduled = new Set(this.schedules.map((s) => s.queue));
     for (const [name, { handler, spec }] of this.queues) {
       await boss.createQueue(name, {
         retryLimit: spec.retryLimit ?? 5,
@@ -96,7 +135,8 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
         retentionSeconds: 14 * DAY,
         deleteAfterSeconds: 14 * DAY,
       });
-      await boss.work<object>(name, { batchSize: 1 }, async ([job]) => {
+      const pollingIntervalSeconds = pollSeconds(scheduled.has(name), this.pollBase);
+      await boss.work<object>(name, { batchSize: 1, pollingIntervalSeconds }, async ([job]) => {
         if (job) await handler(job.data);
       });
     }
