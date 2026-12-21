@@ -55,6 +55,16 @@ describe('file storage', () => {
   });
 });
 
+describe('background jobs', () => {
+  it('workers ask for new jobs every 30 seconds unless set; 1 to 300 seconds allowed', () => {
+    expect(validateEnv(production).JOBS_POLL_SECONDS).toBe(30);
+    expect(validateEnv({ ...production, JOBS_POLL_SECONDS: '5' }).JOBS_POLL_SECONDS).toBe(5);
+    expect(() => validateEnv({ ...production, JOBS_POLL_SECONDS: '0' })).toThrow(/JOBS_POLL_SECONDS/);
+    expect(() => validateEnv({ ...production, JOBS_POLL_SECONDS: '301' })).toThrow(/JOBS_POLL_SECONDS/);
+    expect(() => validateEnv({ ...production, JOBS_POLL_SECONDS: '2.5' })).toThrow(/JOBS_POLL_SECONDS/);
+  });
+});
+
 describe('PDF converter (Gotenberg)', () => {
   it('takes a username and password only together', () => {
     expect(validateEnv({ ...production, GOTENBERG_USERNAME: 'hrms', GOTENBERG_PASSWORD: 'p' }).GOTENBERG_PASSWORD).toBe(

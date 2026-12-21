@@ -78,6 +78,11 @@ export const envSchema = z
     SMTP_URL: z.string().optional(),
     /** Background jobs: pg-boss (default) or inline — run at once inside the request; e2e tests only. */
     JOBS_MODE: z.enum(['pgboss', 'inline']).default('pgboss'),
+    /** How often each worker asks the database for new jobs, in seconds (pg-boss's own default is 2). Every ask is a
+        query sent out to the database, so on a hosted service it is outgoing traffic all day and keeps the database
+        awake; 30 keeps that small and an email still goes out within half a minute. Housekeeping queues (those with a
+        schedule) ask every 5 minutes whatever this is. */
+    JOBS_POLL_SECONDS: z.coerce.number().int().min(1).max(300).default(30),
     /** PDF converter (core/pdf). Locally http://localhost:3002. Not set = PDFs are off (pdf.unavailable). */
     GOTENBERG_URL: z.string().optional(),
     /** Gotenberg's basic authentication (its --api-enable-basic-auth), sent with every request. Needed when the converter
