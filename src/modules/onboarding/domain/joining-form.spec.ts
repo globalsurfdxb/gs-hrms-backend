@@ -7,6 +7,7 @@ import {
   importedSections,
   importIntoDraft,
   joinerProblems,
+  joiningReadyList,
   lastDayOf,
   linkOpen,
   localDigits,
@@ -75,6 +76,19 @@ describe('BR-ONB-004 due date and D9 last day', () => {
     expect(lastDayOf('2027-01-01', '2027-01-20')).toBe('2027-01-08');
     expect(lastDayOf('2027-01-05', '2027-01-07')).toBe('2027-01-07');
     expect(lastDayOf('2027-01-07', '2027-01-07')).toBe('2027-01-07');
+  });
+});
+
+describe('BR-ONB-024 the joining email’s list', () => {
+  it('names what the form asks for in each country, one "- " line each, and no photo or certificates yet', () => {
+    const india = joiningReadyList('INDIA').split('\n');
+    const uae = joiningReadyList('UAE').split('\n');
+    expect(india.every((l) => l.startsWith('- '))).toBe(true);
+    expect(india.join(' ')).toMatch(/PAN.*Aadhaar/);
+    expect(india.join(' ')).toMatch(/IFSC/);
+    expect(uae.join(' ')).toMatch(/IBAN/);
+    expect(uae.join(' ')).not.toMatch(/PAN|Aadhaar|IFSC/);
+    expect(`${india.join(' ')} ${uae.join(' ')}`).not.toMatch(/photo|certificate/i);
   });
 });
 

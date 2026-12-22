@@ -28,6 +28,18 @@ export class SendJoiningFormDto {
   @IsString()
   @IsCalendarDay({ message: 'dueDate must be a real date YYYY-MM-DD' })
   dueDate: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    default: false,
+    description:
+      'Also make the joining form email (BR-ONB-024): a draft from the "Joining form" template to the candidate’s ' +
+      'email on file, returned as `mail` for HR to send, edit or skip. Only for a case started from an offer ' +
+      '(400 joining_form.email_needs_offer otherwise); false or left out = just the link, to copy',
+  })
+  @IsOptional()
+  @IsBoolean()
+  email?: boolean;
 }
 
 export class JoinerPersonalDto extends OmitType(OnboardingPersonalDto, ['fullName'] as const) {}

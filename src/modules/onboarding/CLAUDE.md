@@ -4,8 +4,8 @@ Spec: `docs/modules/onboarding-offboarding.md` (Part A) and `docs/ONBOARDING_PLA
 Frontend sources: `app/onboarding/**`, `lib/onboardingStore.ts`, `lib/access.ts` (`employee:ops:onboarding`).
 
 Built: **O1a**, the case and its drafts (start, save, preview, discard, list, tiles); **O1b**, submit, approve,
-send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026-12-08); **O2 B1**, the joining form
-(link, the joiner's page API, filling the case from it — 2026-12-22; the email is B2, uploads on the form later).
+send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026-12-08); **O2 B1 + B2**, the joining form
+(link, the joiner's page API, filling the case from it, the joining email — 2026-12-22; uploads on the form later).
 
 ## Rules specific to this module
 
@@ -59,6 +59,11 @@ send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026
   (`closeJoiningForm`). Making a link needs Identity & bank → View (whoever holds it sees those answers on the page,
   all but the numbers); import (BR-ONB-023) needs Identity & bank → Edit, is guarded by `updatedAt` and counts as
   editing (`EDITING_ACTIONS`). The UAE IBAN rule comes from `EmployeesOnboardingWriter.ibanOk`.
+  The joining email (B2, BR-ONB-024): `email: true` on a case from an offer asks hiring for a DRAFT through
+  `HiringHandoffService.joiningFormMail` after the link's transaction (never fails it; `mail` null → copy the link);
+  the list comes from `joiningReadyList`. Every action that kills a link — a new link without email, stop, discard,
+  submit — calls `joiningFormClosed` after its transaction (hiring's withdraw does it itself). Never send it
+  ourselves, to another address or with copies: hiring's outbox is the only sender.
 
 ## Do not
 

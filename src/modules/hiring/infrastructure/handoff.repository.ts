@@ -19,6 +19,7 @@ const HANDOFF = {
   lines: { orderBy: { position: 'asc' as const }, select: { label: true, amount: true } },
   application: {
     select: {
+      id: true,
       candidate: { select: { id: true, name: true, email: true, phone: true, experienceYears: true } },
       job: {
         select: {

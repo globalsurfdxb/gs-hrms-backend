@@ -258,6 +258,7 @@ export const MAIL_TRIGGERS = [
   'DOCS_NEEDS_CHANGES',
   'DOCS_VERIFIED',
   'MANUAL',
+  'JOINING_FORM',
 ] as const;
 
 export class ListMailQuery {

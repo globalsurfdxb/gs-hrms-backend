@@ -295,8 +295,8 @@ export const RULE_INFO: Readonly<Record<RuleKey, { label: string; when: string }
   HIRED: {
     label: 'Hired',
     when:
-      'Not sent at present, so this setting has no effect: the welcome email waits for onboarding, which does not ' +
-      'send emails yet',
+      'Not sent at present, so this setting has no effect: new joiners get the joining form email, which HR sends ' +
+      'from the onboarding case',
   },
   REJECTED: { label: 'Rejected', when: 'When a candidate is rejected' },
   INTERVIEW_SCHEDULED: { label: 'Interview scheduled', when: 'When an interview is scheduled' },
@@ -354,7 +354,8 @@ export const RECEIPT_FIELDS: ReadonlySet<string> = new Set([
 /** BR-HIR-038: warnings (never refusals) when a rule's template needs values that event does not have — interview
     fields outside interview events, offer fields outside "offer sent" / "hired" (frontend stage-emails page),
     documents fields outside the documents events, the feedback link outside the feedback request (the reminder points
-    to the earlier email: only a new link can be sent, and it is shown once). `{{feedback.notice}}` fits anywhere. */
+    to the earlier email: only a new link can be sent, and it is shown once), joining form fields in any rule (O2 B2:
+    only onboarding's joining form email has them). `{{feedback.notice}}` fits anywhere. */
 export function ruleWarnings(key: RuleKey, t: Pick<TemplateText, 'subject' | 'body'> | null): string[] {
   if (!t) return [];
   const used = fieldsIn(`${t.subject}\n${t.body}`);
@@ -374,6 +375,13 @@ export function ruleWarnings(key: RuleKey, t: Pick<TemplateText, 'subject' | 'bo
   if (key === 'APPLICATION_RECEIVED' && used.some((f) => !RECEIPT_FIELDS.has(f))) {
     out.push(
       'The careers page confirmation fills only the name, job, recruiter, company and careers page link — with any other field it is not sent.',
+    );
+  }
+  // Onboarding O2 B2: only the joining form email (from an onboarding case, never a stage rule) has these. The careers
+  // confirmation's own warning (below) already covers every field it cannot fill.
+  if (key !== 'APPLICATION_RECEIVED' && used.some((f) => f.startsWith('onboarding.'))) {
+    out.push(
+      'This template uses joining form details, which only the joining form email sent from onboarding has — they would be left empty.',
     );
   }
   if (!FEEDBACK_KEYS.has(key) && used.includes('feedback.linkLastDay')) {

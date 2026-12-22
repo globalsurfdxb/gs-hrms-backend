@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { mailDate } from '../../src/modules/hiring/domain/mail-values.js';
 import { createTestApp, ORIGIN } from '../app.js';
 import { hiringWorld, type Who } from '../hiring/hiring-fixtures.js';
 import { acceptedOffer, future, uaeIban } from './onboarding-fixtures.js';
@@ -83,6 +84,7 @@ describe('Onboarding joining form', () => {
     it('returns the link once; the case shows the form SENT and the history says so', async () => {
       const { c, res } = await caseWithLink();
       expect(res.linkUrl).toMatch(new RegExp(`^${ORIGIN}/onboarding/form/[A-Za-z0-9_-]{43}$`));
+      expect(res.mail).toBeNull(); // no email asked for: just the link
       expect(c.joiningForm).toMatchObject({
         status: 'SENT',
         dueDate: future(5),
@@ -342,6 +344,108 @@ describe('Onboarding joining form', () => {
         .expect(200);
       await open(token).expect(404);
       expect(await formRow(c.id)).toMatchObject({ status: 'REVOKED', answers: {} });
+    });
+  });
+
+  describe('the joining email (BR-ONB-024)', () => {
+    const message = (id: string) => w.prisma.mailMessage.findUniqueOrThrow({ where: { id } });
+    const emailLink = (who: Who, id: string, dueDate = future(5)) =>
+      post(who, `/${id}/joining-form`, { dueDate, email: true });
+
+    /** A case started from a freshly accepted offer, and that offer's candidate. */
+    async function offerCase() {
+      const offer = await acceptedOffer(w);
+      const c = (await post('hr', '', { offerId: offer.offerId }).expect(201)).body;
+      const { application } = await w.prisma.offer.findUniqueOrThrow({
+        where: { id: offer.offerId },
+        select: { application: { select: { id: true, candidate: { select: { id: true, email: true } } } } },
+      });
+      return { c, offer, applicationId: application.id, candidate: application.candidate };
+    }
+
+    it('makes a Joining form draft for the candidate alone: link masked, dates and list filled; HR sends it', async () => {
+      const { c, applicationId, candidate } = await offerCase();
+      const res = (await emailLink('hr', c.id).expect(201)).body;
+      expect(res.mail).toMatchObject({ id: expect.any(String), key: 'JOINING_FORM', status: 'DRAFT' });
+      expect(res.mail.missing.filter((f: string) => f.startsWith('onboarding.') || f.startsWith('offer.'))).toEqual([]);
+      const m = await message(res.mail.id);
+      expect(m).toMatchObject({
+        trigger: 'JOINING_FORM',
+        templateId: 'tpl-joining',
+        applicationId,
+        toAddress: candidate.email,
+        cc: [],
+        bcc: [],
+      });
+      expect(m.body).toContain('[joining form link]');
+      expect(m.body).not.toContain(tokenOf(res.linkUrl));
+      expect(m.linksCipher).not.toBeNull();
+      expect(m.body).toContain(mailDate(future(5)));
+      expect(m.body).toContain(mailDate(future(20))); // the offer's joining date
+      expect(m.body).toMatch(/- Your bank account details: bank name and IBAN/); // a Dubai case
+      expect(m.body).not.toMatch(/photo|certificate/i);
+      // Logged in the candidate's emails, where the hiring screens open it.
+      const emails = (await w.as.hr.get(`/api/hiring/candidates/${candidate.id}/emails`).expect(200)).body.items;
+      expect(emails.map((e: { id: string }) => e.id)).toContain(m.id);
+
+      // HR sends the draft (filling anything the template could not); the link goes out, never stays stored.
+      const body = m.body.replace(/\{\{[^}]+\}\}/g, 'HR');
+      const subject = m.subject.replace(/\{\{[^}]+\}\}/g, 'HR');
+      const sent = (
+        await w.as.hr
+          .post(`/api/hiring/mail/messages/${m.id}/send`)
+          .set('Origin', ORIGIN)
+          .send({ updatedAt: m.updatedAt.toISOString(), subject, body })
+          .expect(200)
+      ).body;
+      expect(['QUEUED', 'SENT', 'FAILED']).toContain(sent.status);
+    });
+
+    it('a new link skips the waiting email, with or without a new one', async () => {
+      const { c } = await offerCase();
+      const first = (await emailLink('hr', c.id).expect(201)).body.mail;
+      const second = (await emailLink('hr', c.id, future(6)).expect(201)).body.mail;
+      expect(await message(first.id)).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: 'mail.superseded',
+        linksCipher: null,
+      });
+      expect(second).toMatchObject({ status: 'DRAFT' });
+      const plain = (await makeLink('hr', c.id, future(7)).expect(201)).body;
+      expect(plain.mail).toBeNull();
+      expect(await message(second.id)).toMatchObject({ status: 'SKIPPED', errorCode: 'mail.superseded' });
+    });
+
+    it('stopping the link, discarding the case or withdrawing the acceptance skips the waiting email', async () => {
+      const stopped = await offerCase();
+      const a = (await emailLink('hr', stopped.c.id).expect(201)).body.mail;
+      await post('hr', `/${stopped.c.id}/joining-form/revoke`).expect(200);
+      expect(await message(a.id)).toMatchObject({ status: 'SKIPPED', errorCode: 'mail.superseded' });
+
+      const discarded = await offerCase();
+      const b = (await emailLink('hr', discarded.c.id).expect(201)).body;
+      await w.as.hr
+        .delete(`${base}/${discarded.c.id}?updatedAt=${encodeURIComponent(b.onboarding.updatedAt)}`)
+        .set('Origin', ORIGIN)
+        .expect(204);
+      expect(await message(b.mail.id)).toMatchObject({ status: 'SKIPPED', errorCode: 'mail.superseded' });
+
+      const withdrawn = await offerCase();
+      const d = (await emailLink('hr', withdrawn.c.id).expect(201)).body.mail;
+      await w
+        .send('hr', 'post', `/offers/${withdrawn.offer.offerId}/withdraw-acceptance`, { reason: 'Counter-offer' })
+        .expect(200);
+      expect(await message(d.id)).toMatchObject({ status: 'SKIPPED', errorCode: 'mail.superseded' });
+    });
+
+    it('a case started by hand cannot email the form: 400, and no link is made', async () => {
+      const c = await byHand('Noor Haddad');
+      expect((await emailLink('hr', c.id).expect(400)).body.code).toBe('joining_form.email_needs_offer');
+      expect(await w.prisma.joiningForm.findUnique({ where: { onboardingId: c.id } })).toBeNull();
+      // email must be a boolean (whitelisted DTO).
+      expect(
+        (await post('hr', `/${c.id}/joining-form`, { dueDate: future(5), email: 'yes' }).expect(400)).body.code,
+      ).toBe('request.invalid');
     });
   });
 });

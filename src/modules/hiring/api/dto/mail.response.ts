@@ -138,7 +138,8 @@ export class MailMessageListResponse {
 export class StageMailResponse {
   @ApiProperty({ example: '0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10', description: 'GET /hiring/mail/messages/:id' })
   id: string;
-  @ApiProperty({ enum: RULE_KEYS }) key: string;
+  @ApiProperty({ enum: [...RULE_KEYS, 'JOINING_FORM'], description: 'The rule, or JOINING_FORM (onboarding O2 B2)' })
+  key: string;
   @ApiProperty({ enum: MAIL_STATUSES }) status: string;
   @ApiProperty({ type: [String], description: 'Fields it could not fill — HR writes them before sending' })
   missing: string[];

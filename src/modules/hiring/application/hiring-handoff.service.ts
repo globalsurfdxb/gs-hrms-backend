@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { AuditActor } from '../../../core/audit/audit.service.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { HandoffRepository } from '../infrastructure/handoff.repository.js';
+import { MailOutboxService } from './mail-outbox.service.js';
 
 /** Called inside the transaction that withdraws an acceptance (BR-HIR-013 / BR-ONB-009), so a module that started
     work from the offer (onboarding) undoes it atomically — without hiring importing that module. */
@@ -18,6 +19,8 @@ export type AcceptanceWithdrawnListener = (
 
 export interface HandoffOffer {
   offerId: string;
+  /** The application the offer belongs to (its candidate's mail log). */
+  applicationId: string;
   code: string;
   status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
   /** Set once onboarding links the employee (O1b). */
@@ -36,6 +39,14 @@ export interface HandoffOffer {
   candidate: { id: string; name: string; email: string; phone: string; experienceYears: string };
   /** The offer's lines as written in the offer (yearly for INR offers, monthly for AED — frontend convention). */
   lines: { label: string; amount: string }[];
+}
+
+/** Onboarding O2 B2: the joining form email onboarding asked for — a draft for HR to send, edit or skip (the
+    `StageMail` the hiring screens open). */
+export interface JoiningFormMail {
+  id: string;
+  status: 'DRAFT' | 'QUEUED' | 'SENT' | 'FAILED' | 'SKIPPED';
+  missing: string[];
 }
 
 /** Step 5a-ii PR 4 (Q19): what was collected before the offer letter. Files are never copied: onboarding links the
@@ -87,6 +98,7 @@ const toHandoff = (o: Row): HandoffOffer => {
   const c = o.application.candidate;
   return {
     offerId: o.id,
+    applicationId: o.application.id,
     code: o.code,
     status: o.status,
     employeeId: o.employeeId,
@@ -114,9 +126,13 @@ const toHandoff = (o: Row): HandoffOffer => {
 
 @Injectable()
 export class HiringHandoffService {
+  private readonly log = new Logger(HiringHandoffService.name);
   private readonly withdrawnListeners: AcceptanceWithdrawnListener[] = [];
 
-  constructor(private readonly handoff: HandoffRepository) {}
+  constructor(
+    private readonly handoff: HandoffRepository,
+    private readonly outbox: MailOutboxService,
+  ) {}
 
   /** One offer for onboarding, whatever its status (the caller checks it is ACCEPTED and not linked); null if none. */
   async offer(offerId: string): Promise<HandoffOffer | null> {
@@ -143,6 +159,35 @@ export class HiringHandoffService {
   async preOfferDocuments(offerId: string, tx?: Prisma.TransactionClient): Promise<PreOfferDocuments | null> {
     const r = (await this.handoff.preOffer(offerId, tx))?.application.docRequest;
     return r ? toPreOffer(r) : null;
+  }
+
+  /** O2 B2 (BR-ONB-024): the joining form email for an ACCEPTED offer's candidate, after onboarding made a new link —
+      a draft in the candidate's mail log, from "Joining form". Never fails the caller: null when there is no such
+      offer or the email could not be made. */
+  async joiningFormMail(
+    offerId: string,
+    form: { link: string; dueDate: string; documents: string },
+    actor: AuditActor,
+  ): Promise<JoiningFormMail | null> {
+    try {
+      const o = await this.handoff.offer(offerId);
+      if (o?.status !== 'ACCEPTED') return null;
+      const m = await this.outbox.joiningForm({ applicationId: o.application.id, actor, ...form });
+      return m ? { id: m.id, status: m.status as JoiningFormMail['status'], missing: m.missing } : null;
+    } catch (err) {
+      this.log.error({ error: (err as Error)?.name ?? 'Error', offerId }, 'Joining form email could not be made');
+      return null;
+    }
+  }
+
+  /** O2 B2: the joining form link stopped working — a joining email still waiting is skipped. Never fails the caller. */
+  async joiningFormClosed(offerId: string, actor: AuditActor): Promise<void> {
+    try {
+      const o = await this.handoff.offer(offerId);
+      if (o) await this.outbox.joiningLinkClosed(o.application.id, actor);
+    } catch (err) {
+      this.log.error({ error: (err as Error)?.name ?? 'Error', offerId }, 'Waiting joining form emails not skipped');
+    }
   }
 
   /** Onboarding registers here (at start-up) to discard its draft when the candidate backs out. */

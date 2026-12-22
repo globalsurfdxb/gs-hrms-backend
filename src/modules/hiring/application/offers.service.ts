@@ -440,6 +440,8 @@ export class OffersService {
       },
       actor,
     );
+    // BR-ONB-024: the joining form link died with the case — a joining email still waiting would carry it.
+    await this.mail.joiningLinkClosed(saved.application.id, actor);
     return this.detail(saved, scope, user);
   }
 

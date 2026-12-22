@@ -24,6 +24,7 @@ import {
   importedSections,
   importIntoDraft,
   joinerProblems,
+  joiningReadyList,
   lastDayOf,
   linkOpen,
   withLocalPhones,
@@ -106,10 +107,18 @@ export class JoiningFormService {
     const c = await this.found(id);
     assertEditable(c.status);
     assertNewLinkAllowed(c.joiningForm?.status ?? null);
+    // BR-ONB-024: the email goes to the candidate on file in hiring — a case started by hand has none.
+    if (dto.email && !c.offerId) {
+      throw new AppError(
+        'joining_form.email_needs_offer',
+        'Only a case started from an accepted offer can email the joining form. Copy the link and share it instead.',
+      );
+    }
     const loc = await this.locations.get(c.locationId);
     const joining = c.joiningDate ? dayOf(c.joiningDate) : null;
     checkDueDate(dto.dueDate, todayIn(loc.timezone), joining);
     const token = newLinkToken();
+    const actor = actorOf(user);
     await this.forms.makeLink(
       c.id,
       {
@@ -118,11 +127,24 @@ export class JoiningFormService {
         lastDay: lastDayOf(dto.dueDate, joining),
         seed: seedOf(c),
       },
-      actorOf(user),
+      actor,
     );
+    const linkUrl = joiningFormUrl(this.config.get('APP_ORIGIN', { infer: true }), token);
+    // After the link's transaction, like every hiring email: it never fails the link (null → HR copies it). A new
+    // email skips a waiting one first; a new link without one still skips it — it carries the old, dead link.
+    const mail =
+      dto.email && c.offerId
+        ? await this.hiring.joiningFormMail(
+            c.offerId,
+            { link: linkUrl, dueDate: dto.dueDate, documents: joiningReadyList(loc.template as Template) },
+            actor,
+          )
+        : null;
+    if (!dto.email && c.offerId && c.joiningForm) await this.hiring.joiningFormClosed(c.offerId, actor);
     return {
-      linkUrl: joiningFormUrl(this.config.get('APP_ORIGIN', { infer: true }), token),
+      linkUrl,
       onboarding: await this.onboarding.get(id, user),
+      mail: mail && { id: mail.id, key: 'JOINING_FORM', status: mail.status, missing: mail.missing },
     };
   }
 
@@ -131,7 +153,10 @@ export class JoiningFormService {
     const c = await this.found(id);
     assertEditable(c.status);
     assertRevocable(c.joiningForm?.status ?? null);
-    await this.forms.revoke(id, actorOf(user));
+    const actor = actorOf(user);
+    await this.forms.revoke(id, actor);
+    // BR-ONB-024: a joining email still waiting would carry the stopped link.
+    if (c.offerId) await this.hiring.joiningFormClosed(c.offerId, actor);
     return this.onboarding.get(id, user);
   }
 

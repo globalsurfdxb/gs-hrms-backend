@@ -879,6 +879,8 @@ enum MailTrigger {
   MANUAL
   /// Kept in step with mail_rule_key (B2c). No message has it: the careers page confirmation is not kept in this log.
   APPLICATION_RECEIVED
+  /// Onboarding O2 B2: the joining form email, asked for by HR from an onboarding case. Not a stage rule: always a draft.
+  JOINING_FORM
 
   @@map("mail_trigger")
 }

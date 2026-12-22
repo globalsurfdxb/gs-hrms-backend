@@ -132,6 +132,30 @@ describe('BR-HIR-064 candidate feedback values', () => {
   });
 });
 
+describe('BR-ONB-024 joining form email values', () => {
+  it('fills the complete-by day, the list and the link onboarding passed in', () => {
+    const v = mailValues({
+      ...base,
+      onboarding: { dueDate: '2027-01-05', documents: '- Passport\n- Bank details' },
+      links: { onboarding: 'https://hrms.example.com/onboarding/form/abc' },
+    });
+    expect(v).toMatchObject({
+      'onboarding.dueDate': '5 Jan 2027',
+      'onboarding.documents': '- Passport\n- Bank details',
+      'onboarding.link': 'https://hrms.example.com/onboarding/form/abc',
+    });
+  });
+
+  it('leaves them empty without the joining form, and an empty list unfilled', () => {
+    const none = mailValues(base);
+    expect(none['onboarding.dueDate']).toBeUndefined();
+    expect(none['onboarding.link']).toBeUndefined();
+    expect(
+      mailValues({ ...base, onboarding: { dueDate: '2027-01-05', documents: ' ' } })['onboarding.documents'],
+    ).toBeUndefined();
+  });
+});
+
 describe('BR-HIR-074 a waiting email follows a recruiter change', () => {
   const mail = (body: string, subject = 'You are shortlisted', missing: string[] = []) => ({ subject, body, missing });
   const signed = (name: string) =>

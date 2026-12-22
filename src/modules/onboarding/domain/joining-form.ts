@@ -103,6 +103,28 @@ export function lastDayOf(due: string, joiningDate: string | null): string {
   return joiningDate < latest ? (joiningDate < due ? due : joiningDate) : latest;
 }
 
+/** BR-ONB-024: `{{onboarding.documents}}` in the joining form email — what to have at hand for the form as built: typed
+    details only, so no photo or certificates until the form takes uploads (the frontend's list asks for both). */
+export function joiningReadyList(template: Template): string {
+  const lines =
+    template === 'INDIA'
+      ? [
+          'Your PAN card and Aadhaar card (the numbers, and your name as printed on each)',
+          'Your passport, if you have one (number and expiry date)',
+          'Your bank account details: account number, IFSC code and branch',
+          'Your UAN, if you are already enrolled in PF',
+          'Two emergency contacts (name, relationship and mobile number)',
+          'Where you studied and the companies you worked for, with the dates',
+        ]
+      : [
+          'Your passport (number and expiry date), and your Emirates ID if you have one',
+          'Your bank account details: bank name and IBAN',
+          'Two emergency contacts (name, relationship and mobile number)',
+          'Where you studied and the companies you worked for, with the dates',
+        ];
+  return lines.map((l) => `- ${l}`).join('\n');
+}
+
 /** BR-ONB-003: whether the link opens at all (one 404 for every other case). */
 export function linkOpen(
   form: { status: FormStatus; lastDay: string },

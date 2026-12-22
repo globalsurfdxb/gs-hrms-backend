@@ -5,7 +5,8 @@ import { FEEDBACK_NOTICE, type MailValues } from './mail-templates.js';
    loads the application and passes what it found. Differences from the frontend, fixed 2026-12-04:
    - `{{recruiter.name}}` is the job's recruiter, not whoever pressed the button (J);
    - links are built by the server from APP_ORIGIN, never from the browser;
-   - private links (offer, documents, joining form) are only filled when the event that issued them passes them in. */
+   - private links (offer, documents, joining form) are only filled when the event that issued them passes them in;
+   - the joining form's due date and list come from onboarding, which owns the form (O2 B2). */
 
 export interface MailContextData {
   candidate: { name: string };
@@ -28,6 +29,8 @@ export interface MailContextData {
   feedback?: { asks: boolean; linkLastDay: string | null } | null;
   /** Private links issued by the event (offer link when an offer is sent, …). */
   links?: { offer?: string; docs?: string; onboarding?: string; feedback?: string };
+  /** The joining form email (onboarding O2 B2): complete-by day (location calendar) and what to have ready. */
+  onboarding?: { dueDate: string; documents: string } | null;
 }
 
 export interface MailDocsData {
@@ -113,6 +116,10 @@ export function mailValues(c: MailContextData): MailValues {
   if (c.links?.offer) v['offer.link'] = c.links.offer;
   if (c.links?.docs) v['docs.link'] = c.links.docs;
   if (c.links?.onboarding) v['onboarding.link'] = c.links.onboarding;
+  if (c.onboarding) {
+    v['onboarding.dueDate'] = mailDate(c.onboarding.dueDate);
+    v['onboarding.documents'] = c.onboarding.documents.trim() || undefined;
+  }
   return v;
 }
 

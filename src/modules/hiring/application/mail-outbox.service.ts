@@ -54,6 +54,8 @@ const SUPERSEDES: Partial<Record<RuleKey, RuleKey[]>> = {
 const FEEDBACK_KEYS: RuleKey[] = ['FEEDBACK_REQUESTED', 'FEEDBACK_REMINDER'];
 /** Documents emails that carry the documents link. */
 const DOCS_LINK_KEYS: RuleKey[] = ['DOCS_REQUESTED', 'DOCS_NEEDS_CHANGES'];
+/** The built-in the joining form email is made from (onboarding O2 B2) — HR may edit its text, never delete it. */
+const JOINING_TEMPLATE = 'tpl-joining';
 /** Errors no retry can fix. */
 const PERMANENT = new Set(['mail.not_configured', 'mail.no_recipient']);
 
@@ -69,6 +71,17 @@ export interface RuleMailRequest {
   links?: MailContextData['links'];
   /** A candidate feedback email (Q28 B4): its request and that link's last day (location calendar). */
   feedback?: { requestId: string; linkLastDay: string };
+}
+
+/** Onboarding O2 B2 (BR-ONB-024): the joining form email for the application an accepted offer belongs to. */
+export interface JoiningMailRequest {
+  applicationId: string;
+  actor: AuditActor;
+  /** The new link — sealed on the message, masked as `[joining form link]` in its text. */
+  link: string;
+  /** Complete by (location calendar day) and what to have ready, from onboarding. */
+  dueDate: string;
+  documents: string;
 }
 
 @Injectable()
@@ -248,6 +261,59 @@ export class MailOutboxService implements OnModuleInit {
         'Stage email could not be made',
       );
       return null;
+    }
+  }
+
+  /** Onboarding O2 B2 (BR-ONB-024): HR asked for the joining form email while making a new link. Not a stage rule:
+      always a DRAFT from "Joining form" (`tpl-joining`, as HR last edited it) for HR to send, edit or skip, to the
+      candidate's address alone (a private link — no copies). A waiting one with the old link is skipped first. Called
+      after the link's transaction; never fails it — null when the email could not be made. */
+  async joiningForm(req: JoiningMailRequest): Promise<StageMailResponse | null> {
+    try {
+      await this.mail.supersede(req.applicationId, ['JOINING_FORM'], req.actor);
+      const row = await this.mail.template(JOINING_TEMPLATE);
+      const ctx = await this.mail.context(req.applicationId);
+      // An accepted offer's candidate is never removed (Q10 removes only ended applications' candidates).
+      if (!row || !ctx) return null;
+      const t = effective(row);
+      const settings = await this.templates.senderSettings();
+      const data = { ...contextData(ctx, { links: { onboarding: req.link } }), onboarding: req };
+      const r = renderMail(t, mailValues(data), settings.signature);
+      const saved = await this.mail.createMessage(
+        {
+          candidateId: ctx.candidate.id,
+          applicationId: ctx.id,
+          templateId: t.id,
+          templateName: t.name,
+          trigger: 'JOINING_FORM',
+          status: 'DRAFT',
+          fromName: settings.fromName,
+          fromAddress: settings.fromAddress,
+          toName: ctx.candidate.name,
+          toAddress: ctx.candidate.email,
+          cc: [],
+          bcc: [],
+          subject: r.subject,
+          body: r.body,
+          missing: r.missing,
+          linksCipher: this.sealLinks(r.links),
+        },
+        req.actor,
+      );
+      return { id: saved.id, key: 'JOINING_FORM', status: saved.status, missing: saved.missing };
+    } catch (err) {
+      this.log.error({ ...errorInfo(err), applicationId: req.applicationId }, 'Joining form email could not be made');
+      return null;
+    }
+  }
+
+  /** The joining form link stopped working (stopped, case discarded or submitted, acceptance withdrawn): a joining
+      email still waiting would carry a dead link. Called after the action's transaction; never fails it. */
+  async joiningLinkClosed(applicationId: string, actor: AuditActor): Promise<void> {
+    try {
+      await this.mail.supersede(applicationId, ['JOINING_FORM'], actor);
+    } catch (err) {
+      this.log.error({ ...errorInfo(err), applicationId }, 'Waiting joining form emails could not be skipped');
     }
   }
 
