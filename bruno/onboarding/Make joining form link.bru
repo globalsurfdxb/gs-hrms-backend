@@ -1,0 +1,49 @@
+meta {
+  name: Make joining form link
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/joining-form
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "dueDate": "2027-01-05"
+  }
+}
+
+script:post-response {
+  // The link is shown only in this response; keep its token for the "Onboarding · Joining form (joiner)" requests.
+  if (res.status === 201 && res.body.linkUrl) {
+    bru.setVar("joiningToken", res.body.linkUrl.split("/onboarding/form/")[1]);
+    bru.setEnvVar("onboardingUpdatedAt", res.body.onboarding.updatedAt);
+  }
+}
+
+docs {
+  Needs Onboarding → Edit and Identity & bank → View (the page shows the joiner's identity and bank answers — 403
+  onboarding.identity_bank_required); the case DRAFT or SENT_BACK (409 onboarding.not_editable). Run "Start
+  onboarding" first.
+  The joiner fills in their own personal, identity, bank, emergency, education, experience and family details on
+  the link without signing in (O2). `dueDate` is today or later in the work location and never after the joining
+  date (400 joining_form.due_date) — change it to a valid day before running. The link works until the due date
+  + 7 days, at most the joining date (`onboarding.joiningForm.lastDay`). Running it again makes a new link: the old
+  one stops working, the answers stay. 409 joining_form.submitted once the joiner has submitted.
+  `linkUrl` is returned only here (only its hash is kept); the token is saved as `joiningToken`.
+}
+
+tests {
+  test("link made (201) — the case shows the form", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.linkUrl).to.match(/\/onboarding\/form\/[A-Za-z0-9_-]{43}$/);
+    expect(["SENT", "OPENED"]).to.include(res.body.onboarding.joiningForm.status);
+  });
+}

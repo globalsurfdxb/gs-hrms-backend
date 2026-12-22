@@ -249,8 +249,14 @@ export function assertNotOwnSubmission(submittedById: string | null, deciderId: 
   }
 }
 
-/** Events that put data into the case: a save, and adding or removing a document (O3). */
-export const EDITING_ACTIONS: ReadonlySet<string> = new Set(['saved', 'document_added', 'document_removed']);
+/** Events that put data into the case: a save, adding or removing a document (O3), and filling the case from the
+    joiner's submitted form (O2, BR-ONB-023 — whoever imports puts that data in). */
+export const EDITING_ACTIONS: ReadonlySet<string> = new Set([
+  'saved',
+  'document_added',
+  'document_removed',
+  'joining_form_imported',
+]);
 
 /** The people who put data into the case: everyone with a save or a document change on it. */
 export const editorsOf = (events: readonly { action: string; actorId: string | null }[]): Set<string> =>

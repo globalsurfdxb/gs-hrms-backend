@@ -1,0 +1,34 @@
+meta {
+  name: Open joining form
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/public/joining-form
+  body: none
+  auth: none
+}
+
+headers {
+  X-Joining-Token: {{joiningToken}}
+}
+
+docs {
+  Public — run "Onboarding → Make joining form link" first: it saves the link token as `joiningToken`. No sign-in is
+  needed (run "zz-session → Sign out" to try it as the joiner). Unknown, replaced, stopped or closed link, or past
+  its last day: 404 joining_form.invalid.
+  The joiner's name, company, job title, joining and complete-by dates, the work location (it decides which
+  identity and bank fields are asked) and the answers saved so far. Secrets are never sent back — `saved` says
+  which hold a value. Once submitted: status SUBMITTED, no answers. Every open is audited; the first marks it OPENED.
+}
+
+tests {
+  test("joining form (200) — or 404 for an invalid link", function () {
+    expect([200, 404]).to.include(res.status);
+    if (res.status === 200) {
+      expect(["OPEN", "SUBMITTED"]).to.include(res.body.status);
+      expect(res.body.saved).to.have.property("passportNumber");
+    }
+  });
+}

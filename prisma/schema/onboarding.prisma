@@ -52,10 +52,57 @@ model Onboarding {
   createdBy     Employee             @relation("OnboardingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   events        OnboardingEvent[]
   documents     OnboardingDocument[]
+  joiningForm   JoiningForm?
 
   @@index([status])
   @@index([locationId])
   @@map("onboardings")
+}
+
+enum JoiningFormStatus {
+  /// The link is made (and shared); the joiner has not opened it yet.
+  SENT
+  /// The joiner opened the link at least once.
+  OPENED
+  /// The joiner submitted: the answers no longer change.
+  SUBMITTED
+  /// HR stopped the link, or the case was discarded (the candidate backed out).
+  REVOKED
+
+  @@map("joining_form_status")
+}
+
+/// The joiner's own form (O2, BR-ONB-002/003/004): one per case. A private link — 256-bit token, only its SHA-256
+/// stored — lets the new joiner fill in their personal, identity, bank, emergency, education, experience and family
+/// details without signing in; HR copies the submitted answers into the case (import). A new link replaces the old one
+/// and keeps the answers. Identity and bank numbers in `answers` are FieldCipher output, never plain (rule 10).
+model JoiningForm {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  onboardingId String            @unique @map("onboarding_id") @db.Uuid
+  /// SHA-256 of the current link's token (base64url). Replaced by every new link.
+  tokenHash    String            @unique @map("token_hash") @db.VarChar(64)
+  status       JoiningFormStatus @default(SENT)
+  /// "Please complete by" (BR-ONB-004): today or later, not after the joining date.
+  dueDate      DateTime          @map("due_date") @db.Date
+  /// The link works until the end of this day in the work location (D9: due date + 7, at most the joining date).
+  lastDay      DateTime          @map("last_day") @db.Date
+  /// The joiner's answers by section (personal, identity, bank, emergency, education, experience, family, declared).
+  answers      Json              @default("{}")
+  sentById     String            @map("sent_by_id") @db.Uuid
+  sentAt       DateTime          @map("sent_at") @db.Timestamptz(3)
+  openedAt     DateTime?         @map("opened_at") @db.Timestamptz(3)
+  /// The joiner's last save.
+  savedAt      DateTime?         @map("saved_at") @db.Timestamptz(3)
+  submittedAt  DateTime?         @map("submitted_at") @db.Timestamptz(3)
+  importedAt   DateTime?         @map("imported_at") @db.Timestamptz(3)
+  revokedAt    DateTime?         @map("revoked_at") @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  onboarding Onboarding @relation(fields: [onboardingId], references: [id], onDelete: Restrict)
+  sentBy     Employee   @relation("JoiningFormSentBy", fields: [sentById], references: [id], onDelete: Restrict)
+
+  @@map("joining_forms")
 }
 
 /// The case's history (drawer): started, saved (which steps), discarded, submitted, approved, sent back… Append-only

@@ -4,7 +4,8 @@ Spec: `docs/modules/onboarding-offboarding.md` (Part A) and `docs/ONBOARDING_PLA
 Frontend sources: `app/onboarding/**`, `lib/onboardingStore.ts`, `lib/access.ts` (`employee:ops:onboarding`).
 
 Built: **O1a**, the case and its drafts (start, save, preview, discard, list, tiles); **O1b**, submit, approve,
-send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026-12-08).
+send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026-12-08); **O2 B1**, the joining form
+(link, the joiner's page API, filling the case from it — 2026-12-22; the email is B2, uploads on the form later).
 
 ## Rules specific to this module
 
@@ -46,9 +47,23 @@ send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026
   uses others (`POST …/documents/:slot/pre-offer`) — a link to hiring's PREOFFER_DOCUMENT file, never a copy. Never
   delete one: removing it from a slot, a discard (`unlinkPreOffer`, in the discard transaction) and the purge only
   unlink it (`removeOwn`). Submit gives every verified pre-offer file to the employee.
+- Joining form (O2, `domain/joining-form.ts`, `application/joining-form.service.ts`,
+  `infrastructure/joining-forms.repository.ts`, `api/joining-form.controller.ts`, public
+  `api/joining-form-link.controller.ts`): one `joining_forms` row per case. The token (`shared/security/link-token.ts`)
+  travels in `X-Joining-Token`; only its SHA-256 is stored and the link is returned once; a new link overwrites the
+  hash and keeps the answers (BR-ONB-002). Every dead link — replaced, REVOKED, past `lastDay`, case not DRAFT /
+  SENT_BACK — is the same 404 `joining_form.invalid` (`linkOpen`). Every joiner write locks the form row and checks
+  the token hash and the link again (`stillOpen`). Secrets are sealed like the wizard's (`mergeSecrets`) and never go
+  back to the public page, not even masked; a submitted form shows no answers. Audit as "Joiner (joining form)" with
+  the IP, section names only. Discard, withdraw and approval close the form in their own transaction
+  (`closeJoiningForm`). Making a link needs Identity & bank → View (whoever holds it sees those answers on the page,
+  all but the numbers); import (BR-ONB-023) needs Identity & bank → Edit, is guarded by `updatedAt` and counts as
+  editing (`EDITING_ACTIONS`). The UAE IBAN rule comes from `EmployeesOnboardingWriter.ibanOk`.
 
 ## Do not
 
 - Discard a case after submit — that goes through Offboarding (D14).
 - Put draft answers in audit `before`/`after` or event notes — nor file names (ids, slots and sizes only).
 - Serve a document as a storage link, or without the slot's `needs` check.
+- Put the joining form token in a URL path, a log or an audit row, or send a joining form secret back to the public
+  page.

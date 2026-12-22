@@ -1,0 +1,41 @@
+meta {
+  name: Fill case from joining form
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/joining-form/import
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "updatedAt": "{{onboardingUpdatedAt}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setEnvVar("onboardingUpdatedAt", res.body.updatedAt);
+}
+
+docs {
+  Needs Onboarding → Edit and Identity & bank → Edit (403 onboarding.identity_bank_required); the case DRAFT or
+  SENT_BACK. Only once the joiner has submitted (409 joining_form.not_submitted) — run "Onboarding · Joining form
+  (joiner) → Submit joining form" first. What the joiner gave replaces the case's values, what they left empty keeps
+  them; their rows replace the case's when they gave any. Employment, salary and documents never change. Send the
+  updatedAt you read (409 onboarding.changed). The importer counts as an editor: they may not approve (BR-ONB-014).
+}
+
+tests {
+  test("case filled (200)", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.joiningForm.importedAt).to.be.a("string");
+    expect(res.body.history.at(-1).action).to.equal("joining_form_imported");
+  });
+}

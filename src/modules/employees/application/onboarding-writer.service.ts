@@ -9,7 +9,7 @@ import {
   salaryLines,
   type NewEmployee,
 } from '../domain/new-employee.rules.js';
-import { SECRET_FIELDS, type SecretField } from '../domain/identity-bank.rules.js';
+import { ibanOk, SECRET_FIELDS, type SecretField } from '../domain/identity-bank.rules.js';
 import type { ProfileProblem } from '../domain/profile.rules.js';
 import { fromMinor } from '../domain/salary.rules.js';
 import { EmploymentRepository } from '../infrastructure/employment.repository.js';
@@ -73,6 +73,12 @@ export class EmployeesOnboardingWriter {
         employeeId,
       },
     );
+  }
+
+  /** The UAE IBAN rule (AE + 21 digits, mod-97) the employee pages apply — for onboarding's joining form (O2), which
+      checks the joiner's answers before they reach a case. */
+  ibanOk(iban: string): boolean {
+    return ibanOk(iban);
   }
 
   /** The built-in Employee role (what a joiner has until approval, D6). */
