@@ -103,6 +103,7 @@
   "overrides": {
     "multer": "2.5.0",
     "effect": "3.22.5",
+    "mysql2": "3.27.0",
     "@azure/identity": {
       "@azure/msal-node": "$@azure/msal-node"
     },
