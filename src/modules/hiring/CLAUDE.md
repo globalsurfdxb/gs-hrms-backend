@@ -186,6 +186,9 @@ Before each step, check the frontend for changes since the commit noted in the s
   `MailOutboxService.forEvent` **after** its transaction commits (ASK → DRAFT in the outbox, AUTO → queued, a missing
   field → DRAFT) and returns it as `mail`; it never fails the action. Which actions email: `stageMailKey`, interview
   scheduled / rescheduled, offer sent (BR-HIR-043), the pre-offer documents actions (5a-ii PR 3); a new or withdrawn offer link skips the waiting offer emails.
+  The joining form email (onboarding O2 B2, BR-ONB-024) is not a stage rule: onboarding asks through
+  `HiringHandoffService.joiningFormMail` → `MailOutboxService.joiningForm`, always a DRAFT from `tpl-joining`
+  (trigger `JOINING_FORM`) to the candidate alone; `joiningFormClosed` and withdraw acceptance skip a waiting one.
   Delivery is the `hiring.mail.send` job (idempotent, keyed by message id). Templates, stage emails and
   settings: Operations → Settings (Q3); the log: full access; a candidate's emails, outbox, compose, send,
   skip: candidates permission, scoped through the application. Never log or audit a body.

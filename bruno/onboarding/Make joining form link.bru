@@ -16,7 +16,8 @@ headers {
 
 body:json {
   {
-    "dueDate": "2027-01-05"
+    "dueDate": "2027-01-05",
+    "email": false
   }
 }
 
@@ -26,6 +27,8 @@ script:post-response {
     bru.setVar("joiningToken", res.body.linkUrl.split("/onboarding/form/")[1]);
     bru.setEnvVar("onboardingUpdatedAt", res.body.onboarding.updatedAt);
   }
+  // The joining email's draft, for "Get email" / "Send waiting email" (Hiring · Candidate email).
+  if (res.status === 201 && res.body.mail) bru.setEnvVar("mailId", res.body.mail.id);
 }
 
 docs {
@@ -38,6 +41,12 @@ docs {
   + 7 days, at most the joining date (`onboarding.joiningForm.lastDay`). Running it again makes a new link: the old
   one stops working, the answers stay. 409 joining_form.submitted once the joiner has submitted.
   `linkUrl` is returned only here (only its hash is kept); the token is saved as `joiningToken`.
+  `"email": true` (O2 B2, BR-ONB-024) also makes the joining form email: a DRAFT from the "Joining form" template
+  (Operations → Email templates) to the candidate's email on file — one address, no CC (a private link) — returned
+  as `mail` (saved as `mailId`); send, edit or skip it with the hiring mail requests (Hiring · Candidate email, "Send waiting email"). Only for a case started from an
+  offer (400 joining_form.email_needs_offer). A new link, stopping the link, discarding or submitting the case and
+  withdrawing the acceptance skip a joining email still waiting. `mail` is null without `email`, or when the
+  email could not be made (the link still works: copy it).
 }
 
 tests {
@@ -45,5 +54,9 @@ tests {
     expect(res.status).to.equal(201);
     expect(res.body.linkUrl).to.match(/\/onboarding\/form\/[A-Za-z0-9_-]{43}$/);
     expect(["SENT", "OPENED"]).to.include(res.body.onboarding.joiningForm.status);
+  });
+  test("an email only when asked for — a draft for HR", function () {
+    if (req.getBody().email) expect(res.body.mail).to.include({ key: "JOINING_FORM", status: "DRAFT" });
+    else expect(res.body.mail).to.equal(null);
   });
 }

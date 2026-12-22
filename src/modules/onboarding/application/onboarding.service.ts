@@ -319,8 +319,11 @@ export class OnboardingService implements OnModuleInit {
       );
     }
     stale(before, q.updatedAt);
-    await this.cases.discard(before, null, actorOf(user));
+    const actor = actorOf(user);
+    await this.cases.discard(before, null, actor);
     if (before.documents.length) await this.documents.purgeSoon();
+    // BR-ONB-024: the joining form link died with the case — a joining email still waiting would carry it.
+    if (before.offerId && before.joiningForm) await this.hiring.joiningFormClosed(before.offerId, actor);
   }
 
   /** BR-ONB-010/011/012/015: every step checked; the employee (ONBOARDING, role Employee, GS-NNN) is created with
@@ -346,6 +349,8 @@ export class OnboardingService implements OnModuleInit {
       (tx, employeeId, fileIds) => this.documents.adopt(tx, employeeId, [...new Set([...fileIds, ...preOffer])], actor),
       actor,
     );
+    // BR-ONB-024: a submitted case closes the joining form link (BR-ONB-003) — skip a joining email still waiting.
+    if (before.offerId && before.joiningForm) await this.hiring.joiningFormClosed(before.offerId, actor);
     return this.response(saved, user);
   }
 

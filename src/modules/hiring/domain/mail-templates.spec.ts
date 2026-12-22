@@ -50,6 +50,12 @@ describe('BR-HIR-038 rule warnings', () => {
     expect(ruleWarnings('DOCS_NEEDS_CHANGES', t('{{docs.issues}} {{docs.link}}'))).toEqual([]);
     expect(ruleWarnings('APPLIED', null)).toEqual([]);
   });
+
+  it('warns about joining form fields in every rule (only the joining form email from onboarding has them)', () => {
+    expect(ruleWarnings('HIRED', t('{{onboarding.link}}'))).toHaveLength(1);
+    expect(ruleWarnings('OFFER_SENT', t('{{onboarding.dueDate}} {{onboarding.documents}}'))).toHaveLength(1);
+    expect(ruleWarnings('OFFER_SENT', t('{{offer.joiningDate}}'))).toEqual([]);
+  });
 });
 
 describe('BR-HIR-039 rendering', () => {

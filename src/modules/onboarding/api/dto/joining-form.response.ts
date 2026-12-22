@@ -19,6 +19,25 @@ export class JoiningFormLinkResponse {
   })
   linkUrl: string;
   @ApiProperty({ type: OnboardingResponse }) onboarding: OnboardingResponse;
+  @ApiProperty({
+    type: () => JoiningFormMailResponse,
+    nullable: true,
+    description:
+      'The joining form email when `email` was asked for (BR-ONB-024): a DRAFT in the candidate’s emails for HR to ' +
+      'send, edit or skip (hiring mail endpoints). Null when not asked for, or when it could not be made — the link ' +
+      'still works: copy it',
+  })
+  mail: JoiningFormMailResponse | null;
+}
+
+/** The joining form email (onboarding O2 B2) — the same shape as the hiring screens' stage email (`StageMail`). */
+export class JoiningFormMailResponse {
+  @ApiProperty({ example: '0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10', description: 'GET /hiring/mail/messages/:id' })
+  id: string;
+  @ApiProperty({ enum: ['JOINING_FORM'] }) key: 'JOINING_FORM';
+  @ApiProperty({ enum: ['DRAFT', 'QUEUED', 'SENT', 'FAILED', 'SKIPPED'] }) status: string;
+  @ApiProperty({ type: [String], description: 'Fields it could not fill — HR writes them before sending' })
+  missing: string[];
 }
 
 export class JoiningFormLocationResponse {

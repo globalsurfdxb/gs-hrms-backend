@@ -6,6 +6,7 @@ export { HiringHandoffService } from './application/hiring-handoff.service.js';
 export type {
   AcceptanceWithdrawnListener,
   HandoffOffer,
+  JoiningFormMail,
   PreOfferDocuments,
   PreOfferFile,
 } from './application/hiring-handoff.service.js';

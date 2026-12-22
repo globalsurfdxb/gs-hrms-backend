@@ -13255,7 +13255,8 @@
                 "DOCS_REQUESTED",
                 "DOCS_NEEDS_CHANGES",
                 "DOCS_VERIFIED",
-                "MANUAL"
+                "MANUAL",
+                "JOINING_FORM"
               ]
             }
           },
@@ -23915,8 +23916,10 @@
               "DOCS_VERIFIED",
               "FEEDBACK_REQUESTED",
               "FEEDBACK_REMINDER",
-              "APPLICATION_RECEIVED"
-            ]
+              "APPLICATION_RECEIVED",
+              "JOINING_FORM"
+            ],
+            "description": "The rule, or JOINING_FORM (onboarding O2 B2)"
           },
           "status": {
             "type": "string",
@@ -28353,7 +28356,8 @@
               "DOCS_REQUESTED",
               "DOCS_NEEDS_CHANGES",
               "DOCS_VERIFIED",
-              "MANUAL"
+              "MANUAL",
+              "JOINING_FORM"
             ]
           },
           "status": {
@@ -33340,10 +33344,55 @@
             "type": "string",
             "example": "2027-01-05",
             "description": "The \"complete by\" day: today or later in the work location, never after the joining date (BR-ONB-004)"
+          },
+          "email": {
+            "type": "boolean",
+            "example": true,
+            "default": false,
+            "description": "Also make the joining form email (BR-ONB-024): a draft from the \"Joining form\" template to the candidate’s email on file, returned as `mail` for HR to send, edit or skip. Only for a case started from an offer (400 joining_form.email_needs_offer otherwise); false or left out = just the link, to copy"
           }
         },
         "required": [
           "dueDate"
+        ]
+      },
+      "JoiningFormMailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "0199f3a2-7c1e-7b40-9a55-2f6c7e9d1a10",
+            "description": "GET /hiring/mail/messages/:id"
+          },
+          "key": {
+            "type": "string",
+            "enum": [
+              "JOINING_FORM"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "QUEUED",
+              "SENT",
+              "FAILED",
+              "SKIPPED"
+            ]
+          },
+          "missing": {
+            "description": "Fields it could not fill — HR writes them before sending",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "status",
+          "missing"
         ]
       },
       "JoiningFormLinkResponse": {
@@ -33356,11 +33405,22 @@
           },
           "onboarding": {
             "$ref": "#/components/schemas/OnboardingResponse"
+          },
+          "mail": {
+            "nullable": true,
+            "description": "The joining form email when `email` was asked for (BR-ONB-024): a DRAFT in the candidate’s emails for HR to send, edit or skip (hiring mail endpoints). Null when not asked for, or when it could not be made — the link still works: copy it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JoiningFormMailResponse"
+              }
+            ]
           }
         },
         "required": [
           "linkUrl",
-          "onboarding"
+          "onboarding",
+          "mail"
         ]
       },
       "JoiningFormLocationResponse": {
