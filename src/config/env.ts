@@ -41,6 +41,13 @@ export const envSchema = z
 
     /** Persona picker (sign in by employee code, no password). Never in production. */
     AUTH_DEV_LOGIN: bool,
+    /** The seeded demo accounts (…@hrms.local) sign in with DEV_LOGIN_PASSWORD on the email + password form. Default
+        on; turn it off once real accounts (/api/accounts) are in use — the shared password then stops working and the
+        demo list (GET /api/auth/dev/personas) is empty. */
+    AUTH_DEMO_ACCOUNTS: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     /** Shared password of the demo accounts for the email + password form (on everywhere until Microsoft sign-in). */
     DEV_LOGIN_PASSWORD: z.string().min(8).default('demo1234'),
     ENTRA_TENANT_ID: z.string().optional(),

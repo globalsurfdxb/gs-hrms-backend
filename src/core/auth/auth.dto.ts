@@ -8,15 +8,21 @@ export class DevLoginDto {
   employeeCode: string;
 }
 
-export class DevPasswordLoginDto {
-  @ApiProperty({ example: 'gs-120@hrms.local', description: 'A seeded demo account' })
+export class PasswordLoginDto {
+  @ApiProperty({
+    example: 'gs-120@hrms.local',
+    description: 'A person an admin gave a password, or a seeded demo account while AUTH_DEMO_ACCOUNTS is on',
+  })
   @IsEmail()
   @MaxLength(200)
   email: string;
 
-  @ApiProperty({ example: 'demo1234', description: 'DEV_LOGIN_PASSWORD (backend .env)' })
+  @ApiProperty({
+    example: 'demo1234',
+    description: 'Their own password, or the shared demo password for a demo account',
+  })
   @IsString()
-  @MaxLength(200)
+  @MaxLength(512)
   password: string;
 }
 

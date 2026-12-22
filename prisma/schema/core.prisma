@@ -32,8 +32,31 @@ model RolePermission {
 enum AuthMethod {
   ENTRA
   DEV
+  /// The person's own password (until Microsoft sign-in): password_credentials.
+  PASSWORD
 
   @@map("auth_method")
+}
+
+/// A person's own sign-in password, until Microsoft sign-in replaces it (then this table is dropped). Made by an
+/// admin through the API (/api/accounts); only a salted scrypt hash is stored, with its settings
+/// ("scrypt$<logN>$<r>$<p>$<salt>$<hash>"). One row per employee.
+model PasswordCredential {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  employeeId   String    @unique @map("employee_id") @db.Uuid
+  passwordHash String    @map("password_hash")
+  setAt        DateTime  @default(now()) @map("set_at") @db.Timestamptz(3)
+  /// Wrong passwords in a row; reset by a good one or by a new password.
+  failedCount  Int       @default(0) @map("failed_count")
+  /// Locked after too many wrong passwords in a row, until this time.
+  lockedUntil  DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastSignInAt DateTime? @map("last_sign_in_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("password_credentials")
 }
 
 /// Server-side session. The cookie holds a random token; only its SHA-256 hash is stored here,
