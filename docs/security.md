@@ -22,8 +22,9 @@ Target: **OWASP ASVS Level 2**. The system stores identity documents, bank and s
 - **Dev login** (`POST /api/auth/dev/login`) exists for local work and tests. It is refused when
   `NODE_ENV=production` — by env validation at boot and again at runtime.
 - **Temporary passwords until Entra** ([ADR-0009](adr/0009-temporary-password-sign-in.md)): an admin can give an
-  employee a password (`/api/accounts`, Roles & Permissions, BR-AUTH-004). Stored only as a salted scrypt hash
-  (`password_credentials`), never logged or audited; a generated one is shown once. The email + password form gives
+  employee a password, or make a new person an ACTIVE account with one (`/api/accounts`, Roles & Permissions,
+  BR-AUTH-004: the role at most the admin's own; only a Super Admin makes or manages Super Admin and HR accounts).
+  Stored only as a salted scrypt hash (`password_credentials`), never logged or audited; a generated one is shown once. The email + password form gives
   the same 401 for every failure and always runs a hash check, so neither the answer nor its timing shows which
   accounts exist; 5 wrong passwords lock the account for 15 minutes. Setting or removing a password ends the
   person's sessions. The seeded demo accounts share `DEV_LOGIN_PASSWORD` while `AUTH_DEMO_ACCOUNTS` is on — turn

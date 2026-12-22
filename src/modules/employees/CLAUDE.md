@@ -12,6 +12,9 @@ Spec: docs/modules/employees.md — read it first. Frontend sources: `components
   (`domain/new-employee.rules.ts` — the same list, phone, email, identity/bank, salary and placement rules as the
   pages), `create` (status ONBOARDING, role Employee, code from sequence `employee_code_seq`, BR-ONB-011),
   `replace` (resubmit) and `activate` (approval). All take the caller's transaction and write their own audit.
+- New sign-in accounts (`POST /api/accounts`, BR-EMP-012, until Microsoft sign-in): `NewAccountsService` creates an
+  ACTIVE employee with the chosen role and asks core's `PasswordAccountsService` (AuthModule) for the password check,
+  the BR-AUTH-004 role check and the write — inside the same transaction.
 - Business rule ids: BR-EMP-001 … (keep code comments and tests in sync).
 
 ## Do not

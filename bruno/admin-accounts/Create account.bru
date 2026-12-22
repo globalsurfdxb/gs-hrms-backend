@@ -1,0 +1,43 @@
+meta {
+  name: Create account
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/accounts
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+body:json {
+  {
+    "fullName": "Bruno Test Account",
+    "email": "bruno.test@example.com",
+    "roleId": "{{roleId}}",
+    "locationId": "Dubai",
+    "companyId": "{{companyId}}"
+  }
+}
+
+docs {
+  Needs Roles & Permissions → Add. Makes a new person an account: the employee (next GS-NNN code, ACTIVE at once)
+  with the role, location and organization you choose, plus a password. Leave `password` out and the server makes
+  one, returned once as `generatedPassword` — share it with the person privately; it is not shown again.
+  Ids: `roleId` from Administration · Roles & permissions → List roles, `companyId` from Organization · Companies.
+  Optional: departmentId, designationId, reportingManagerId, employmentType (default PERMANENT), dateOfJoining
+  (default today), password (12–128 characters, not the email).
+  You can only give a role whose permissions you hold; only a Super Admin makes a Super Admin or HR account.
+  On a hosted server, never save a real person's details or password in this file — type them in, run, and undo.
+}
+
+tests {
+  test("created", function () {
+    expect(res.status).to.equal(201);
+    expect(res.body.employmentStatus).to.equal("ACTIVE");
+  });
+}

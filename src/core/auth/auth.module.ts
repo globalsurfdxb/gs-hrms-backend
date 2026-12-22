@@ -24,6 +24,7 @@ import { SessionService } from './session/session.service.js';
     SessionGuard,
     OriginGuard,
   ],
-  exports: [SessionService, SessionGuard, OriginGuard],
+  // PasswordAccountsService: for the employees module's POST /api/accounts (a new account gets its password there).
+  exports: [SessionService, SessionGuard, OriginGuard, PasswordAccountsService],
 })
 export class AuthModule {}
