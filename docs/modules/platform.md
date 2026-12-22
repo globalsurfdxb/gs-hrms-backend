@@ -24,17 +24,49 @@ display labels; notification rules and workflow toggles are not read by anything
 
 ## Auth & sessions — done
 
-See [ADR-0003](../adr/0003-entra-sso-server-sessions.md) and `docs/security.md`.
+See [ADR-0003](../adr/0003-entra-sso-server-sessions.md), [ADR-0009](../adr/0009-temporary-password-sign-in.md)
+(temporary passwords) and `docs/security.md`.
 
-| Method | Path                           | Access                                                                                                                                                           |
-| ------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/auth/login?returnTo=`    | Public — redirects to Microsoft                                                                                                                                  |
-| GET    | `/api/auth/callback`           | Public — Entra redirect URI                                                                                                                                      |
-| POST   | `/api/auth/dev/login`          | Public, dev only (404 otherwise)                                                                                                                                 |
-| POST   | `/api/auth/dev/password-login` | Public — the login page's email + password form; demo accounts (`…@hrms.local`) only, shared `DEV_LOGIN_PASSWORD`; on in every environment until Entra is set up |
-| GET    | `/api/auth/dev/personas`       | Public — the demo accounts listed on the login page                                                                                                              |
-| GET    | `/api/auth/me`                 | SignedIn                                                                                                                                                         |
-| POST   | `/api/auth/logout`             | SignedIn                                                                                                                                                         |
+| Method | Path                           | Access                                                                                                                                                                                                                                           |
+| ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/api/auth/login?returnTo=`    | Public — redirects to Microsoft                                                                                                                                                                                                                  |
+| GET    | `/api/auth/callback`           | Public — Entra redirect URI                                                                                                                                                                                                                      |
+| POST   | `/api/auth/dev/login`          | Public, dev only (404 otherwise)                                                                                                                                                                                                                 |
+| POST   | `/api/auth/password-login`     | Public — the login page's email + password form: people an admin gave a password (BR-AUTH-003), and the demo accounts (`…@hrms.local`, shared `DEV_LOGIN_PASSWORD`) while `AUTH_DEMO_ACCOUNTS` is on; in every environment until Entra is set up |
+| POST   | `/api/auth/dev/password-login` | Public — the same, at the old path the frontend calls (deprecated)                                                                                                                                                                               |
+| GET    | `/api/auth/dev/personas`       | Public — the demo accounts listed on the login page; empty when `AUTH_DEMO_ACCOUNTS` is off                                                                                                                                                      |
+| GET    | `/api/auth/me`                 | SignedIn                                                                                                                                                                                                                                         |
+| POST   | `/api/auth/logout`             | SignedIn                                                                                                                                                                                                                                         |
+
+## Sign-in accounts (temporary passwords) — done
+
+Until Microsoft sign-in ([ADR-0009](../adr/0009-temporary-password-sign-in.md)). An admin gives an existing employee
+a password and shares it privately; they sign in on the normal form. No sign-up screen and no self-service change or
+reset — an admin sets a new one. Code: `src/core/auth/password/`. Every change is audited (module `Security`:
+`auth.password_set`, `auth.password_reset`, `auth.password_removed`, with the number of sessions ended — never the
+password or hash). Failed sign-ins are audited as `auth.sign_in_failed` with method `PASSWORD` and reason
+`no_account`, `no_password`, `bad_credentials` or `locked`.
+
+| Method | Path                                   | Access                                          | What                                                                                                                                          |
+| ------ | -------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/accounts`                        | `administration:admin-roles`                    | Everyone with a password: set at, last sign-in, locked                                                                                        |
+| POST   | `/api/accounts/:employeeCode/password` | `administration:admin-roles#edit` + BR-AUTH-004 | Set or reset (body `password`, or none → generated and returned once); ends their sessions, clears a lock; 409 for a demo or inactive account |
+| DELETE | `/api/accounts/:employeeCode/password` | `administration:admin-roles#edit` + BR-AUTH-004 | Remove; ends their sessions                                                                                                                   |
+
+| Id          | Rule                                                                                                                                                          | Enforced in                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| BR-AUTH-001 | A password has 12–128 characters (spaces allowed) and is not the email address or its part before @                                                           | `password.rules.ts`                                                                                    |
+| BR-AUTH-002 | A password the admin leaves out is generated: four groups of four easy-to-read characters (about 93 bits), returned once                                      | `password.rules.ts`, `password-accounts.service.ts`                                                    |
+| BR-AUTH-003 | Unknown email, wrong password, no password and a locked account get the same 401 after the same hash check; 5 wrong passwords in a row lock it for 15 minutes | `password.rules.ts`, `auth.service.ts`, `password-credential.repository.ts` (counted under a row lock) |
+| BR-AUTH-004 | You manage only the password of someone whose role does not exceed yours; only a Super Admin manages a Super Admin or HR account; your own always             | `password.rules.ts`                                                                                    |
+
+Tests: `password.rules.spec.ts`, `password-hasher.spec.ts`, `auth.service.spec.ts` (the `AUTH_DEMO_ACCOUNTS` switch),
+`test/security/password-accounts.e2e-spec.ts`.
+
+**Turning the demo accounts off** (`AUTH_DEMO_ACCOUNTS=false`): first give at least one real Super Admin a password
+and check they can sign in — once off, the demo accounts (including the demo Super Admin) can no longer sign in. The
+frontend swaps the demo names' emails (e.g. muneer@gs-it.ae → gs-120@hrms.local) only while `dev/personas` lists them,
+so real people with those emails can use their own password only once demo accounts are off.
 
 ## IAM — roles & permissions API and data scopes done; custom features to do
 

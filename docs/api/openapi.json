@@ -471,17 +471,17 @@
         ]
       }
     },
-    "/api/auth/dev/password-login": {
+    "/api/auth/password-login": {
       "post": {
-        "description": "Only the seeded demo accounts (…@hrms.local, see GET dev/personas) with the shared DEV_LOGIN_PASSWORD (default demo1234). Unknown email or wrong password → 401 auth.invalid_credentials (same answer for both); a deactivated account → 403. Every attempt is audited.",
-        "operationId": "AuthController_devPasswordLogin",
+        "description": "For people an admin gave a password (POST /api/accounts/:employeeCode/password), and — while AUTH_DEMO_ACCOUNTS is on — the seeded demo accounts (…@hrms.local, see GET dev/personas) with the shared demo password. Unknown email, wrong password, no password and a locked account → 401 auth.invalid_credentials (the same answer for all); 5 wrong passwords in a row lock the account for 15 minutes; a deactivated account → 403. Every attempt is audited.",
+        "operationId": "AuthController_passwordLogin",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DevPasswordLoginDto"
+                "$ref": "#/components/schemas/PasswordLoginDto"
               }
             }
           }
@@ -531,7 +531,74 @@
             }
           }
         },
-        "summary": "Sign in with email and password (demo accounts)",
+        "summary": "Sign in with email and password",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/dev/password-login": {
+      "post": {
+        "deprecated": true,
+        "description": "Same as POST /api/auth/password-login, kept for the frontend. New callers use password-login.",
+        "operationId": "AuthController_devPasswordLogin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Signed in — session cookie set"
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in with email and password (old path)",
         "tags": [
           "Auth"
         ]
@@ -539,7 +606,7 @@
     },
     "/api/auth/dev/personas": {
       "get": {
-        "description": "The demo accounts, for the sign-in page.",
+        "description": "The demo accounts, for the sign-in page. Empty once AUTH_DEMO_ACCOUNTS is off.",
         "operationId": "AuthController_devPersonas",
         "parameters": [],
         "responses": {
@@ -649,6 +716,251 @@
         "summary": "Sign out",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/accounts": {
+      "get": {
+        "description": "Needs Roles & Permissions → View. Everyone an admin gave a password, by name: when it was set, their last sign-in, and whether 5 wrong passwords have locked it (for 15 minutes — setting a new password unlocks it). The seeded demo accounts are not listed: they use the shared demo password.",
+        "operationId": "AccountsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PasswordAccountResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "List people who can sign in with a password",
+        "tags": [
+          "Administration · Sign-in accounts"
+        ]
+      }
+    },
+    "/api/accounts/{employeeCode}/password": {
+      "post": {
+        "description": "Needs Roles & Permissions → Edit. Only for someone whose role does not exceed yours (403 account.exceeds_own); a Super Admin or HR account only by a Super Admin (403 account.privileged_role); your own always. Give `password` (12–128 characters, not their email — 400 account.weak_password), or leave it out and the server makes one and returns it once as `generatedPassword`. Ends all their sessions (not yours, when it is your own) and clears a lock. The person must be ACTIVE or OFFBOARDING (409 account.not_active); demo accounts keep the shared password (409 account.demo_account).",
+        "operationId": "AccountsController_setPassword",
+        "parameters": [
+          {
+            "name": "employeeCode",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "GS-160",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetPasswordResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Set or reset someone’s sign-in password",
+        "tags": [
+          "Administration · Sign-in accounts"
+        ]
+      },
+      "delete": {
+        "description": "Needs Roles & Permissions → Edit. Only for someone whose role does not exceed yours (403 account.exceeds_own); a Super Admin or HR account only by a Super Admin (403 account.privileged_role); your own always. They can no longer sign in with a password, and all their sessions end (not yours, when it is your own). 404 account.no_password when they have none.",
+        "operationId": "AccountsController_remove",
+        "parameters": [
+          {
+            "name": "employeeCode",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "GS-160",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovePasswordResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Remove someone’s sign-in password",
+        "tags": [
+          "Administration · Sign-in accounts"
         ]
       }
     },
@@ -19126,18 +19438,18 @@
           "employeeCode"
         ]
       },
-      "DevPasswordLoginDto": {
+      "PasswordLoginDto": {
         "type": "object",
         "properties": {
           "email": {
             "type": "string",
             "example": "gs-120@hrms.local",
-            "description": "A seeded demo account"
+            "description": "A person an admin gave a password, or a seeded demo account while AUTH_DEMO_ACCOUNTS is on"
           },
           "password": {
             "type": "string",
             "example": "demo1234",
-            "description": "DEV_LOGIN_PASSWORD (backend .env)"
+            "description": "Their own password, or the shared demo password for a demo account"
           }
         },
         "required": [
@@ -19210,6 +19522,127 @@
           "locationId",
           "companyId",
           "permissions"
+        ]
+      },
+      "PasswordAccountResponse": {
+        "type": "object",
+        "properties": {
+          "employeeCode": {
+            "type": "string",
+            "example": "GS-160"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Jane Doe"
+          },
+          "email": {
+            "type": "string",
+            "example": "jane.doe@example.com",
+            "description": "Signs in with this email"
+          },
+          "role": {
+            "type": "string",
+            "example": "HR"
+          },
+          "employmentStatus": {
+            "type": "string",
+            "example": "ACTIVE",
+            "description": "Only ACTIVE and OFFBOARDING may sign in"
+          },
+          "passwordSetAt": {
+            "type": "string",
+            "description": "When the password was last set or reset"
+          },
+          "lastSignInAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "Locked after 5 wrong passwords in a row, for 15 minutes (BR-AUTH-003)"
+          },
+          "lockedUntil": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "employeeCode",
+          "fullName",
+          "email",
+          "role",
+          "employmentStatus",
+          "passwordSetAt",
+          "lastSignInAt",
+          "locked",
+          "lockedUntil"
+        ]
+      },
+      "SetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "example": "correct horse battery staple",
+            "description": "12–128 characters, not the email address. Leave it out to have the server make one: it is returned once as `generatedPassword` — share it with the person privately."
+          }
+        }
+      },
+      "SetPasswordResponse": {
+        "type": "object",
+        "properties": {
+          "employeeCode": {
+            "type": "string",
+            "example": "GS-160"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Jane Doe"
+          },
+          "email": {
+            "type": "string",
+            "example": "jane.doe@example.com",
+            "description": "Signs in with this email"
+          },
+          "generatedPassword": {
+            "type": "string",
+            "nullable": true,
+            "example": "Kx7p-2mQe-Rt9w-Hb4n",
+            "description": "The password the server made, shown only here; null when you gave one"
+          },
+          "passwordSetAt": {
+            "type": "string"
+          },
+          "sessionsEnded": {
+            "type": "number",
+            "example": 1,
+            "description": "Their sessions that were ended (they sign in again with the new password)"
+          }
+        },
+        "required": [
+          "employeeCode",
+          "fullName",
+          "email",
+          "generatedPassword",
+          "passwordSetAt",
+          "sessionsEnded"
+        ]
+      },
+      "RemovePasswordResponse": {
+        "type": "object",
+        "properties": {
+          "employeeCode": {
+            "type": "string",
+            "example": "GS-160"
+          },
+          "sessionsEnded": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "employeeCode",
+          "sessionsEnded"
         ]
       },
       "CatalogFeatureResponse": {

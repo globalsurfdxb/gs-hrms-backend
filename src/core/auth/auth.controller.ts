@@ -14,7 +14,7 @@ import type { Env } from '../../config/env.js';
 import { ApiErrors } from '../http/api-docs.js';
 import { Public, SignedIn } from '../iam/access.decorators.js';
 import type { AuthUser, HrmsRequest } from './auth-user.js';
-import { DevLoginDto, DevPasswordLoginDto, DevPersonaResponse, MeResponse } from './auth.dto.js';
+import { DevLoginDto, DevPersonaResponse, MeResponse, PasswordLoginDto } from './auth.dto.js';
 import { AuthService, type RequestMeta } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import { EntraProvider, type SsoTransaction } from './providers/entra.provider.js';
@@ -121,33 +121,59 @@ export class AuthController {
     this.setSession(res, token);
   }
 
-  /** The login page's email + password form, for the seeded demo accounts. Public because it is a sign-in. On in every
-      environment until Microsoft sign-in is set up. */
+  /** The login page's email + password form. Public because it is a sign-in. On in every environment until Microsoft
+      sign-in is set up. */
+  @Public()
+  @Throttle(STRICT)
+  @Post('password-login')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Sign in with email and password',
+    description:
+      'For people an admin gave a password (POST /api/accounts/:employeeCode/password), and — while ' +
+      'AUTH_DEMO_ACCOUNTS is on — the seeded demo accounts (…@hrms.local, see GET dev/personas) with the shared ' +
+      'demo password. Unknown email, wrong password, no password and a locked account → 401 ' +
+      'auth.invalid_credentials (the same answer for all); 5 wrong passwords in a row lock the account for 15 ' +
+      'minutes; a deactivated account → 403. Every attempt is audited.',
+  })
+  @ApiNoContentResponse({ description: 'Signed in — session cookie set' })
+  @ApiErrors(400, 401, 403, 429)
+  async passwordLogin(
+    @Body() dto: PasswordLoginDto,
+    @Req() req: HrmsRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = await this.auth.passwordSignIn(dto.email, dto.password, metaOf(req));
+    this.setSession(res, token);
+  }
+
+  /** The same form at its first path, which the frontend still calls. Public because it is a sign-in. */
   @Public()
   @Throttle(STRICT)
   @Post('dev/password-login')
   @HttpCode(204)
   @ApiOperation({
-    summary: 'Sign in with email and password (demo accounts)',
-    description:
-      'Only the seeded demo accounts (…@hrms.local, see GET dev/personas) with the shared DEV_LOGIN_PASSWORD ' +
-      '(default demo1234). Unknown email or wrong password → 401 auth.invalid_credentials (same answer for both); ' +
-      'a deactivated account → 403. Every attempt is audited.',
+    summary: 'Sign in with email and password (old path)',
+    description: 'Same as POST /api/auth/password-login, kept for the frontend. New callers use password-login.',
+    deprecated: true,
   })
   @ApiNoContentResponse({ description: 'Signed in — session cookie set' })
   @ApiErrors(400, 401, 403, 429)
   async devPasswordLogin(
-    @Body() dto: DevPasswordLoginDto,
+    @Body() dto: PasswordLoginDto,
     @Req() req: HrmsRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const token = await this.auth.demoAccountSignIn(dto.email, dto.password, metaOf(req));
+    const token = await this.auth.passwordSignIn(dto.email, dto.password, metaOf(req));
     this.setSession(res, token);
   }
 
   @Public()
   @Get('dev/personas')
-  @ApiOperation({ summary: 'List dev personas', description: 'The demo accounts, for the sign-in page.' })
+  @ApiOperation({
+    summary: 'List dev personas',
+    description: 'The demo accounts, for the sign-in page. Empty once AUTH_DEMO_ACCOUNTS is off.',
+  })
   @ApiOkResponse({ type: [DevPersonaResponse] })
   @ApiErrors(429)
   devPersonas() {
