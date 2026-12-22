@@ -3,6 +3,7 @@ import { AuditService, type AuditActor } from '../../../core/audit/audit.service
 import { PrismaService } from '../../../core/database/prisma.service.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { conflict } from '../../../shared/errors/app-error.js';
+import { nextEmployeeCode } from './employee-code.js';
 
 /* Writes for Onboarding (O1b): the employee record and everything it was submitted with, inside the transaction
    Onboarding opens (decided D8: direct calls through employees.public.ts). Audit rows name what changed, never values. */
@@ -59,24 +60,9 @@ export class OnboardingWriterRepository {
     return r.id;
   }
 
-  /** BR-ONB-011: the next free GS-NNN from the sequence. A code already taken (created by hand or by the seed after the
-      sequence started) moves the sequence past the highest code and takes the next one. */
-  private async nextCode(tx: Tx): Promise<string> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const [{ n }] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('employee_code_seq') AS n`;
-      const code = `GS-${String(n).padStart(3, '0')}`;
-      if (!(await tx.employee.findUnique({ where: { employeeCode: code }, select: { id: true } }))) return code;
-      await tx.$queryRaw`
-        SELECT setval('employee_code_seq', (
-          SELECT max(substring(employee_code FROM 4)::int) FROM employees WHERE employee_code ~ '^GS-[0-9]{1,5}$'
-        ))`;
-    }
-    throw conflict('employee.code_unavailable', 'No free employee code. Try again.');
-  }
-
   /** A new employee, status ONBOARDING, role Employee, with every part of the record and one audit row. */
   async create(tx: Tx, w: EmployeeRecordWrite, roleId: string, actor: AuditActor) {
-    const employeeCode = await this.nextCode(tx);
+    const employeeCode = await nextEmployeeCode(tx);
     try {
       const e = await tx.employee.create({
         data: { ...w.employee, employeeCode, roleId, employmentStatus: 'ONBOARDING' },

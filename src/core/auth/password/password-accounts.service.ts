@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { actorOf } from '../../audit/audit.service.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
+import { actorOf, type AuditActor } from '../../audit/audit.service.js';
 import { AppError, conflict, notFound } from '../../../shared/errors/app-error.js';
 import type { AuthUser } from '../auth-user.js';
 import { DEMO_EMAIL_DOMAIN } from '../identity.repository.js';
@@ -16,7 +17,8 @@ import { assertMayManagePassword, assertPasswordAllowed, generatePassword, isLoc
 
 /* Admins give people their own sign-in password (until Microsoft sign-in): list, set or reset, remove. The password is
    never stored or logged in plain text; a generated one is returned once. Changing it ends the person's sessions. The
-   employee records themselves are made elsewhere (onboarding, or /api/accounts in the employees module). */
+   employee records themselves are made elsewhere (onboarding, or POST /api/accounts in the employees module, which
+   uses the three "new account" methods below). */
 @Injectable()
 export class PasswordAccountsService {
   constructor(private readonly repo: PasswordCredentialRepository) {}
@@ -66,6 +68,26 @@ export class PasswordAccountsService {
     const done = await this.repo.remove(target.id, actorOf(user), self ? user.sessionId : undefined);
     if (!done) throw new AppError('account.no_password', 'This person has no sign-in password', 404);
     return { employeeCode: target.employeeCode, sessionsEnded: done.sessionsEnded };
+  }
+
+  /** New account (POST /api/accounts): may the caller give someone this role and a password? BR-AUTH-004 — the role
+      may not exceed theirs (BR-IAM-006), and only a Super Admin makes a Super Admin or HR account. */
+  assertMayCreateAccount(user: AuthUser, role: { name: string; system: boolean; keys: readonly string[] }): void {
+    assertMayManagePassword(user, { employeeId: '', role });
+  }
+
+  /** New account: the password (given, or generated — BR-AUTH-002), checked (BR-AUTH-001) and hashed before anything
+      is written. `generated` is the one to show the admin once; null when they gave one. */
+  async newAccountPassword(password: string | undefined, email: string) {
+    const generated = password === undefined ? generatePassword() : null;
+    const plain = generated ?? password!;
+    assertPasswordAllowed(plain, email);
+    return { hash: await hashPassword(plain), generated };
+  }
+
+  /** New account: saves the hash inside the caller's transaction, with its audit row (auth.password_set). */
+  saveNewAccountPassword(tx: Prisma.TransactionClient, employeeId: string, hash: string, actor: AuditActor) {
+    return this.repo.setPassword(employeeId, hash, actor, undefined, tx);
   }
 
   /** The person, if the caller may manage their password. Demo accounts keep the shared demo password. */

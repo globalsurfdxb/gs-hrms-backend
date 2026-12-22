@@ -768,6 +768,92 @@
         "tags": [
           "Administration · Sign-in accounts"
         ]
+      },
+      "post": {
+        "description": "Needs Roles & Permissions → Add. Creates the employee (next GS-NNN code, ACTIVE at once — no onboarding approval) with the role, work location and organization you choose, and gives them a password: the one you send, or one the server makes and returns once as `generatedPassword` — share it privately. They then sign in on the normal form (POST /api/auth/password-login). You can only give a role whose permissions you hold, and only a Super Admin makes a Super Admin or HR account (403 account.exceeds_own / account.privileged_role). 400 request.invalid with field problems (name, a demo …@hrms.local email, unknown role, placement rules as for an employment edit — BR-EMP-002/003) or account.weak_password; 409 employee.email_taken. Audited (employee.created, auth.password_set) without the password. Fill in the rest of the record on the employee pages.",
+        "operationId": "NewAccountsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedAccountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Create a sign-in account for a new person",
+        "tags": [
+          "Administration · Sign-in accounts"
+        ]
       }
     },
     "/api/accounts/{employeeCode}/password": {
@@ -21745,6 +21831,121 @@
         "required": [
           "earnings",
           "deductions"
+        ]
+      },
+      "CreateAccountDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "Sam Example",
+            "description": "Full name as per passport"
+          },
+          "email": {
+            "type": "string",
+            "example": "sam.example@example.com",
+            "description": "Work email — they sign in with it. Unique."
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "From GET /api/iam/roles. At most your own access (BR-AUTH-004)"
+          },
+          "locationId": {
+            "type": "string",
+            "example": "Dubai",
+            "description": "Work location id (GET /api/org/locations)"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Organization (GET /api/org/companies); operates in the location"
+          },
+          "departmentId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Belongs to the organization and the location"
+          },
+          "designationId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Belongs to the department"
+          },
+          "reportingManagerId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true,
+            "description": "An active employee"
+          },
+          "employmentType": {
+            "type": "string",
+            "enum": [
+              "PERMANENT",
+              "CONTRACT",
+              "PROBATION"
+            ],
+            "default": "PERMANENT"
+          },
+          "dateOfJoining": {
+            "type": "string",
+            "example": "2026-12-22",
+            "description": "Calendar day; default today in the work location"
+          },
+          "password": {
+            "type": "string",
+            "example": "correct horse battery staple",
+            "description": "12–128 characters, not the email (BR-AUTH-001). Leave it out to have the server make one: returned once as `generatedPassword` — share it with the person privately."
+          }
+        },
+        "required": [
+          "fullName",
+          "email",
+          "roleId",
+          "locationId",
+          "companyId"
+        ]
+      },
+      "CreatedAccountResponse": {
+        "type": "object",
+        "properties": {
+          "employeeCode": {
+            "type": "string",
+            "example": "GS-160",
+            "description": "The new employee code"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Sam Example"
+          },
+          "email": {
+            "type": "string",
+            "example": "sam.example@example.com",
+            "description": "Signs in with this email"
+          },
+          "role": {
+            "type": "string",
+            "example": "HR"
+          },
+          "employmentStatus": {
+            "type": "string",
+            "example": "ACTIVE"
+          },
+          "generatedPassword": {
+            "type": "string",
+            "nullable": true,
+            "example": "Kx7p-2mQe-Rt9w-Hb4n",
+            "description": "The password the server made, shown only here; null when you gave one"
+          }
+        },
+        "required": [
+          "employeeCode",
+          "fullName",
+          "email",
+          "role",
+          "employmentStatus",
+          "generatedPassword"
         ]
       },
       "RefResponse": {

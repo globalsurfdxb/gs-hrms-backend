@@ -41,7 +41,8 @@ See [ADR-0003](../adr/0003-entra-sso-server-sessions.md), [ADR-0009](../adr/0009
 ## Sign-in accounts (temporary passwords) — done
 
 Until Microsoft sign-in ([ADR-0009](../adr/0009-temporary-password-sign-in.md)). An admin gives an existing employee
-a password and shares it privately; they sign in on the normal form. No sign-up screen and no self-service change or
+a password — or makes a new person an account with one (`POST /api/accounts`, employees module, BR-EMP-012) — and
+shares it privately; they sign in on the normal form. No sign-up screen and no self-service change or
 reset — an admin sets a new one. Code: `src/core/auth/password/`. Every change is audited (module `Security`:
 `auth.password_set`, `auth.password_reset`, `auth.password_removed`, with the number of sessions ended — never the
 password or hash). Failed sign-ins are audited as `auth.sign_in_failed` with method `PASSWORD` and reason
@@ -50,6 +51,7 @@ password or hash). Failed sign-ins are audited as `auth.sign_in_failed` with met
 | Method | Path                                   | Access                                          | What                                                                                                                                          |
 | ------ | -------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/api/accounts`                        | `administration:admin-roles`                    | Everyone with a password: set at, last sign-in, locked                                                                                        |
+| POST   | `/api/accounts`                        | `administration:admin-roles#add` + BR-AUTH-004  | A new person: ACTIVE employee with the chosen role and a password (employees module, BR-EMP-012 in employees.md)                              |
 | POST   | `/api/accounts/:employeeCode/password` | `administration:admin-roles#edit` + BR-AUTH-004 | Set or reset (body `password`, or none → generated and returned once); ends their sessions, clears a lock; 409 for a demo or inactive account |
 | DELETE | `/api/accounts/:employeeCode/password` | `administration:admin-roles#edit` + BR-AUTH-004 | Remove; ends their sessions                                                                                                                   |
 

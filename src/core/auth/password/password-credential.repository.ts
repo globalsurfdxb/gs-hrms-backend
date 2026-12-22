@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService, type AuditActor } from '../../audit/audit.service.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import { afterFailure } from './password.rules.js';
 
 const ACCOUNT = {
@@ -92,9 +93,16 @@ export class PasswordCredentialRepository {
   }
 
   /** Sets or replaces the password; clears any lock; ends the person's sessions (except `keepSessionId`, the caller's
-      own when they change their own password). */
-  setPassword(employeeId: string, passwordHash: string, actor: AuditActor, keepSessionId?: string) {
-    return this.prisma.$transaction(async (tx) => {
+      own when they change their own password). Inside `inTx` when given (a new account: the employee and the password
+      commit together), else in its own transaction. */
+  setPassword(
+    employeeId: string,
+    passwordHash: string,
+    actor: AuditActor,
+    keepSessionId?: string,
+    inTx?: Prisma.TransactionClient,
+  ) {
+    const run = async (tx: Prisma.TransactionClient) => {
       const now = new Date();
       const before = await tx.passwordCredential.findUnique({ where: { employeeId }, select: { id: true } });
       const saved = await tx.passwordCredential.upsert({
@@ -119,7 +127,8 @@ export class PasswordCredentialRepository {
         tx,
       );
       return { setAt: saved.setAt, sessionsEnded: sessions.count };
-    });
+    };
+    return inTx ? run(inTx) : this.prisma.$transaction(run);
   }
 
   /** Removes the password (no more password sign-in) and ends the person's sessions. False when there was none. */
