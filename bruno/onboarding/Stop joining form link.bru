@@ -1,0 +1,28 @@
+meta {
+  name: Stop joining form link
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/onboarding/{{onboardingId}}/joining-form/revoke
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+}
+
+docs {
+  Needs Onboarding → Edit; the case DRAFT or SENT_BACK. The link stops working at once (the joiner sees "not
+  valid"); the answers stay and "Make joining form link" makes a new one. Only a link not yet submitted
+  (409 joining_form.not_open).
+}
+
+tests {
+  test("stopped (200) — or 409 when there is no open link", function () {
+    expect([200, 409]).to.include(res.status);
+    if (res.status === 200) expect(res.body.joiningForm.status).to.equal("REVOKED");
+  });
+}

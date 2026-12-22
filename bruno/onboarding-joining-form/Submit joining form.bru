@@ -1,0 +1,40 @@
+meta {
+  name: Submit joining form
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/public/joining-form/submit
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Joining-Token: {{joiningToken}}
+}
+
+body:json {
+  {
+    "bank": { "bankName": "Emirates NBD", "accountName": "Zayd Rahman", "accountNumber": "AE070331234567890123456" },
+    "emergency": [
+      { "group": "Local Emergency Contact (UAE)", "name": "Amina Rahman", "relationship": "Sister", "mobile": "055 987 6543" }
+    ],
+    "declared": true
+  }
+}
+
+docs {
+  Public — the link token in X-Joining-Token. Sections in the body are saved first (kept even when refused); then
+  every answer is checked (BR-ONB-022): 400 joining_form.incomplete with details.problems [{ field, message }].
+  Run "Save joining form" first for a UAE case. After submit the link shows only the thank-you page; HR runs
+  "Onboarding → Fill case from joining form".
+}
+
+tests {
+  test("submitted (204) — or 400 with the problems", function () {
+    expect([204, 400]).to.include(res.status);
+    if (res.status === 400) expect(res.body.details.problems).to.be.an("array");
+  });
+}

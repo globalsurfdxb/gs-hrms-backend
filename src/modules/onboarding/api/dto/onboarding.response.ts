@@ -17,6 +17,7 @@ import {
    Identity & bank → View and salary needs Salary → View (null without them). */
 
 type Status = (typeof ONBOARDING_STATUSES)[number];
+const JOINING_FORM_STATUSES = ['SENT', 'OPENED', 'SUBMITTED', 'REVOKED'] as const;
 
 export class OnboardingPersonResponse {
   @ApiProperty() id: string;
@@ -51,6 +52,12 @@ export class OnboardingRowResponse {
   offer: OnboardingOfferRefResponse | null;
   @ApiProperty({ type: OnboardingPersonResponse }) createdBy: OnboardingPersonResponse;
   @ApiProperty() updatedAt: string;
+  @ApiProperty({
+    enum: JOINING_FORM_STATUSES,
+    nullable: true,
+    description: 'The joining form (O2); null = none made yet',
+  })
+  joiningFormStatus: (typeof JOINING_FORM_STATUSES)[number] | null;
 }
 
 export class OnboardingListResponse {
@@ -226,6 +233,24 @@ export class OnboardingDocumentsResponse extends OnboardingDocumentSlotsResponse
   @ApiProperty({ example: ['Employee', 'HR'] }) reminderTo: string[];
 }
 
+/** The joiner's own form on the case (O2): its state only, never an answer. */
+export class JoiningFormSummaryResponse {
+  @ApiProperty({ enum: JOINING_FORM_STATUSES }) status: (typeof JOINING_FORM_STATUSES)[number];
+  @ApiProperty({ example: '2027-01-05', description: 'Complete by' }) dueDate: string;
+  @ApiProperty({ example: '2027-01-10', description: 'The link works until this day (D9: due + 7, ≤ joining date)' })
+  lastDay: string;
+  @ApiProperty({ description: 'Whether the link opens today (BR-ONB-003); a submitted form opens read-only' })
+  linkWorks: boolean;
+  @ApiProperty() sentAt: string;
+  @ApiProperty({ type: OnboardingPersonResponse }) sentBy: OnboardingPersonResponse;
+  @ApiProperty({ nullable: true, type: String }) openedAt: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'The joiner last saved' }) savedAt: string | null;
+  @ApiProperty({ nullable: true, type: String }) submittedAt: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'HR last filled the case from it' })
+  importedAt: string | null;
+  @ApiProperty({ nullable: true, type: String }) revokedAt: string | null;
+}
+
 export class OnboardingEventResponse {
   @ApiProperty() id: string;
   @ApiProperty() at: string;
@@ -249,6 +274,15 @@ export class OnboardingViewerResponse {
     description: 'May approve: as decide, and not anyone who saved the case (BR-ONB-014)',
   })
   approve: boolean;
+  @ApiProperty({
+    description:
+      'May make the joining form link, or a new one (as edit, plus Identity & bank → View; the joiner has not submitted)',
+  })
+  sendJoiningForm: boolean;
+  @ApiProperty({
+    description: 'May fill the case from the submitted form (as edit, plus Identity & bank → Edit)',
+  })
+  importJoiningForm: boolean;
 }
 
 export class OnboardingEmployeeResponse {
@@ -303,6 +337,8 @@ export class OnboardingResponse extends OnboardingRowResponse {
   salary: OnboardingSalaryResponse | null;
   @ApiProperty({ type: OnboardingDocumentsResponse }) documents: OnboardingDocumentsResponse;
   @ApiProperty({ type: OnboardingAssetsDto }) assets: OnboardingAssetsDto;
+  @ApiProperty({ type: JoiningFormSummaryResponse, nullable: true, description: 'null = no joining form yet' })
+  joiningForm: JoiningFormSummaryResponse | null;
   @ApiProperty({ type: [OnboardingEventResponse] }) history: OnboardingEventResponse[];
   @ApiProperty({ type: OnboardingViewerResponse }) viewer: OnboardingViewerResponse;
   @ApiProperty() createdAt: string;

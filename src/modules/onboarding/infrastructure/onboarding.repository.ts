@@ -4,6 +4,7 @@ import { PrismaService } from '../../../core/database/prisma.service.js';
 import type { Prisma, StoredFile } from '../../../generated/prisma/client.js';
 import { conflict, notFound } from '../../../shared/errors/app-error.js';
 import { assertEditable, type CaseStatus, type Draft } from '../domain/onboarding-draft.js';
+import { closeJoiningForm, FORM_SUMMARY } from './joining-forms.repository.js';
 
 /* Onboarding cases (O1a). Every change writes an OnboardingEvent and an audit row in the same transaction (rule 11);
    neither ever holds an answer — only which steps changed. Writes are guarded by `updatedAt` (optimistic). */
@@ -31,7 +32,17 @@ const CASE = {
   createdById: true,
   createdAt: true,
   updatedAt: true,
-  location: { select: { id: true, name: true, template: true, currency: true, phoneCode: true, phoneDigits: true } },
+  location: {
+    select: {
+      id: true,
+      name: true,
+      template: true,
+      currency: true,
+      phoneCode: true,
+      phoneDigits: true,
+      timezone: true,
+    },
+  },
   offer: { select: { id: true, code: true } },
   createdBy: PERSON,
   submittedBy: PERSON,
@@ -45,6 +56,8 @@ const CASE = {
   },
   // The document slots' files (O3); storage fields stay on the server.
   documents: { orderBy: { createdAt: 'asc' } as const, select: { slot: true, file: true } },
+  // The joiner's own form (O2): its state only — the answers are read when HR fills the case from them.
+  joiningForm: { select: FORM_SUMMARY },
 } as const;
 
 export type CaseRecord = Prisma.OnboardingGetPayload<{ select: typeof CASE }>;
@@ -60,6 +73,7 @@ const ROW = {
   offer: { select: { id: true, code: true } },
   createdBy: PERSON,
   updatedAt: true,
+  joiningForm: { select: { status: true } },
 } as const;
 
 export interface CaseFilter {
@@ -343,6 +357,8 @@ export class OnboardingRepository {
       });
       if (count === 0) throw changed();
       if (d.also) await d.also(tx);
+      // The employee record holds the joiner's answers now; the form keeps only its state (BR-ONB-003).
+      if (d.to === 'APPROVED') await closeJoiningForm(tx, before.id, false);
       const action = d.to === 'APPROVED' ? 'approved' : 'sent_back';
       await this.event(tx, before.id, actor, action, d.note);
       await this.audit.record(
@@ -374,6 +390,7 @@ export class OnboardingRepository {
       data: { status: 'DISCARDED', draft: {}, requestedRoleId: null },
     });
     const unlinked = await this.unlinkPreOffer(tx, open.id);
+    await closeJoiningForm(tx, open.id, true);
     await this.event(tx, open.id, actor, 'discarded', 'The candidate backed out (offer acceptance withdrawn)');
     await this.audit.record(
       {
@@ -568,6 +585,7 @@ export class OnboardingRepository {
       });
       if (count === 0) throw changed();
       const unlinked = await this.unlinkPreOffer(tx, before.id);
+      await closeJoiningForm(tx, before.id, true);
       await tx.onboardingEvent.create({
         data: {
           onboardingId: before.id,

@@ -1,0 +1,44 @@
+meta {
+  name: Save joining form
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/public/joining-form
+  body: json
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Joining-Token: {{joiningToken}}
+}
+
+body:json {
+  {
+    "personal": {
+      "personalMobile": "+971 50 123 4567",
+      "personalEmail": "zayd.rahman@example.com",
+      "dob": "1995-04-12",
+      "nationality": "India",
+      "gender": "Male",
+      "maritalStatus": "Single",
+      "currentAddress": "Al Barsha, Dubai"
+    },
+    "identity": { "passportName": "Zayd Rahman", "passportNumber": "N1234567", "passportExpiry": "2030-06-30" }
+  }
+}
+
+docs {
+  Public — the link token in X-Joining-Token. Only until submitted (409 joining_form.submitted). Lenient: types and
+  lengths only; the rules are checked at submit. Each section sent replaces the saved one; a secret left out keeps
+  its value, "" clears it. Only the joiner's fields (400 for the name, employment or salary). Audited by section
+  name, never the values. Rate limit 40 a minute.
+}
+
+tests {
+  test("saved (204)", function () {
+    expect(res.status).to.equal(204);
+  });
+}

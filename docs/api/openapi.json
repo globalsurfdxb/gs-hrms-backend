@@ -18419,6 +18419,500 @@
           "Onboarding"
         ]
       }
+    },
+    "/api/onboarding/{id}/joining-form": {
+      "post": {
+        "description": "Needs Onboarding → Edit and Identity & bank → View — the page shows the joiner’s identity and bank answers (403 onboarding.identity_bank_required). The case must still be DRAFT or SENT_BACK (409 onboarding.not_editable). The joiner fills in their own personal, identity, bank, emergency, education, experience and family details on the link, without signing in. `dueDate` (complete by) is today or later in the work location and never after the joining date (400 joining_form.due_date); the link works until the due date + 7 days, at most the joining date (`joiningForm.lastDay`). Calling it again makes a new link: the old one stops working and the answers stay. Refused once the joiner has submitted (409 joining_form.submitted). `linkUrl` is returned only here (only its hash is kept) — copy it now or send it with the joining email.",
+        "operationId": "JoiningFormController_makeLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendJoiningFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoiningFormLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Make the joining form link",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/{id}/joining-form/revoke": {
+      "post": {
+        "description": "Needs Onboarding → Edit. The case must still be DRAFT or SENT_BACK (409 onboarding.not_editable). The link stops working at once (the joiner sees \"not valid\"); the answers stay and a new link can be made. Only a link not yet submitted (409 joining_form.not_open).",
+        "operationId": "JoiningFormController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Stop the joining form link",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/onboarding/{id}/joining-form/import": {
+      "post": {
+        "description": "Needs Onboarding → Edit and Identity & bank → Edit (403 onboarding.identity_bank_required). The case must still be DRAFT or SENT_BACK (409 onboarding.not_editable). Only once the joiner has submitted (409 joining_form.not_submitted). Every value the joiner gave replaces the case’s; what they left empty keeps the case’s value; their emergency, education, experience and family rows replace the case’s when they gave any. Employment, salary, documents and settings never change. Send the `updatedAt` you read (409 onboarding.changed). It can be repeated. Whoever imports counts as having entered that data: they may not approve the case (BR-ONB-014).",
+        "operationId": "JoiningFormController_importInto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Fill the case from the submitted joining form",
+        "tags": [
+          "Onboarding"
+        ]
+      }
+    },
+    "/api/public/joining-form": {
+      "get": {
+        "description": "Public — no sign-in. The joiner’s link token (from /onboarding/form/<token>) goes in the X-Joining-Token header. An unknown, replaced, stopped or closed link is 404 joining_form.invalid. The joiner’s name, the company, job title, joining date, complete-by date, the work location (it decides which identity and bank fields are asked: UAE passport and IBAN, India Aadhaar, PAN, IFSC and PF) and the answers saved so far. Secrets (passport, Emirates ID, Aadhaar, PAN, account number, UAN) are never sent back — `saved` says which hold a value. Once submitted: status SUBMITTED and no answers (show the thank-you page). Every open is audited with the IP; the first marks the form OPENED for HR.",
+        "operationId": "JoiningFormLinkController_open",
+        "parameters": [
+          {
+            "name": "X-Joining-Token",
+            "in": "header",
+            "description": "The token from the joiner’s joining form link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoiningFormPageResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open the joining form (joiner)",
+        "tags": [
+          "Onboarding · Joining form (joiner, public)"
+        ]
+      },
+      "put": {
+        "description": "Public — no sign-in. The joiner’s link token (from /onboarding/form/<token>) goes in the X-Joining-Token header. An unknown, replaced, stopped or closed link is 404 joining_form.invalid. Only until submitted (409 joining_form.submitted). Lenient — types and lengths only; the rules are checked at submit. Each section sent replaces the saved one; a secret left out keeps its saved value, \"\" clears it. Save on blur or after a pause, not on every key (rate limit 40 a minute). Audited by section name, never the values.",
+        "operationId": "JoiningFormLinkController_save",
+        "parameters": [
+          {
+            "name": "X-Joining-Token",
+            "in": "header",
+            "description": "The token from the joiner’s joining form link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveJoiningFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save answers (joiner)",
+        "tags": [
+          "Onboarding · Joining form (joiner, public)"
+        ]
+      }
+    },
+    "/api/public/joining-form/submit": {
+      "post": {
+        "description": "Public — no sign-in. The joiner’s link token (from /onboarding/form/<token>) goes in the X-Joining-Token header. An unknown, replaced, stopped or closed link is 404 joining_form.invalid. Only until submitted (409 joining_form.submitted). Sections in the body are saved first (kept even when the submit is refused); then every answer is checked with the joining form’s rules (BR-ONB-022) — 400 joining_form.incomplete with `details.problems` (`field` such as `personal.dob`, `bank.accountNumber`, `emergency.0.mobile`, and `message`). After submit the link shows only the thank-you page; HR fills the case from the answers.",
+        "operationId": "JoiningFormLinkController_submit",
+        "parameters": [
+          {
+            "name": "X-Joining-Token",
+            "in": "header",
+            "description": "The token from the joiner’s joining form link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveJoiningFormDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Submit the joining form (joiner)",
+        "tags": [
+          "Onboarding · Joining form (joiner, public)"
+        ]
+      }
     }
   },
   "info": {
@@ -31072,6 +31566,17 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "joiningFormStatus": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "OPENED",
+              "SUBMITTED",
+              "REVOKED"
+            ],
+            "nullable": true,
+            "description": "The joining form (O2); null = none made yet"
           }
         },
         "required": [
@@ -31085,7 +31590,8 @@
           "joiningDate",
           "offer",
           "createdBy",
-          "updatedAt"
+          "updatedAt",
+          "joiningFormStatus"
         ]
       },
       "OnboardingListResponse": {
@@ -32139,6 +32645,75 @@
           "flags"
         ]
       },
+      "JoiningFormSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "OPENED",
+              "SUBMITTED",
+              "REVOKED"
+            ]
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2027-01-05",
+            "description": "Complete by"
+          },
+          "lastDay": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "The link works until this day (D9: due + 7, ≤ joining date)"
+          },
+          "linkWorks": {
+            "type": "boolean",
+            "description": "Whether the link opens today (BR-ONB-003); a submitted form opens read-only"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "sentBy": {
+            "$ref": "#/components/schemas/OnboardingPersonResponse"
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "savedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "The joiner last saved"
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "importedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "HR last filled the case from it"
+          },
+          "revokedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "dueDate",
+          "lastDay",
+          "linkWorks",
+          "sentAt",
+          "sentBy",
+          "openedAt",
+          "savedAt",
+          "submittedAt",
+          "importedAt",
+          "revokedAt"
+        ]
+      },
       "OnboardingEventResponse": {
         "type": "object",
         "properties": {
@@ -32204,6 +32779,14 @@
           "approve": {
             "type": "boolean",
             "description": "May approve: as decide, and not anyone who saved the case (BR-ONB-014)"
+          },
+          "sendJoiningForm": {
+            "type": "boolean",
+            "description": "May make the joining form link, or a new one (as edit, plus Identity & bank → View; the joiner has not submitted)"
+          },
+          "importJoiningForm": {
+            "type": "boolean",
+            "description": "May fill the case from the submitted form (as edit, plus Identity & bank → Edit)"
           }
         },
         "required": [
@@ -32214,7 +32797,9 @@
           "submit",
           "resubmit",
           "decide",
-          "approve"
+          "approve",
+          "sendJoiningForm",
+          "importJoiningForm"
         ]
       },
       "OnboardingResponse": {
@@ -32274,6 +32859,17 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "joiningFormStatus": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "OPENED",
+              "SUBMITTED",
+              "REVOKED"
+            ],
+            "nullable": true,
+            "description": "The joining form (O2); null = none made yet"
           },
           "location": {
             "$ref": "#/components/schemas/OnboardingLocationResponse"
@@ -32398,6 +32994,16 @@
           "assets": {
             "$ref": "#/components/schemas/OnboardingAssetsDto"
           },
+          "joiningForm": {
+            "nullable": true,
+            "description": "null = no joining form yet",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JoiningFormSummaryResponse"
+              }
+            ]
+          },
           "history": {
             "type": "array",
             "items": {
@@ -32423,6 +33029,7 @@
           "offer",
           "createdBy",
           "updatedAt",
+          "joiningFormStatus",
           "location",
           "employeeId",
           "employee",
@@ -32443,6 +33050,7 @@
           "salary",
           "documents",
           "assets",
+          "joiningForm",
           "history",
           "viewer",
           "createdAt"
@@ -32724,6 +33332,435 @@
         "required": [
           "fileId"
         ]
+      },
+      "SendJoiningFormDto": {
+        "type": "object",
+        "properties": {
+          "dueDate": {
+            "type": "string",
+            "example": "2027-01-05",
+            "description": "The \"complete by\" day: today or later in the work location, never after the joining date (BR-ONB-004)"
+          }
+        },
+        "required": [
+          "dueDate"
+        ]
+      },
+      "JoiningFormLinkResponse": {
+        "type": "object",
+        "properties": {
+          "linkUrl": {
+            "type": "string",
+            "example": "https://hrms.example.com/onboarding/form/2bW9…",
+            "description": "The joiner’s page. Shown only here: copy it now, or send it with the joining email."
+          },
+          "onboarding": {
+            "$ref": "#/components/schemas/OnboardingResponse"
+          }
+        },
+        "required": [
+          "linkUrl",
+          "onboarding"
+        ]
+      },
+      "JoiningFormLocationResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "United Arab Emirates"
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "UAE",
+              "INDIA"
+            ],
+            "description": "Decides which identity and bank fields are asked"
+          },
+          "phoneCode": {
+            "type": "string",
+            "example": "+971"
+          },
+          "phoneDigits": {
+            "type": "number",
+            "example": 9
+          }
+        },
+        "required": [
+          "name",
+          "template",
+          "phoneCode",
+          "phoneDigits"
+        ]
+      },
+      "JoinerPersonalDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Rahul"
+          },
+          "middleName": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "Pillai"
+          },
+          "personalMobile": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "501234567",
+            "description": "Local digits (the location phone code is added at submit)"
+          },
+          "personalEmail": {
+            "type": "string",
+            "maxLength": 254,
+            "example": "zayd.rahman@example.com"
+          },
+          "dob": {
+            "type": "string",
+            "example": "1995-04-12",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "nationality": {
+            "type": "string",
+            "maxLength": 60,
+            "example": "UAE"
+          },
+          "nationalityOther": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "gender": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "Male"
+          },
+          "maritalStatus": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "Single"
+          },
+          "bloodGroup": {
+            "type": "string",
+            "maxLength": 5,
+            "example": "O+"
+          },
+          "currentAddress": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "permanentAddress": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "JoinerIdentityDto": {
+        "type": "object",
+        "properties": {
+          "passportName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "passportNumber": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "N1234567",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "passportExpiry": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "YYYY-MM-DD, or \"\" to clear"
+          },
+          "emiratesId": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "784-1990-1234567-1",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "aadhaarName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "aadhaar": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "1234 5678 9012",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "panName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "pan": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "ABCDE1234F",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          }
+        }
+      },
+      "JoinerBankDto": {
+        "type": "object",
+        "properties": {
+          "bankName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "accountName": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "accountNumber": {
+            "type": "string",
+            "maxLength": 40,
+            "example": "AE070331234567890123456",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "branchCode": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "branchName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "pfEnrolled": {
+            "type": "string",
+            "maxLength": 5,
+            "example": "Yes"
+          },
+          "uan": {
+            "type": "string",
+            "maxLength": 20,
+            "example": "100200300400",
+            "description": "Secret: returned masked. Leave out to keep the stored value, \"\" to clear it, or send a new value."
+          },
+          "uanMobile": {
+            "type": "string",
+            "maxLength": 20
+          }
+        }
+      },
+      "JoiningFormAnswersResponse": {
+        "type": "object",
+        "properties": {
+          "personal": {
+            "$ref": "#/components/schemas/JoinerPersonalDto"
+          },
+          "identity": {
+            "description": "Without the secrets",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JoinerIdentityDto"
+              }
+            ]
+          },
+          "bank": {
+            "description": "Without the secrets",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JoinerBankDto"
+              }
+            ]
+          },
+          "emergency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEmergencyDto"
+            }
+          },
+          "education": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEducationDto"
+            }
+          },
+          "experience": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingExperienceRowDto"
+            }
+          },
+          "family": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingFamilyDto"
+            }
+          },
+          "declared": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personal",
+          "identity",
+          "bank",
+          "emergency",
+          "education",
+          "experience",
+          "family",
+          "declared"
+        ]
+      },
+      "JoiningFormSavedResponse": {
+        "type": "object",
+        "properties": {
+          "passportNumber": {
+            "type": "boolean"
+          },
+          "emiratesId": {
+            "type": "boolean"
+          },
+          "aadhaar": {
+            "type": "boolean"
+          },
+          "pan": {
+            "type": "boolean"
+          },
+          "accountNumber": {
+            "type": "boolean"
+          },
+          "uan": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passportNumber",
+          "emiratesId",
+          "aadhaar",
+          "pan",
+          "accountNumber",
+          "uan"
+        ]
+      },
+      "JoiningFormPageResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "SUBMITTED"
+            ],
+            "description": "SUBMITTED: read-only, show the thank-you page"
+          },
+          "name": {
+            "type": "string",
+            "example": "Zayd Rahman"
+          },
+          "company": {
+            "type": "string",
+            "nullable": true,
+            "example": "GS IT",
+            "description": "The company they join"
+          },
+          "jobTitle": {
+            "type": "string",
+            "nullable": true,
+            "example": "QA Engineer",
+            "description": "From the offer"
+          },
+          "joiningDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-10"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2027-01-05"
+          },
+          "location": {
+            "$ref": "#/components/schemas/JoiningFormLocationResponse"
+          },
+          "answers": {
+            "$ref": "#/components/schemas/JoiningFormAnswersResponse"
+          },
+          "saved": {
+            "description": "Which secrets hold a saved value",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JoiningFormSavedResponse"
+              }
+            ]
+          },
+          "submittedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "name",
+          "company",
+          "jobTitle",
+          "joiningDate",
+          "dueDate",
+          "location",
+          "answers",
+          "saved",
+          "submittedAt"
+        ]
+      },
+      "SaveJoiningFormDto": {
+        "type": "object",
+        "properties": {
+          "personal": {
+            "$ref": "#/components/schemas/JoinerPersonalDto"
+          },
+          "identity": {
+            "description": "Secrets are never sent back (see `saved`)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JoinerIdentityDto"
+              }
+            ]
+          },
+          "bank": {
+            "description": "Secrets are never sent back (see `saved`)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JoinerBankDto"
+              }
+            ]
+          },
+          "emergency": {
+            "description": "At most two: the first is required at submit, the second only once started",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEmergencyDto"
+            }
+          },
+          "education": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingEducationDto"
+            }
+          },
+          "experience": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingExperienceRowDto"
+            }
+          },
+          "family": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingFamilyDto"
+            }
+          },
+          "declared": {
+            "type": "boolean",
+            "description": "\"The details above are true and complete\" — required at submit"
+          }
+        }
       }
     }
   }

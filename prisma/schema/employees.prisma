@@ -114,6 +114,7 @@ model Employee {
   onboardingsDecided               Onboarding[]                   @relation("OnboardingDecidedBy")
   onboardingsCreated               Onboarding[]                   @relation("OnboardingCreatedBy")
   onboardingEvents                 OnboardingEvent[]              @relation("OnboardingEventActor")
+  joiningFormsSent                 JoiningForm[]                  @relation("JoiningFormSentBy")
 
   @@index([reportingManagerId])
   @@index([locationId])

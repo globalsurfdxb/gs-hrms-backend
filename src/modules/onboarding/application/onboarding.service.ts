@@ -5,7 +5,7 @@ import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog
 import { assertCanAssign } from '../../../core/iam/role.rules.js';
 import { FieldCipher, mask } from '../../../shared/crypto/field-cipher.js';
 import { AppError, conflict, forbidden, notFound } from '../../../shared/errors/app-error.js';
-import { todayIn } from '../../../shared/time/calendar-day.js';
+import { dayOf, todayIn } from '../../../shared/time/calendar-day.js';
 import { EmployeesOnboardingWriter } from '../../employees/employees.public.js';
 import { hasFullHiringAccess, HiringHandoffService } from '../../hiring/hiring.public.js';
 import { LocationsService } from '../../org/org.public.js';
@@ -62,6 +62,7 @@ import {
   type SubmitProblem,
 } from '../domain/submit.rules.js';
 import { slotsFor, slotsNotIn } from '../domain/documents.js';
+import { linkOpen, type FormStatus } from '../domain/joining-form.js';
 import { autoFill, verifiedFileIds } from '../domain/pre-offer.js';
 import { documentsView, OnboardingDocumentsService } from './onboarding-documents.service.js';
 import { toNewEmployee } from './new-employee.mapper.js';
@@ -474,6 +475,8 @@ export class OnboardingService implements OnModuleInit {
       return out as T;
     };
     const docs = d.documents;
+    const jf = c.joiningForm;
+    const editable = may(PERMISSIONS.employee.onboarding, 'edit') && (c.status === 'DRAFT' || c.status === 'SENT_BACK');
     return {
       ...row(c),
       location: {
@@ -531,6 +534,25 @@ export class OnboardingService implements OnModuleInit {
         reminderTo: docs?.reminderTo ?? ['Employee', 'HR'],
       },
       assets: { flags: d.assets?.flags ?? ['Laptop', 'Access card'] },
+      joiningForm: jf
+        ? {
+            status: jf.status,
+            dueDate: dayOf(jf.dueDate),
+            lastDay: dayOf(jf.lastDay),
+            linkWorks: linkOpen(
+              { status: jf.status, lastDay: dayOf(jf.lastDay) },
+              c.status,
+              todayIn(c.location.timezone),
+            ),
+            sentAt: jf.sentAt.toISOString(),
+            sentBy: person(jf.sentBy)!,
+            openedAt: jf.openedAt?.toISOString() ?? null,
+            savedAt: jf.savedAt?.toISOString() ?? null,
+            submittedAt: jf.submittedAt?.toISOString() ?? null,
+            importedAt: jf.importedAt?.toISOString() ?? null,
+            revokedAt: jf.revokedAt?.toISOString() ?? null,
+          }
+        : null,
       history: c.events.map((e) => ({
         id: e.id,
         at: e.at.toISOString(),
@@ -541,7 +563,7 @@ export class OnboardingService implements OnModuleInit {
       viewer: {
         editIdentityBank: may(PERMISSIONS.employee.identityBank, 'edit'),
         editSalary: may(PERMISSIONS.employee.salary, 'edit'),
-        edit: may(PERMISSIONS.employee.onboarding, 'edit') && (c.status === 'DRAFT' || c.status === 'SENT_BACK'),
+        edit: editable,
         discard: c.status === 'DRAFT' && mayDiscard(c, user),
         submit: c.status === 'DRAFT' && hasPermission(user.permissions, PERMISSIONS.employee.onboarding, 'add'),
         resubmit: c.status === 'SENT_BACK' && may(PERMISSIONS.employee.onboarding, 'edit'),
@@ -554,6 +576,8 @@ export class OnboardingService implements OnModuleInit {
           may(PERMISSIONS.employee.onboarding, 'edit') &&
           c.submittedById !== user.employeeId &&
           !editorsOf(c.events).has(user.employeeId),
+        sendJoiningForm: editable && may(PERMISSIONS.employee.identityBank, 'view') && jf?.status !== 'SUBMITTED',
+        importJoiningForm: editable && may(PERMISSIONS.employee.identityBank, 'edit') && jf?.status === 'SUBMITTED',
       },
       createdAt: c.createdAt.toISOString(),
     };
@@ -567,7 +591,7 @@ function row(
   c: Pick<
     CaseRecord,
     'id' | 'code' | 'status' | 'step' | 'name' | 'joiningDate' | 'locationId' | 'offer' | 'createdBy' | 'updatedAt'
-  >,
+  > & { joiningForm: { status: FormStatus } | null },
 ): OnboardingRowResponse {
   return {
     id: c.id,
@@ -581,6 +605,7 @@ function row(
     offer: c.offer ? { id: c.offer.id, code: c.offer.code } : null,
     createdBy: { id: c.createdBy.id, employeeCode: c.createdBy.employeeCode, name: c.createdBy.fullName },
     updatedAt: c.updatedAt.toISOString(),
+    joiningFormStatus: c.joiningForm?.status ?? null,
   };
 }
 
