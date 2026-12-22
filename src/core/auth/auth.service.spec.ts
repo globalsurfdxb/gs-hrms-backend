@@ -49,7 +49,7 @@ describe('AuthService demo accounts switch', () => {
     expect(await auth.devPersonas()).toEqual([
       { employeeCode: 'GS-120', fullName: 'Demo', email: 'gs-120@hrms.local', role: 'Super Admin' },
     ]);
-    await expect(auth.passwordSignIn('GS-120@hrms.local', 'demo1234', {})).resolves.toBe('token');
+    await expect(auth.emailSignIn('GS-120@hrms.local', 'demo1234', {})).resolves.toBe('token');
     expect(sessions.create).toHaveBeenCalledWith('e1', 'DEV', {});
     expect(passwords.forSignIn).not.toHaveBeenCalled();
   });
@@ -59,7 +59,7 @@ describe('AuthService demo accounts switch', () => {
     expect(await auth.devPersonas()).toEqual([]);
     expect(identities.devPersonas).not.toHaveBeenCalled();
 
-    await expect(auth.passwordSignIn('gs-120@hrms.local', 'demo1234', {})).rejects.toMatchObject({
+    await expect(auth.emailSignIn('gs-120@hrms.local', 'demo1234', {})).rejects.toMatchObject({
       code: 'auth.invalid_credentials',
       status: 401,
     });
