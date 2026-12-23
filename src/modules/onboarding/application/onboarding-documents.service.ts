@@ -20,6 +20,7 @@ import {
   type SlotNeeds,
 } from '../domain/documents.js';
 import { assertEditable, EDITABLE, type Template } from '../domain/onboarding-draft.js';
+import { isJoinerFile } from '../domain/joining-form.js';
 import { preOfferNeeds, slotGuards } from '../domain/pre-offer.js';
 import { HiringHandoffService, type PreOfferDocuments } from '../../hiring/hiring.public.js';
 import { OnboardingRepository, type CaseRecord } from '../infrastructure/onboarding.repository.js';
@@ -273,6 +274,7 @@ export function documentsView(
                 contentType: file.contentType,
                 sizeBytes: file.sizeBytes,
                 uploadedAt: file.createdAt.toISOString(),
+                fromJoiner: isJoinerFile(file),
               }
             : null,
         canDownload: !!file && readable,

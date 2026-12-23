@@ -4,12 +4,14 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { mailDate } from '../../src/modules/hiring/domain/mail-values.js';
 import { createTestApp, ORIGIN } from '../app.js';
+import { PDF } from '../files.js';
 import { hiringWorld, type Who } from '../hiring/hiring-fixtures.js';
-import { acceptedOffer, future, uaeIban } from './onboarding-fixtures.js';
+import { acceptedOffer, future, joinerAnswers } from './onboarding-fixtures.js';
 
 /* The joining form (O2, BR-ONB-002/003/004/022/023): HR makes a private link, the joiner fills in their own details
    without signing in, HR fills the case from the submitted answers. The token travels in X-Joining-Token, only its
-   hash is stored, and every dead link is the same 404. e2e runs share one database, so tests make their own cases. */
+   hash is stored, and every dead link is the same 404. e2e runs share one database, so tests make their own cases.
+   The joiner's papers (BR-ONB-025) are in joining-form-documents.e2e-spec.ts. */
 describe('Onboarding joining form', () => {
   let app: INestApplication<App>;
   let w: Awaited<ReturnType<typeof hiringWorld>>;
@@ -32,35 +34,18 @@ describe('Onboarding joining form', () => {
   const submit = (token: string, body: object = {}) =>
     pub().post('/api/public/joining-form/submit').set('Origin', ORIGIN).set('X-Joining-Token', token).send(body);
 
+  const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  const attach = (token: string, slot: string, name = 'scan.pdf', bytes = PDF, type = 'application/pdf') =>
+    pub()
+      .post(`/api/public/joining-form/documents/${slot}`)
+      .set('Origin', ORIGIN)
+      .set('X-Joining-Token', token)
+      .attach('file', bytes, { filename: name, contentType: type });
+  /** The one paper the form needs before it is sent (BR-ONB-022). */
+  const photo = (token: string) => attach(token, 'passport-photo', 'me.png', PNG, 'image/png').expect(200);
+
   /** Everything a UAE joiner must give, correctly (mobiles typed the way people do). */
-  const complete = (tag: string) => ({
-    personal: {
-      personalMobile: '+971 50 123 4567',
-      personalEmail: `zayd.${tag}@example.com`,
-      dob: '1995-04-12',
-      nationality: 'India',
-      gender: 'Male',
-      maritalStatus: 'Single',
-      currentAddress: 'Al Barsha, Dubai',
-      permanentAddress: 'Kochi, Kerala',
-    },
-    identity: { passportName: 'Zayd Rahman', passportNumber: 'N1234567', passportExpiry: future(800) },
-    bank: { bankName: 'Emirates NBD', accountName: 'Zayd Rahman', accountNumber: uaeIban() },
-    emergency: [
-      { group: 'Local Emergency Contact (UAE)', name: 'Amina Rahman', relationship: 'Sister', mobile: '055 987 6543' },
-    ],
-    education: [
-      {
-        qualification: 'B.Tech',
-        institution: 'CUSAT',
-        course: 'Computer Science',
-        field: 'Engineering',
-        startYear: '2013',
-        endYear: '2017',
-      },
-    ],
-    declared: true,
-  });
+  const complete = joinerAnswers;
 
   /** A hand-started Dubai case with a link; returns the case and the token. */
   async function caseWithLink() {
@@ -218,6 +203,9 @@ describe('Onboarding joining form', () => {
       expect(fields).not.toContain('personal.dob');
       expect((await open(token).expect(200)).body.answers.personal.dob).toBe('1995-04-12');
 
+      expect(fields).toContain('documents.passport-photo');
+
+      await photo(token);
       const bad = { ...complete('bad'), bank: { bankName: 'X', accountName: 'Y', accountNumber: 'AE000000' } };
       const res2 = await submit(token, bad).expect(400);
       expect(res2.body.details.problems).toEqual([
@@ -230,10 +218,12 @@ describe('Onboarding joining form', () => {
     it('submit closes the form for the joiner; HR imports what they gave', async () => {
       const { c, token } = await caseWithLink();
       const tag = randomBytes(4).toString('hex');
+      await photo(token);
       await submit(token, complete(tag)).expect(204);
 
       const thanks = (await open(token).expect(200)).body;
       expect(thanks).toMatchObject({ status: 'SUBMITTED', submittedAt: expect.any(String), answers: { personal: {} } });
+      expect(thanks.documents).toEqual([]);
       expect((await save(token, { declared: true }).expect(409)).body.code).toBe('joining_form.submitted');
       expect((await submit(token).expect(409)).body.code).toBe('joining_form.submitted');
       expect((await makeLink('hr', c.id).expect(409)).body.code).toBe('joining_form.submitted');
@@ -383,7 +373,7 @@ describe('Onboarding joining form', () => {
       expect(m.body).toContain(mailDate(future(5)));
       expect(m.body).toContain(mailDate(future(20))); // the offer's joining date
       expect(m.body).toMatch(/- Your bank account details: bank name and IBAN/); // a Dubai case
-      expect(m.body).not.toMatch(/photo|certificate/i);
+      expect(m.body).toMatch(/- A passport size photo \(JPG or PNG\)/); // the form takes papers (BR-ONB-025)
       // Logged in the candidate's emails, where the hiring screens open it.
       const emails = (await w.as.hr.get(`/api/hiring/candidates/${candidate.id}/emails`).expect(200)).body.items;
       expect(emails.map((e: { id: string }) => e.id)).toContain(m.id);

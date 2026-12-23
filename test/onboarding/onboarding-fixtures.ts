@@ -135,3 +135,33 @@ export async function completeUaeDraft(w: World, tag: string) {
     },
   };
 }
+
+/** Everything a UAE joiner must give on the joining form, correctly (mobiles typed the way people do). */
+export const joinerAnswers = (tag: string) => ({
+  personal: {
+    personalMobile: '+971 50 123 4567',
+    personalEmail: `zayd.${tag}@example.com`,
+    dob: '1995-04-12',
+    nationality: 'India',
+    gender: 'Male',
+    maritalStatus: 'Single',
+    currentAddress: 'Al Barsha, Dubai',
+    permanentAddress: 'Kochi, Kerala',
+  },
+  identity: { passportName: 'Zayd Rahman', passportNumber: 'N1234567', passportExpiry: future(800) },
+  bank: { bankName: 'Emirates NBD', accountName: 'Zayd Rahman', accountNumber: uaeIban() },
+  emergency: [
+    { group: 'Local Emergency Contact (UAE)', name: 'Amina Rahman', relationship: 'Sister', mobile: '055 987 6543' },
+  ],
+  education: [
+    {
+      qualification: 'B.Tech',
+      institution: 'CUSAT',
+      course: 'Computer Science',
+      field: 'Engineering',
+      startYear: '2013',
+      endYear: '2017',
+    },
+  ],
+  declared: true,
+});

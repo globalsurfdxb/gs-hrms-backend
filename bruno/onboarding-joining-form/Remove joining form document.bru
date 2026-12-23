@@ -1,0 +1,30 @@
+meta {
+  name: Remove joining form document
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/public/joining-form/documents/passport-front
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: {{origin}}
+  X-Joining-Token: {{joiningToken}}
+}
+
+docs {
+  Public — the link token in X-Joining-Token. Only until submitted (409 joining_form.submitted). BR-ONB-025: removes a
+  file the joiner attached (it and its stored bytes are deleted). 404 document.not_found when the slot is empty; 409
+  joining_form.document_received when the HR team filled it. Rate limit 20 a minute.
+}
+
+tests {
+  test("removed (200), the slot is empty again", function () {
+    expect(res.status).to.equal(200);
+    const slot = res.body.documents.find((d) => d.slot === "passport-front");
+    expect(slot.state).to.equal("EMPTY");
+  });
+}

@@ -116,6 +116,7 @@ export class OnboardingDocumentFileResponse {
   @ApiProperty({ example: 'application/pdf' }) contentType: string;
   @ApiProperty({ example: 182044 }) sizeBytes: number;
   @ApiProperty({ example: '2026-12-08T10:15:00.000Z' }) uploadedAt: string;
+  @ApiProperty({ description: 'The joiner attached it on their joining form (BR-ONB-025)' }) fromJoiner: boolean;
 }
 
 export class OnboardingDocumentSlotResponse {

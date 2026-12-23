@@ -50,6 +50,8 @@ flowchart LR
   L --> C
   C --> D["Joiner opens link<br/>HR sees 'opened'"]:::cand
   D --> E["Fills in details<br/>saved as they type"]:::cand
+  D --> P["Attaches papers: photo,<br/>passport, ID copies…<br/>straight into the onboarding"]:::cand
+  P --> F
   E --> F["Submits<br/>form closes"]:::cand
   F --> G["HR sees 'submitted'<br/>on the onboarding"]:::sys
   G --> H["HR fills the wizard from the form<br/>(needs Identity &amp; bank)"]:::hr
@@ -62,7 +64,11 @@ flowchart LR
       the onboarding is submitted or discarded, and when the candidate backs out (their answers are then deleted).</li>
     <li>Identity and bank numbers the joiner saved are never shown back on the page, only "saved".</li>
     <li>The joiner must give names, date of birth, nationality, contacts, address, identity numbers, bank details (account number typed twice), PF for Kochi, one emergency contact, a passport-size photo, and tick the declaration.</li>
-    <li>Documents HR already collected before the offer letter are not asked for again.</li>
+    <li>The joiner attaches their own papers on the form — the photo, passport pages, Emirates ID or Aadhaar and PAN, and
+      the like (PDF, JPG or PNG, up to 10 MB). They go straight into the onboarding's documents, where HR sees them at
+      once. The joiner can replace or remove what they attached until they submit, never download it.</li>
+    <li>Documents HR already has — collected before the offer letter or uploaded in the wizard — show as received and
+      cannot be changed from the form.</li>
     <li>The email uses the <i>Joining form</i> template under Hiring → Operations → Email templates. It waits as a draft
       that HR can edit, send or skip, and it goes only to the candidate’s email on file: a private link is never copied to
       another address. A joining email still waiting is dropped when its link stops working. An onboarding started by
@@ -146,12 +152,12 @@ stateDiagram-v2
         expires it, lets HR stop it and replaces it on a new send; the page keeps the browser store until it is
         connected.</li>
       <li>The page emails the company mailbox with a copy to the personal email. The backend (22 Dec 2026) makes the
-        joining email a draft to the candidate’s email on file alone, and does not ask for a photo or certificates
-        until the form takes uploads.</li>
+        joining email a draft to the candidate’s email on file alone.</li>
       <li>Statutory salary figures are indicative; payroll must confirm the rates before the first pay run.</li>
       <li>The visa tracker, asset choices and reminder settings live only in the draft and are never saved to the employee.</li>
       <li>The wizard's documents are stored by the backend since 8 Dec 2026; the page records names only until it is
-        connected. Uploads in the joining form wait for the joining form itself.</li>
+        connected. The joining form takes the joiner's papers since 23 Dec 2026, into the same document slots; the
+        experience letters it shows have no slot in the onboarding's list, so HR collects those.</li>
     </ul>
   </div>
 </section>

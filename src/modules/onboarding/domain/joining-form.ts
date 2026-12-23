@@ -9,11 +9,14 @@
      filled in (DRAFT / SENT_BACK) and the work location's day is on or before `lastDay`.
    - BR-ONB-004: due date today or later, never after the joining date. D9: last day = due date + 7, at most the
      joining date.
-   - D7: the joiner's own required fields — the frontend joining form's set (stricter than the wizard's). */
+   - D7: the joiner's own required fields — the frontend joining form's set (stricter than the wizard's).
+   - BR-ONB-025: the joiner attaches their own papers into the case's document slots (`joinerSlots`); a file they gave
+     is theirs to replace or remove until they submit, anything HR put in a slot is "received". */
 
 import { AppError, conflict } from '../../../shared/errors/app-error.js';
 import { ageOn, MIN_AGE } from './submit.rules.js';
 import type { CaseStatus, Draft, Template } from './onboarding-draft.js';
+import { slotsFor, type DocumentSlot } from './documents.js';
 
 export type FormStatus = 'SENT' | 'OPENED' | 'SUBMITTED' | 'REVOKED';
 type Text = string | undefined;
@@ -103,8 +106,8 @@ export function lastDayOf(due: string, joiningDate: string | null): string {
   return joiningDate < latest ? (joiningDate < due ? due : joiningDate) : latest;
 }
 
-/** BR-ONB-024: `{{onboarding.documents}}` in the joining form email — what to have at hand for the form as built: typed
-    details only, so no photo or certificates until the form takes uploads (the frontend's list asks for both). */
+/** BR-ONB-024: `{{onboarding.documents}}` in the joining form email — what to have at hand for the form: the details
+    it asks for, the photo it needs and the papers it takes (BR-ONB-025). */
 export function joiningReadyList(template: Template): string {
   const lines =
     template === 'INDIA'
@@ -115,12 +118,16 @@ export function joiningReadyList(template: Template): string {
           'Your UAN, if you are already enrolled in PF',
           'Two emergency contacts (name, relationship and mobile number)',
           'Where you studied and the companies you worked for, with the dates',
+          'A passport size photo (JPG or PNG)',
+          'Scans or clear photos of your papers to attach: Aadhaar card (both sides), PAN card, passport (front and back page), bank passbook or statement, highest educational certificate (PDF, JPG or PNG, up to 10 MB each)',
         ]
       : [
           'Your passport (number and expiry date), and your Emirates ID if you have one',
           'Your bank account details: bank name and IBAN',
           'Two emergency contacts (name, relationship and mobile number)',
           'Where you studied and the companies you worked for, with the dates',
+          'A passport size photo (JPG or PNG)',
+          'Scans or clear photos of your papers to attach: passport (photo page and last page), Emirates ID, residence visa, educational certificate, medical insurance card (PDF, JPG or PNG, up to 10 MB each)',
         ];
   return lines.map((l) => `- ${l}`).join('\n');
 }
@@ -363,6 +370,88 @@ export function withLocalPhones(a: JoiningAnswers, ctx: Pick<JoinerContext, 'tem
       .filter((r, i) => i === 0 || filled(r, ['group']))
       .map((r, i) => ({ ...r, mobile: i === 0 || ctx.template === 'INDIA' ? local(r.mobile)! : r.mobile.trim() })),
   };
+}
+
+/* ------------------------------------------------------------------------------------------------ documents */
+
+/** BR-ONB-025: the case's slots the joiner may fill — their own papers, where the frontend joining form asks for them
+    (passport and Aadhaar both sides, PAN, the certificate, the photos and the location's other personal papers). Never
+    the pay documents (offer letter, contract, incentive — they need Salary) or what HR prepares or collects (NDA, KPI,
+    labour card, self approval, UAE driving licence). */
+const JOINER_SLOT_KEYS: Record<Template, readonly string[]> = {
+  UAE: [
+    'passport-front',
+    'passport-back',
+    'emirates-id',
+    'residence-visa',
+    'education-certificate',
+    'passport-photo',
+    'casual-photo-1',
+    'casual-photo-2',
+    'medical-insurance',
+  ],
+  INDIA: [
+    'passport-front',
+    'passport-back',
+    'aadhaar-front',
+    'aadhaar-back',
+    'pan-card',
+    'bank-statement',
+    'education-certificate',
+    'passport-photo',
+    'casual-photo-1',
+    'casual-photo-2',
+    'insurance',
+  ],
+};
+
+/** The joiner's slots, in the case list's order. */
+export const joinerSlots = (template: Template): readonly DocumentSlot[] =>
+  slotsFor(template).filter((s) => JOINER_SLOT_KEYS[template].includes(s.slot));
+
+export const joinerSlot = (template: Template, key: string): DocumentSlot | undefined =>
+  joinerSlots(template).find((s) => s.slot === key);
+
+/** The one paper the form needs before it is sent (the frontend form's rule); the case's own list stays a warning (D10). */
+export const JOINER_REQUIRED_SLOT = 'passport-photo';
+
+/** Files taken on the public link: PDF, PNG or JPG, as a candidate's pre-offer documents — no Word files. */
+export const JOINER_FILE_TYPES = ['.pdf', '.png', '.jpg', '.jpeg'] as const;
+
+/** A file the joiner gave on the link (an onboarding document with no uploader account): theirs to replace or remove
+    until they submit. Anything else in a slot — HR's upload, a pre-offer file — is "received" and never changes from
+    the link. */
+export const isJoinerFile = (f: { purpose: string; uploadedById: string | null }): boolean =>
+  f.purpose === 'ONBOARDING_DOCUMENT' && f.uploadedById === null;
+
+/** BR-ONB-025: a slot the HR team filled (their upload or a pre-offer file) never changes from the link. */
+export const documentReceived = () =>
+  conflict(
+    'joining_form.document_received',
+    'The HR team already has this document. Contact them if it needs to change.',
+  );
+
+/** BR-ONB-022 (papers): at submit the passport size photo is there, and both pages of the passport — in India also both
+    sides of the Aadhaar card — or neither, whoever filled the slots. `present`: the case's filled slots. */
+export function joinerDocumentProblems(present: ReadonlySet<string>, template: Template): JoinerProblem[] {
+  const out: JoinerProblem[] = [];
+  const pair = (a: string, b: string) => present.has(a) === present.has(b);
+  if (!pair('passport-front', 'passport-back')) {
+    out.push({
+      field: 'documents.passport',
+      message:
+        template === 'INDIA'
+          ? 'Attach both the front and the back page of the passport'
+          : 'Attach both the photo page and the last page of the passport',
+    });
+  }
+  if (template === 'INDIA' && !pair('aadhaar-front', 'aadhaar-back')) {
+    out.push({ field: 'documents.aadhaar', message: 'Attach both sides of the Aadhaar card' });
+  }
+  if (!present.has(JOINER_REQUIRED_SLOT)) {
+    out.push({ field: `documents.${JOINER_REQUIRED_SLOT}`, message: 'Attach a passport size photo' });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------------------------------------ import */
