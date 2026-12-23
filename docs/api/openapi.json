@@ -19229,7 +19229,7 @@
     },
     "/api/public/joining-form/submit": {
       "post": {
-        "description": "Public — no sign-in. The joiner’s link token (from /onboarding/form/<token>) goes in the X-Joining-Token header. An unknown, replaced, stopped or closed link is 404 joining_form.invalid. Only until submitted (409 joining_form.submitted). Sections in the body are saved first (kept even when the submit is refused); then every answer is checked with the joining form’s rules (BR-ONB-022) — 400 joining_form.incomplete with `details.problems` (`field` such as `personal.dob`, `bank.accountNumber`, `emergency.0.mobile`, and `message`). After submit the link shows only the thank-you page; HR fills the case from the answers.",
+        "description": "Public — no sign-in. The joiner’s link token (from /onboarding/form/<token>) goes in the X-Joining-Token header. An unknown, replaced, stopped or closed link is 404 joining_form.invalid. Only until submitted (409 joining_form.submitted). Sections in the body are saved first (kept even when the submit is refused); then every answer is checked with the joining form’s rules (BR-ONB-022) — 400 joining_form.incomplete with `details.problems` (`field` such as `personal.dob`, `bank.accountNumber`, `emergency.0.mobile`, and `message`). After submit the link shows only the thank-you page; HR fills the case from the answers. BR-ONB-022 also needs the passport size photo attached (`documents.passport-photo`) and both pages of the passport (`documents.passport`) — in India both sides of the Aadhaar card (`documents.aadhaar`) — or neither.",
         "operationId": "JoiningFormLinkController_submit",
         "parameters": [
           {
@@ -19308,6 +19308,249 @@
           }
         },
         "summary": "Submit the joining form (joiner)",
+        "tags": [
+          "Onboarding · Joining form (joiner, public)"
+        ]
+      }
+    },
+    "/api/public/joining-form/documents/{slot}": {
+      "post": {
+        "description": "Public — no sign-in. The joiner’s link token (from /onboarding/form/<token>) goes in the X-Joining-Token header. An unknown, replaced, stopped or closed link is 404 joining_form.invalid. Only until submitted (409 joining_form.submitted). BR-ONB-025: multipart form field `file` — PDF, PNG or JPG up to 10 MB, checked by content (400 file.type_not_allowed, 413 file.too_large); photo slots PNG or JPG only (400 onboarding.photo_type). It goes straight into the case’s document slot, where HR sees it. A slot holding the joiner’s own file gets the new one (the old file is deleted). A slot the HR team filled is 409 joining_form.document_received. Never downloadable from the link. Audited with the IP. 503 file.storage_disabled when file storage is not set up.",
+        "operationId": "JoiningFormLinkController_uploadDocument",
+        "parameters": [
+          {
+            "name": "X-Joining-Token",
+            "in": "header",
+            "description": "The token from the joiner’s joining form link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "description": "One of the page’s `documents[].slot` — UAE: passport-front, passport-back, emirates-id, residence-visa, education-certificate, passport-photo, casual-photo-1, casual-photo-2, medical-insurance; India: passport-front, passport-back, aadhaar-front, aadhaar-back, pan-card, bank-statement, education-certificate, passport-photo, casual-photo-1, casual-photo-2, insurance. Anything else is 404 document.not_found.",
+            "schema": {
+              "example": "passport-photo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoiningFormDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input (code `request.invalid`, field errors in `details.fields`) or a business rule failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload or content is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach a document (joiner)",
+        "tags": [
+          "Onboarding · Joining form (joiner, public)"
+        ]
+      },
+      "delete": {
+        "description": "Public — no sign-in. The joiner’s link token (from /onboarding/form/<token>) goes in the X-Joining-Token header. An unknown, replaced, stopped or closed link is 404 joining_form.invalid. Only until submitted (409 joining_form.submitted). BR-ONB-025: only a file the joiner attached; it and its stored bytes are deleted. 404 document.not_found when the slot is empty. A slot the HR team filled is 409 joining_form.document_received. Audited with the IP.",
+        "operationId": "JoiningFormLinkController_removeDocument",
+        "parameters": [
+          {
+            "name": "X-Joining-Token",
+            "in": "header",
+            "description": "The token from the joiner’s joining form link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "description": "One of the page’s `documents[].slot` — UAE: passport-front, passport-back, emirates-id, residence-visa, education-certificate, passport-photo, casual-photo-1, casual-photo-2, medical-insurance; India: passport-front, passport-back, aadhaar-front, aadhaar-back, pan-card, bank-statement, education-certificate, passport-photo, casual-photo-1, casual-photo-2, insurance. Anything else is 404 document.not_found.",
+            "schema": {
+              "example": "passport-photo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoiningFormDocumentsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed (missing permission, or request from another origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — or the caller is not allowed to know it exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — duplicate value, record in use, or an invalid status change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — slow down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A service the API depends on (e.g. the PDF converter) failed — try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Feature not configured yet, or a service it needs is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove a document (joiner)",
         "tags": [
           "Onboarding · Joining form (joiner, public)"
         ]
@@ -32938,13 +33181,18 @@
           "uploadedAt": {
             "type": "string",
             "example": "2026-12-08T10:15:00.000Z"
+          },
+          "fromJoiner": {
+            "type": "boolean",
+            "description": "The joiner attached it on their joining form (BR-ONB-025)"
           }
         },
         "required": [
           "fileName",
           "contentType",
           "sizeBytes",
-          "uploadedAt"
+          "uploadedAt",
+          "fromJoiner"
         ]
       },
       "OnboardingDocumentSlotResponse": {
@@ -34335,6 +34583,82 @@
           "uan"
         ]
       },
+      "JoinerDocumentFileResponse": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "example": "photo.jpg"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "image/jpeg"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 84210
+          },
+          "uploadedAt": {
+            "type": "string",
+            "example": "2026-12-23T09:30:00.000Z"
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "uploadedAt"
+        ]
+      },
+      "JoinerDocumentSlotResponse": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "example": "passport-photo",
+            "description": "Slot key, used in /public/joining-form/documents/:slot"
+          },
+          "label": {
+            "type": "string",
+            "example": "Passport size photo"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Needed before the form can be sent (only the passport size photo)"
+          },
+          "imageOnly": {
+            "type": "boolean",
+            "description": "PNG or JPG only (photos); the others also take PDF"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "EMPTY",
+              "UPLOADED",
+              "RECEIVED"
+            ],
+            "description": "UPLOADED: the joiner’s own file — they may replace or remove it until they submit. RECEIVED: the HR team already has it (no details; it cannot be changed from the link)"
+          },
+          "file": {
+            "nullable": true,
+            "description": "Only when UPLOADED",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JoinerDocumentFileResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slot",
+          "label",
+          "required",
+          "imageOnly",
+          "state",
+          "file"
+        ]
+      },
       "JoiningFormPageResponse": {
         "type": "object",
         "properties": {
@@ -34385,6 +34709,13 @@
               }
             ]
           },
+          "documents": {
+            "description": "The papers the joiner may attach, in the case list’s order (BR-ONB-025); empty once submitted",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JoinerDocumentSlotResponse"
+            }
+          },
           "submittedAt": {
             "type": "string",
             "nullable": true
@@ -34400,6 +34731,7 @@
           "location",
           "answers",
           "saved",
+          "documents",
           "submittedAt"
         ]
       },
@@ -34455,6 +34787,20 @@
             "description": "\"The details above are true and complete\" — required at submit"
           }
         }
+      },
+      "JoiningFormDocumentsResponse": {
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JoinerDocumentSlotResponse"
+            }
+          }
+        },
+        "required": [
+          "documents"
+        ]
       }
     }
   }

@@ -68,6 +68,38 @@ export class JoiningFormAnswersResponse {
   @ApiProperty() declared: boolean;
 }
 
+/** A file the joiner attached (BR-ONB-025) — its name and size, never a download. */
+export class JoinerDocumentFileResponse {
+  @ApiProperty({ example: 'photo.jpg' }) fileName: string;
+  @ApiProperty({ example: 'image/jpeg' }) contentType: string;
+  @ApiProperty({ example: 84210 }) sizeBytes: number;
+  @ApiProperty({ example: '2026-12-23T09:30:00.000Z' }) uploadedAt: string;
+}
+
+/** One of the case's document slots the joiner may fill (BR-ONB-025). */
+export class JoinerDocumentSlotResponse {
+  @ApiProperty({ example: 'passport-photo', description: 'Slot key, used in /public/joining-form/documents/:slot' })
+  slot: string;
+  @ApiProperty({ example: 'Passport size photo' }) label: string;
+  @ApiProperty({ description: 'Needed before the form can be sent (only the passport size photo)' })
+  required: boolean;
+  @ApiProperty({ description: 'PNG or JPG only (photos); the others also take PDF' }) imageOnly: boolean;
+  @ApiProperty({
+    enum: ['EMPTY', 'UPLOADED', 'RECEIVED'],
+    description:
+      'UPLOADED: the joiner’s own file — they may replace or remove it until they submit. RECEIVED: the HR team ' +
+      'already has it (no details; it cannot be changed from the link)',
+  })
+  state: 'EMPTY' | 'UPLOADED' | 'RECEIVED';
+  @ApiProperty({ type: JoinerDocumentFileResponse, nullable: true, description: 'Only when UPLOADED' })
+  file: JoinerDocumentFileResponse | null;
+}
+
+/** After an upload or removal: the joiner's slots as they are now. */
+export class JoiningFormDocumentsResponse {
+  @ApiProperty({ type: [JoinerDocumentSlotResponse] }) documents: JoinerDocumentSlotResponse[];
+}
+
 /** The joiner's page (no sign-in). */
 export class JoiningFormPageResponse {
   @ApiProperty({ enum: ['OPEN', 'SUBMITTED'], description: 'SUBMITTED: read-only, show the thank-you page' })
@@ -83,5 +115,10 @@ export class JoiningFormPageResponse {
   @ApiProperty({ type: JoiningFormAnswersResponse }) answers: JoiningFormAnswersResponse;
   @ApiProperty({ type: JoiningFormSavedResponse, description: 'Which secrets hold a saved value' })
   saved: JoiningFormSavedResponse;
+  @ApiProperty({
+    type: [JoinerDocumentSlotResponse],
+    description: 'The papers the joiner may attach, in the case list’s order (BR-ONB-025); empty once submitted',
+  })
+  documents: JoinerDocumentSlotResponse[];
   @ApiProperty({ nullable: true, type: String }) submittedAt: string | null;
 }

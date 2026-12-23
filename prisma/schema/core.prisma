@@ -150,7 +150,8 @@ model StoredFile {
   purpose         FilePurpose
   /// Null only for a module's files that belong to no employee yet (CHECK: EMPLOYEE_FILE always has an owner).
   ownerEmployeeId String?             @map("owner_employee_id") @db.Uuid
-  /// Null only for PREOFFER_DOCUMENT and CAREERS_CV files, which people without an account upload (CHECK).
+  /// Null only for files people without an account upload (CHECK): PREOFFER_DOCUMENT, CAREERS_CV, and an
+  /// ONBOARDING_DOCUMENT the joiner gave on their joining form (BR-ONB-025).
   uploadedById    String?             @map("uploaded_by_id") @db.Uuid
   originalName    String              @map("original_name")
   contentType     String              @map("content_type")

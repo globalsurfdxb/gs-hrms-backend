@@ -25,6 +25,12 @@ on their documents link (passport, Aadhaar, PAN, payslips of people who are not 
 scan, PDF / PNG / JPG only. HR downloads them through the API as attachments (`nosniff`); open them in the browser's
 viewer. Files of candidates who are not hired are deleted 90 days after the application ends (Q20).
 
+**The joiner's papers (decided 2026-12-23, onboarding O2 uploads, BR-ONB-025):** the same again for the files a new
+joiner attaches on their joining form link — straight into the case's document slots (purpose `ONBOARDING_DOCUMENT`,
+no uploader employee), Dropbox, no malware scan, PDF / PNG / JPG only (photos PNG / JPG). The joiner never downloads
+them; HR does, through the case's document routes. At the move to Azure, these, the pre-offer documents and the
+careers CVs get the scan back.
+
 ## Malware scan (job distribution B0, 2026-12-14)
 
 Files taken from **anyone** — the careers apply form (B2) — are scanned by **ClamAV** (D6 in
@@ -39,7 +45,7 @@ accepted risk, as above. Each file has a `scan_status`:
 | `INFECTED`    | ClamAV found malware; the bytes were deleted, the row stays | No — 409 `file.infected`     |
 
 - The careers apply form (hiring B2a, BR-HIR-068) is the first user: purpose `CAREERS_CV`, no uploader employee
-  (a database check allows that only for `PREOFFER_DOCUMENT` and `CAREERS_CV`), and the form is open only while a
+  (a database check allows that only for `PREOFFER_DOCUMENT`, `CAREERS_CV` and the joiner's `ONBOARDING_DOCUMENT`), and the form is open only while a
   scanner is configured (`ModuleFilesService.scanAvailable`).
 - A module saves such a file with `ModuleFilesService.record(tx, file, { …, scan: true }, ctx)` and, after its
   transaction commits, calls `requestScan(fileId)`. The job `files.scan` (`application/file-scan.service.ts`) reads
@@ -106,7 +112,8 @@ types — never file names or contents).
 hiring step 7, PDF or DOCX only) are never
 served by `/api/files`; the module's own routes serve them under its permissions. A database check keeps every
 `EMPLOYEE_FILE` tied to an employee; another keeps an uploader employee on every file except `PREOFFER_DOCUMENT`
-(the candidate uploads those on their link — the audit actor is "Candidate (documents link)" with the IP). A module
+(the candidate uploads those on their link — the audit actor is "Candidate (documents link)" with the IP), `CAREERS_CV`
+and an `ONBOARDING_DOCUMENT` the joiner attached on their joining form ("Joiner (joining form)", with the IP). A module
 may accept fewer types than `checkUpload`'s default (`checkUpload(file, ['.pdf', '.png', '.jpg', '.jpeg'])`).
 
 Modules use `ModuleFilesService` (exported by `FilesModule`, `application/module-files.service.ts`):

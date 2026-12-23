@@ -6,7 +6,11 @@ import {
   checkDueDate,
   importedSections,
   importIntoDraft,
+  isJoinerFile,
+  joinerDocumentProblems,
   joinerProblems,
+  joinerSlot,
+  joinerSlots,
   joiningReadyList,
   lastDayOf,
   linkOpen,
@@ -80,15 +84,81 @@ describe('BR-ONB-004 due date and D9 last day', () => {
 });
 
 describe('BR-ONB-024 the joining email’s list', () => {
-  it('names what the form asks for in each country, one "- " line each, and no photo or certificates yet', () => {
+  it('names what the form asks for in each country, one "- " line each, with the photo and the papers it takes', () => {
     const india = joiningReadyList('INDIA').split('\n');
     const uae = joiningReadyList('UAE').split('\n');
-    expect(india.every((l) => l.startsWith('- '))).toBe(true);
+    expect([...india, ...uae].every((l) => l.startsWith('- '))).toBe(true);
     expect(india.join(' ')).toMatch(/PAN.*Aadhaar/);
     expect(india.join(' ')).toMatch(/IFSC/);
     expect(uae.join(' ')).toMatch(/IBAN/);
     expect(uae.join(' ')).not.toMatch(/PAN|Aadhaar|IFSC/);
-    expect(`${india.join(' ')} ${uae.join(' ')}`).not.toMatch(/photo|certificate/i);
+    for (const list of [india, uae]) {
+      expect(list.join(' ')).toMatch(/passport size photo/i);
+      expect(list.join(' ')).toMatch(/PDF, JPG or PNG, up to 10 MB/);
+    }
+  });
+});
+
+describe('BR-ONB-025 the joiner’s papers', () => {
+  it('the joiner fills their own papers in the case list — never pay documents or what HR prepares', () => {
+    expect(joinerSlots('UAE').map((s) => s.slot)).toEqual([
+      'passport-front',
+      'passport-back',
+      'education-certificate',
+      'residence-visa',
+      'emirates-id',
+      'medical-insurance',
+      'passport-photo',
+      'casual-photo-1',
+      'casual-photo-2',
+    ]);
+    expect(joinerSlots('INDIA').map((s) => s.slot)).toEqual([
+      'passport-front',
+      'passport-back',
+      'education-certificate',
+      'pan-card',
+      'aadhaar-front',
+      'aadhaar-back',
+      'bank-statement',
+      'insurance',
+      'passport-photo',
+      'casual-photo-1',
+      'casual-photo-2',
+    ]);
+    for (const t of ['UAE', 'INDIA'] as const) {
+      expect(joinerSlots(t).some((s) => s.needs === 'salary')).toBe(false);
+      for (const k of ['offer-letter', 'nda', 'kpi', 'employment-contract', 'labour-card', 'driving-licence']) {
+        expect(joinerSlot(t, k)).toBeUndefined();
+      }
+    }
+    expect(joinerSlot('UAE', 'aadhaar-front')).toBeUndefined();
+    expect(joinerSlot('UAE', 'passport-photo')).toMatchObject({ imageOnly: true });
+  });
+
+  it('a file is the joiner’s when it is an onboarding document with no uploader account', () => {
+    expect(isJoinerFile({ purpose: 'ONBOARDING_DOCUMENT', uploadedById: null })).toBe(true);
+    expect(isJoinerFile({ purpose: 'ONBOARDING_DOCUMENT', uploadedById: 'hr-id' })).toBe(false);
+    expect(isJoinerFile({ purpose: 'PREOFFER_DOCUMENT', uploadedById: null })).toBe(false);
+  });
+});
+
+describe('BR-ONB-022 the joiner’s papers at submit', () => {
+  const fields = (slots: string[], t: 'UAE' | 'INDIA') => joinerDocumentProblems(new Set(slots), t).map((p) => p.field);
+
+  it('needs the passport size photo, and both pages of the passport or neither', () => {
+    expect(fields([], 'UAE')).toEqual(['documents.passport-photo']);
+    expect(fields(['passport-photo'], 'UAE')).toEqual([]);
+    expect(fields(['passport-photo', 'passport-front'], 'UAE')).toEqual(['documents.passport']);
+    expect(fields(['passport-photo', 'passport-front', 'passport-back'], 'UAE')).toEqual([]);
+  });
+
+  it('India: both sides of the Aadhaar card or neither (the UAE list has no Aadhaar)', () => {
+    expect(fields(['passport-photo', 'aadhaar-back'], 'INDIA')).toEqual(['documents.aadhaar']);
+    expect(fields(['passport-photo', 'aadhaar-front', 'aadhaar-back'], 'INDIA')).toEqual([]);
+    expect(fields(['passport-photo', 'aadhaar-back'], 'UAE')).toEqual([]);
+    expect(joinerDocumentProblems(new Set(['passport-back', 'passport-photo']), 'INDIA')[0]?.message).toMatch(
+      /front and the back page/,
+    );
   });
 });
 

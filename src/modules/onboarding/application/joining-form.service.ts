@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { actorOf, type AuditActor } from '../../../core/audit/audit.service.js';
 import type { AuthUser } from '../../../core/auth/auth-user.js';
+import {
+  checkUpload,
+  ModuleFilesService,
+  type MultipartUpload,
+} from '../../../core/files/application/module-files.service.js';
 import { hasPermission, PERMISSIONS } from '../../../core/iam/permission-catalog.js';
 import type { Env } from '../../../config/env.js';
 import { FieldCipher } from '../../../shared/crypto/field-cipher.js';
@@ -13,7 +18,12 @@ import { HiringHandoffService } from '../../hiring/hiring.public.js';
 import { CompaniesService, LocationsService } from '../../org/org.public.js';
 import type { OnboardingVersionDto } from '../api/dto/onboarding.dto.js';
 import type { SaveJoiningFormDto, SendJoiningFormDto } from '../api/dto/joining-form.dto.js';
-import type { JoiningFormLinkResponse, JoiningFormPageResponse } from '../api/dto/joining-form.response.js';
+import type {
+  JoinerDocumentSlotResponse,
+  JoiningFormDocumentsResponse,
+  JoiningFormLinkResponse,
+  JoiningFormPageResponse,
+} from '../api/dto/joining-form.response.js';
 import type { OnboardingResponse } from '../api/dto/onboarding.response.js';
 import {
   assertImportable,
@@ -21,9 +31,16 @@ import {
   assertNewLinkAllowed,
   assertRevocable,
   checkDueDate,
+  documentReceived,
   importedSections,
   importIntoDraft,
+  isJoinerFile,
+  JOINER_FILE_TYPES,
+  JOINER_REQUIRED_SLOT,
+  joinerDocumentProblems,
   joinerProblems,
+  joinerSlot,
+  joinerSlots,
   joiningReadyList,
   lastDayOf,
   linkOpen,
@@ -33,6 +50,7 @@ import {
   type JoinerIdentity,
   type JoiningAnswers,
 } from '../domain/joining-form.js';
+import { isImage } from '../domain/documents.js';
 import {
   assertEditable,
   BANK_SECRETS,
@@ -57,7 +75,9 @@ import { OnboardingService } from './onboarding.service.js';
    shown once; a new link replaces the old one and keeps the answers. Every invalid link — unknown, replaced, stopped,
    past its last day, or the case submitted, approved or discarded — is the same 404. Every joiner write locks the form
    row and re-checks the link under the lock; it is audited with the IP as "Joiner (joining form)", by section name
-   only. Secrets are sealed with FieldCipher like the wizard's and never sent back to the page, not even masked. */
+   only. Secrets are sealed with FieldCipher like the wizard's and never sent back to the page, not even masked.
+   BR-ONB-025: the joiner attaches their own papers straight into the case's document slots (`joinerSlots`) through
+   core/files — PDF, PNG or JPG, never downloaded from the link; HR sees them in the case's documents at once. */
 
 const JOINER: AuditActor = { id: null, label: 'Joiner (joining form)' };
 
@@ -90,6 +110,7 @@ export class JoiningFormService {
     private readonly employees: EmployeesOnboardingWriter,
     private readonly cipher: FieldCipher,
     private readonly config: ConfigService<Env, true>,
+    private readonly files: ModuleFilesService,
   ) {}
 
   /* ------------------------------------------------------------------------------------------------ HR */
@@ -233,9 +254,12 @@ export class JoiningFormService {
     };
     await this.forms.submit(
       link.r.id,
-      (f) => {
+      (f, slots) => {
         stillOpen(f, link);
-        const problems = joinerProblems(this.revealed(f.answers), ctx);
+        const problems = [
+          ...joinerProblems(this.revealed(f.answers), ctx),
+          ...joinerDocumentProblems(slots, ctx.template),
+        ];
         if (problems.length) {
           throw new AppError(
             'joining_form.incomplete',
@@ -253,7 +277,79 @@ export class JoiningFormService {
     );
   }
 
+  /** BR-ONB-025: a file into one of the joiner's slots — empty, or holding a file they gave earlier (replaced). PDF, PNG
+      or JPG up to 10 MB (photos PNG or JPG); a slot HR filled is 409 joining_form.document_received. Not scanned while
+      no scanner runs, like the pre-offer documents (docs/files.md). Audited with the IP, never the file's name. */
+  async uploadDocument(
+    token: unknown,
+    slotKey: string,
+    upload: MultipartUpload | undefined,
+    ip?: string,
+  ): Promise<JoiningFormDocumentsResponse> {
+    const link = await this.byToken(token);
+    assertJoinerCanEdit(link.r.status);
+    const slot = this.joinerSlotOf(link.r, slotKey);
+    // Refused before the bytes are stored; checked again under the locks.
+    const held = link.r.onboarding.documents.find((d) => d.slot === slot.slot);
+    if (held && !isJoinerFile(held.file)) throw documentReceived();
+    const checked = checkUpload(upload, JOINER_FILE_TYPES);
+    if (slot.imageOnly && !isImage(checked.contentType)) {
+      throw new AppError('onboarding.photo_type', `${slot.label} must be a PNG or JPG picture`);
+    }
+    const ctx = { actor: JOINER, ip };
+    const pending = await this.files.put(checked);
+    try {
+      await this.forms.attachJoinerDocument(
+        link.r.id,
+        slot,
+        (f) => stillOpen(f, link),
+        (tx, ownerEmployeeId) =>
+          this.files.record(tx, pending, { purpose: 'ONBOARDING_DOCUMENT', ownerEmployeeId, uploadedById: null }, ctx),
+        (tx, file) => this.files.remove(tx, file, ctx),
+        JOINER,
+        ip,
+      );
+    } catch (error) {
+      await this.files.abandon(pending);
+      throw error;
+    }
+    return this.documentsNow(token);
+  }
+
+  /** BR-ONB-025: the joiner takes back a file they gave (the row, then the bytes). 404 document.not_found when the slot
+      is empty; 409 joining_form.document_received when HR filled it. */
+  async removeDocument(token: unknown, slotKey: string, ip?: string): Promise<JoiningFormDocumentsResponse> {
+    const link = await this.byToken(token);
+    assertJoinerCanEdit(link.r.status);
+    const slot = this.joinerSlotOf(link.r, slotKey);
+    await this.forms.detachJoinerDocument(
+      link.r.id,
+      slot,
+      (f) => stillOpen(f, link),
+      (tx, file) => this.files.remove(tx, file, { actor: JOINER, ip }),
+      JOINER,
+      ip,
+    );
+    return this.documentsNow(token);
+  }
+
+  /** Before an upload's body is read (JoiningLinkGuard): a working link the joiner may still change, or the same 404. */
+  async assertLinkEditable(token: unknown): Promise<void> {
+    assertJoinerCanEdit((await this.byToken(token)).r.status);
+  }
+
   /* ------------------------------------------------------------------------------------------------ helpers */
+
+  /** One of the joiner's slots for the case's location; anything else is 404 document.not_found. */
+  private joinerSlotOf(r: LinkRecord, key: string) {
+    const slot = joinerSlot(r.onboarding.location.template as Template, key);
+    if (!slot) throw notFound('document');
+    return slot;
+  }
+
+  private async documentsNow(token: unknown): Promise<JoiningFormDocumentsResponse> {
+    return { documents: joinerDocuments((await this.byToken(token)).r) };
+  }
 
   /** The form behind a token — or the same 404 for anything that is not a working link. */
   private async byToken(token: unknown): Promise<{ r: LinkRecord; hash: string; today: string }> {
@@ -297,6 +393,7 @@ export class JoiningFormService {
         family: a.family ?? [],
         declared: a.declared === true,
       },
+      documents: submitted ? [] : joinerDocuments(r),
       saved: {
         passportNumber: !!a.identity?.passportNumber,
         emiratesId: !!a.identity?.emiratesId,
@@ -352,6 +449,30 @@ export class JoiningFormService {
     if (!c) throw notFound('onboarding');
     return c;
   }
+}
+
+/** BR-ONB-025: the joiner's slots — empty, theirs (name and size), or received (HR's or a pre-offer file: no details). */
+function joinerDocuments(r: LinkRecord): JoinerDocumentSlotResponse[] {
+  const held = new Map(r.onboarding.documents.map((d) => [d.slot, d.file]));
+  return joinerSlots(r.onboarding.location.template as Template).map((s) => {
+    const file = held.get(s.slot);
+    const own = !!file && isJoinerFile(file);
+    return {
+      slot: s.slot,
+      label: s.label,
+      required: s.slot === JOINER_REQUIRED_SLOT,
+      imageOnly: s.imageOnly,
+      state: !file ? 'EMPTY' : own ? 'UPLOADED' : 'RECEIVED',
+      file: own
+        ? {
+            fileName: file.originalName,
+            contentType: file.contentType,
+            sizeBytes: file.sizeBytes,
+            uploadedAt: file.createdAt.toISOString(),
+          }
+        : null,
+    };
+  });
 }
 
 /** Under the form's row lock: still the same link (not replaced meanwhile), still working, not yet submitted. */

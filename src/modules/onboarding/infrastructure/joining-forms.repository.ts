@@ -1,20 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService, type AuditActor } from '../../../core/audit/audit.service.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
-import type { Prisma } from '../../../generated/prisma/client.js';
+import type { Prisma, StoredFile } from '../../../generated/prisma/client.js';
 import { conflict, notFound } from '../../../shared/errors/app-error.js';
 import { assertEditable, type CaseStatus, type Draft } from '../domain/onboarding-draft.js';
 import {
   assertImportable,
   assertNewLinkAllowed,
   assertRevocable,
+  documentReceived,
+  isJoinerFile,
   type FormStatus,
   type JoiningAnswers,
 } from '../domain/joining-form.js';
 
 /* The joiner's own form (O2). One row per case (`joining_forms`); every HR change and every joiner action writes an
    audit row in the same transaction, and the case's history gets the steps HR sees (sent, opened, submitted,
-   imported, stopped) — never an answer, only section names. The joiner's saves are audited by section, with the IP. */
+   imported, stopped) — never an answer, only section names. The joiner's saves are audited by section, with the IP.
+   The joiner's papers (BR-ONB-025) go into the case's document slots: the case row is locked first, then the form
+   row — the order a new link and a discard use. */
 
 const AUDIT = { module: 'Onboarding', entityType: 'onboarding' } as const;
 
@@ -36,6 +40,22 @@ const BY_TOKEN = {
       draft: true,
       location: {
         select: { id: true, name: true, template: true, phoneCode: true, phoneDigits: true, timezone: true },
+      },
+      // BR-ONB-025: which slots are filled, and by whom; names and sizes only of the joiner's own files.
+      documents: {
+        select: {
+          slot: true,
+          file: {
+            select: {
+              purpose: true,
+              uploadedById: true,
+              originalName: true,
+              contentType: true,
+              sizeBytes: true,
+              createdAt: true,
+            },
+          },
+        },
       },
     },
   },
@@ -197,11 +217,22 @@ export class JoiningFormsRepository {
     });
   }
 
-  /** The joiner sends the form; `check` validates the locked answers and returns them as stored (local mobiles). */
-  submit(formId: string, check: (f: LockedForm) => JoiningAnswers, actor: AuditActor, ip?: string) {
+  /** The joiner sends the form; `check` validates the locked answers and the case's filled slots (BR-ONB-022) and
+      returns the answers as stored (local mobiles). The joiner's own uploads and removals lock this row too, so the
+      slots read are the ones they left. */
+  submit(
+    formId: string,
+    check: (f: LockedForm, slots: ReadonlySet<string>) => JoiningAnswers,
+    actor: AuditActor,
+    ip?: string,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const f = await lockForm(tx, formId);
-      const answers = check(f);
+      const docs = await tx.onboardingDocument.findMany({
+        where: { onboardingId: f.onboardingId },
+        select: { slot: true },
+      });
+      const answers = check(f, new Set(docs.map((d) => d.slot)));
       await tx.joiningForm.update({
         where: { id: formId },
         data: { answers: json(answers), status: 'SUBMITTED', submittedAt: new Date(), savedAt: new Date() },
@@ -254,6 +285,99 @@ export class JoiningFormsRepository {
       );
     });
   }
+
+  /** BR-ONB-025: the joiner's file into a slot of their case. The case row is locked, then the form row; `check` re-checks
+      the link under both locks. An empty slot takes it; one holding the joiner's own earlier file swaps it (that file
+      is removed last, so if its bytes cannot be deleted nothing changes); one HR filled is 409
+      joining_form.document_received. `record` writes the file row (owned by the case's employee once there is one).
+      Does not touch the case's `updatedAt` (uploads never conflict with the wizard); marks the form saved. */
+  attachJoinerDocument(
+    formId: string,
+    slot: { slot: string; label: string },
+    check: (f: LockedForm) => void,
+    record: (tx: Prisma.TransactionClient, ownerEmployeeId: string | null) => Promise<{ id: string }>,
+    remove: (tx: Prisma.TransactionClient, file: StoredFile) => Promise<void>,
+    actor: AuditActor,
+    ip?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const f = await lockJoinerCase(tx, formId);
+      check(f);
+      const where = { onboardingId_slot: { onboardingId: f.onboardingId, slot: slot.slot } };
+      const held = await tx.onboardingDocument.findUnique({ where, select: { file: true } });
+      if (held && !isJoinerFile(held.file)) throw documentReceived();
+      if (held) {
+        await tx.onboardingDocument.delete({ where });
+        await this.documentEvent(tx, f.onboardingId, actor, 'removed', slot, held.file.id, ip);
+      }
+      const file = await record(tx, f.employeeId);
+      await tx.onboardingDocument.create({ data: { onboardingId: f.onboardingId, slot: slot.slot, fileId: file.id } });
+      await this.documentEvent(tx, f.onboardingId, actor, 'added', slot, file.id, ip);
+      await tx.joiningForm.update({ where: { id: formId }, data: { savedAt: new Date() } });
+      if (held) await remove(tx, held.file);
+    });
+  }
+
+  /** BR-ONB-025: the joiner takes back a file they gave (locked and checked as above). 404 document.not_found when the
+      slot is empty; 409 joining_form.document_received when HR filled it. `remove` runs last — the row, then the bytes. */
+  detachJoinerDocument(
+    formId: string,
+    slot: { slot: string; label: string },
+    check: (f: LockedForm) => void,
+    remove: (tx: Prisma.TransactionClient, file: StoredFile) => Promise<void>,
+    actor: AuditActor,
+    ip?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const f = await lockJoinerCase(tx, formId);
+      check(f);
+      const where = { onboardingId_slot: { onboardingId: f.onboardingId, slot: slot.slot } };
+      const held = await tx.onboardingDocument.findUnique({ where, select: { file: true } });
+      if (!held) throw notFound('document');
+      if (!isJoinerFile(held.file)) throw documentReceived();
+      await tx.onboardingDocument.delete({ where });
+      await this.documentEvent(tx, f.onboardingId, actor, 'removed', slot, held.file.id, ip);
+      await tx.joiningForm.update({ where: { id: formId }, data: { savedAt: new Date() } });
+      await remove(tx, held.file);
+    });
+  }
+
+  /** The case's history and audit for a joiner's file — the slot and file id, never the file's name. */
+  private async documentEvent(
+    tx: Prisma.TransactionClient,
+    onboardingId: string,
+    actor: AuditActor,
+    what: 'added' | 'removed',
+    slot: { slot: string; label: string },
+    fileId: string,
+    ip?: string,
+  ) {
+    await event(tx, onboardingId, actor, `document_${what}`, slot.label);
+    const values = { slot: slot.slot, fileId, from: 'joining_form' };
+    await this.audit.record(
+      {
+        ...AUDIT,
+        actor,
+        action: `onboarding.document_${what}`,
+        entityId: onboardingId,
+        ...(what === 'added' ? { after: values } : { before: values }),
+        ip,
+      },
+      tx,
+    );
+  }
+}
+
+/** The joiner's case row, then their form row (the order a new link and a discard use), with what the checks need. */
+async function lockJoinerCase(
+  tx: Prisma.TransactionClient,
+  formId: string,
+): Promise<LockedForm & { employeeId: string | null }> {
+  const [c] = await tx.$queryRaw<{ employeeId: string | null }[]>`
+    SELECT o.employee_id AS "employeeId" FROM onboardings o JOIN joining_forms f ON f.onboarding_id = o.id
+    WHERE f.id = ${formId}::uuid FOR UPDATE OF o`;
+  if (!c) throw notFound('joining_form');
+  return { ...(await lockForm(tx, formId)), employeeId: c.employeeId };
 }
 
 /** BR-ONB-003 / BR-ONB-009: inside a discard (by HR, or the candidate backed out) the form stops and its answers are

@@ -5,7 +5,8 @@ Frontend sources: `app/onboarding/**`, `lib/onboardingStore.ts`, `lib/access.ts`
 
 Built: **O1a**, the case and its drafts (start, save, preview, discard, list, tiles); **O1b**, submit, approve,
 send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026-12-08); **O2 B1 + B2**, the joining form
-(link, the joiner's page API, filling the case from it, the joining email — 2026-12-22; uploads on the form later).
+(link, the joiner's page API, filling the case from it, the joining email — 2026-12-22); the joiner's papers
+(BR-ONB-025, 2026-12-23).
 
 ## Rules specific to this module
 
@@ -64,6 +65,13 @@ send back, resubmit and the offer link (hiring 9b); **O3**, document files (2026
   the list comes from `joiningReadyList`. Every action that kills a link — a new link without email, stop, discard,
   submit — calls `joiningFormClosed` after its transaction (hiring's withdraw does it itself). Never send it
   ourselves, to another address or with copies: hiring's outbox is the only sender.
+  The joiner's papers (BR-ONB-025): `POST/DELETE /public/joining-form/documents/:slot` put files straight into the
+  case's slots — only `joinerSlots` (never pay documents), PDF / PNG / JPG (`JOINER_FILE_TYPES`), `JoiningLinkGuard`
+  before the multipart body is read. Such a file has no uploader employee (`isJoinerFile`, allowed by the
+  `stored_files_uploader_chk` check): the joiner may replace or remove only those; anything else in a slot is
+  `RECEIVED` (409 `joining_form.document_received`). The repository locks the case row, then the form row (the order
+  a new link and a discard use). Submit also needs the passport size photo and both sides of the passport / Aadhaar
+  (`joinerDocumentProblems`, read under the form's row lock).
 
 ## Do not
 

@@ -84,6 +84,7 @@ describe('Onboarding documents API', () => {
         contentType: 'application/pdf',
         sizeBytes: PDF.byteLength,
         uploadedAt: expect.any(String),
+        fromJoiner: false,
       },
       canDownload: true,
       canChange: true,
